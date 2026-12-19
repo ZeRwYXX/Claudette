@@ -893,7 +893,9 @@ const TOOLS = {
       if (ctx.permission === 'plan' && ctx.planState && !ctx.planState.reads) {
         throw new Error('Mode Plan : explore d\'abord. Trouve les fichiers concernés (search_files / list_dir) et lis-les (read_file), PUIS propose un plan qui cite les vrais chemins.');
       }
+      if (ctx.permission === 'plan') for (const it of items) it.status = 'pending'; // rien n'est lancé tant que l'utilisateur n'a pas validé
       ctx.emit({ type: 'plan', items });
+      if (ctx.planState) ctx.planState.shown = true;
       return { output: 'Plan affiché. Passe à l\'étape en cours, puis remets à jour les statuts avec update_plan.', summary: `${items.filter((i) => i.status === 'completed').length}/${items.length}` };
     }
   },
@@ -1743,7 +1745,7 @@ async function run(o) {
     // état partagé de l'Atelier pour ce travail (le ctx est copié à chaque outil : objet commun)
     atelierState: { theme: String(o.atelierTheme || ''), designDone: false },
     // mode Plan : nombre de lectures faites (un plan sans avoir rien lu est refusé)
-    planState: { reads: 0 }
+    planState: { reads: 0, shown: false, stop: false }
   };
   const noteUrls = (text) => {
     for (const m of String(text || '').matchAll(/https?:\/\/[^\s"'<>)\]]+/g)) ctx.seenUrls.add(m[0].replace(/&amp;/g, '&').replace(/[.,;:]+$/, '').replace(/\/+$/, ''));
@@ -1874,7 +1876,8 @@ async function run(o) {
     const hints = (full.match(/\(Indice de l'application[^)]*\)/g) || []).join('\n');
     const req = full.split('\n\n### ')[0].split('\n\n(Indice')[0].slice(0, 1500);
     const asks =/\b(ouvre|lance|cr[ée]e|cr[ée]er|fais|faire|modifie|change|supprime|installe|applique|corrige|d[ée]veloppe|g[ée]n[èe]re|ajoute|mets|configure|transforme|convertis|t[ée]l[ée]charge|d[ée]place|copie|int[èe]gre|optimise|refais|r[ée]pare)\w*/i.test(req);
-    if (!o.generate || !asks || req.length < 12) return;
+    // mode Plan (l'agent fait son propre plan) ou exécution d'un plan déjà validé : pas de pré-plan générique
+    if (!o.generate || !asks || req.length < 12 || ctx.permission === 'plan' || /^Exécute maintenant le plan/i.test(req)) return;
     const sys = 'Tu découpes une demande en étapes de travail, comme une liste de tâches. Réponds UNIQUEMENT par une liste numérotée de 2 à 5 étapes, en français, '
       + 'chacune de 3 à 7 mots, commençant par un verbe à l\'infinitif (Créer, Écrire, Modifier, Lire, Vérifier, Installer, Télécharger, Démarrer, Ouvrir…). '
       + 'Jamais de nom d\'outil ni de code. Uniquement ce que la demande exige (pas d\'étape inventée). La dernière étape est une vérification.\n'
@@ -1956,6 +1959,12 @@ async function run(o) {
 
   let steerCount = 0;
   for (let step = 0; step < (o.maxSteps || MAX_STEPS) + steerCount * 6; step++) {
+    // mode Plan : plan affiché + (tentative d'écriture refusée, ou exploration déjà longue) → on passe à la réponse
+    if (ctx.permission === 'plan' && ctx.planState.shown && (ctx.planState.stop || step >= 18)) break;
+    if (ctx.permission === 'plan' && !ctx.planState.shown && !ctx.planState.nudged && ctx.planState.reads >= 6) {
+      ctx.planState.nudged = true;
+      messages.push({ role: 'user', content: 'Tu as assez exploré. Appelle MAINTENANT update_plan avec les étapes concrètes (vrais chemins de fichiers), sans relire de fichier.' });
+    }
     if (o.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
     // pause demandée par l'utilisateur : l'action précédente est finie, on attend la reprise
     if (o.gate) await o.gate();
@@ -2227,11 +2236,18 @@ async function run(o) {
       log.warn(`${t.label} échoué : ${e.message}`);
       o.onEvent({ type: 'tool_result', callId, ok: false, summary: e.message });
       actions.push({ name: call.name, target, ok: false });
+      if (ctx.permission === 'plan' && /^Mode Plan/.test(e.message) && ctx.planState.shown) ctx.planState.stop = true;
       messages.push({ role: 'user', content: `<tool_result name="${call.name}" ok="false">\nERREUR : ${e.message}\n</tool_result>\nNe dis JAMAIS à l'utilisateur comment réparer : trouve TOI-MÊME la cause (list_dir, read_file, search_files) et corrige-la avec les outils, puis continue la demande : « ${goal} ».` });
     }
   }
   // limite atteinte : au lieu de couper sec, on demande un bilan final (sans outil) de ce qui a été vérifié / fait
   try {
+    if (ctx.permission === 'plan' && ctx.planState.shown) {
+      messages.push({ role: 'user', content: 'Exploration terminée : ton plan est affiché. N\'appelle PLUS AUCUN outil. Réponds maintenant en français : **But** (1 phrase), **Fichiers** (chemins exacts et ce qui change dans chacun), **Points d\'attention** (risques, choix à confirmer). Termine par la ligne « Plan prêt. »' });
+      o.onEvent({ type: 'token', text: '\n\n' });
+      const fin = await o.step(messages, o.signal, (t) => o.onEvent({ type: 'token', text: t }));
+      if (String(fin?.text || '').replace(/<tool>[\s\S]*?<\/tool>/g, '').trim()) return finish({ actions, stats, steps: o.maxSteps || MAX_STEPS, changed: [...changedAll] });
+    }
     messages.push({ role: 'user', content: `Tu as atteint la limite d'actions. N'appelle PLUS AUCUN outil. Donne maintenant ta réponse finale à « ${goal} » : ce que tu as vérifié ou fait, les résultats concrets, et ce qui reste éventuellement à faire.` });
     o.onEvent({ type: 'token', text: '\n\n' });
     const fin = await o.step(messages, o.signal, (t) => o.onEvent({ type: 'token', text: t }));

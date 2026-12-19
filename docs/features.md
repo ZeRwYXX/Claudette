@@ -98,7 +98,7 @@ Click **FiveM** in the message box to show the modes. Each one gives the agent d
 
 Complete ESX / ZOX resources: `fxmanifest.lua`, `config.lua`, client, a server side that validates everything, `sql/install.sql` (run automatically on first start) and the `ensure` line in `server.cfg`.
 
-The agent knows the ZOX APIs (`Zox.menu`, `Zox.notify`, `Zox.callback`, `Zox.rateLimit`, `zox_target`, `zox_economy`, `zox_3dtext`, `zox_phone` apps…) and a list of functions that **don't** exist, so it doesn't invent them. A static checker reviews the generated Lua before it's written.
+The agent knows the ZOX APIs (`Zox.menu`, `Zox.notify`, `Zox.callback`, `Zox.rateLimit`, `zox_target`, `zox_economy`, `zox_3dtext`, `zox_phone` apps…) and a list of functions that **don't** exist, so it doesn't invent them. A static checker reviews every file the agent writes (Lua syntax, SQL queries, manifests, client functions used in server scripts and the reverse, ESX functions that don't exist) and the agent must fix what it finds before it reports back.
 
 ### Props
 

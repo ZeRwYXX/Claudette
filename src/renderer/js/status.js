@@ -39,7 +39,9 @@ App.status = (() => {
 
   // ---------- Permissions de l'agent ----------
   function renderPermission() {
-    $('#permSelect').value = App.state.permission;
+    const sel = $('#permSelect');
+    sel.value = App.state.permission;
+    sel._enh?.refresh(); // menu stylé : afficher la nouvelle valeur (ex. Plan → Auto après « Exécuter ce plan »)
   }
 
   // ---------- Ollama ----------

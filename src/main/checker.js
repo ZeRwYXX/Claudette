@@ -232,6 +232,35 @@ function checkLua(file, code) {
     const err = sqlError(sql.replace(/\\(["'])/g, '$1'));
     if (err) { const lc = lineCol(code, m.index); out.push(issue(file, lc.line, lc.col, 'error', `SQL : ${err}`)); }
   }
+  // côté client / serveur : une fonction de l'autre côté n'existe pas (erreur « attempt to call a nil value » en jeu)
+  const norm = String(file).replace(/\\/g, '/').toLowerCase();
+  const side = /\/client\/|\/cl_[^/]*\.lua$|\/client[^/]*\.lua$/.test(norm) ? 'client' : /\/server\/|\/sv_[^/]*\.lua$|\/server[^/]*\.lua$/.test(norm) ? 'server' : '';
+  const WRONG = {
+    client: [/\bESX\.(GetPlayerFromId|GetPlayerFromIdentifier|GetExtendedPlayers|GetPlayers|RegisterServerCallback|RegisterUsableItem)\b/, /\bMySQL\.\w+/, /\bexports\.oxmysql\b/, /\bTriggerClientEvent\s*\(/, /\bRegisterServerEvent\s*\(/, /\bxPlayer\.(addMoney|removeMoney|addAccountMoney|removeAccountMoney|setJob|addInventoryItem|removeInventoryItem)\b/],
+    server: [/\bPlayerPedId\s*\(/, /\bESX\.ShowNotification\b/, /\bESX\.Game\.\w+/, /\bESX\.TriggerServerCallback\b/, /\bTriggerServerEvent\s*\(/, /\bSetNuiFocus\s*\(/, /\bGetPlayerServerId\s*\(/]
+  };
+  if (side) {
+    for (const r of WRONG[side]) {
+      const m2 = bare.match(r);
+      if (m2) { const lc = lineCol(code, m2.index); out.push(issue(file, lc.line, lc.col, 'error', `« ${m2[0].replace(/\s*\($/, '')} » n'existe que côté ${side === 'client' ? 'serveur' : 'client'} : dans un script ${side}, passe par un event (TriggerServerEvent / TriggerClientEvent) ou un callback`)); }
+    }
+  }
+  // require() : FiveM ne le fournit pas (sauf avec @ox_lib/init.lua) → le fichier doit être déclaré dans fxmanifest.lua
+  const req = bare.match(/(^|[^.\w])require\s*\(?\s*$/m) || code.match(/(^|[^.\w:])require\s*\(?\s*['"][\w./-]+['"]/m);
+  if (req && side) {
+    let dir = path.dirname(String(file)), manifest = '';
+    for (let k = 0; k < 4 && !manifest; k++, dir = path.dirname(dir)) {
+      const f = path.join(dir, 'fxmanifest.lua');
+      if (fs.existsSync(f)) manifest = fs.readFileSync(f, 'utf8');
+    }
+    if (manifest && !/@ox_lib\/init\.lua/.test(manifest)) {
+      const lc = lineCol(code, req.index + req[1].length);
+      out.push(issue(file, lc.line, lc.col, 'error', 'require() n\'existe pas dans FiveM (sans ox_lib) : retire-le et déclare le fichier dans fxmanifest.lua (client_scripts / server_scripts)'));
+    }
+  }
+  // fonctions ESX souvent inventées par les modèles
+  const fake = bare.match(/\bESX\.(InputBox|ShowInputBox|OpenInputDialog|Notify|GetPlayer|AddMoney)\s*\(/);
+  if (fake) { const lc = lineCol(code, fake.index); out.push(issue(file, lc.line, lc.col, 'error', `ESX.${fake[1]} n'existe pas : vérifie l'API avec read_docs ou search_files (saisie : ESX.UI.Menu.Open('dialog', …) ou lib.inputDialog d'ox_lib)`)); }
   return out;
 }
 

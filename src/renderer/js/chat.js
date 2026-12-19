@@ -471,7 +471,12 @@ App.chat = (() => {
     await window.api.settings.set({ agent: { permission } });
     App.status.renderPermission();
     updateHint();
-    send('Exécute maintenant le plan ci-dessus, étape par étape, en mettant à jour update_plan au fur et à mesure.');
+    const steps = (m.parts || []).filter((p) => p.type === 'plan').pop()?.items || [];
+    send([
+      'Exécute maintenant le plan ci-dessus : modifie réellement les fichiers (edit_file / write_file), étape par étape, en mettant à jour update_plan au fur et à mesure.',
+      steps.length ? `Étapes validées :\n${steps.map((s, i) => `${i + 1}. ${s.content}`).join('\n')}` : '',
+      'Pas de schéma ni d\'Atelier : le résultat attendu, ce sont les fichiers modifiés. Vérifie-les avec check_files à la fin.'
+    ].filter(Boolean).join('\n\n'));
   }
 
   function restoreNode(m) {
@@ -522,8 +527,11 @@ App.chat = (() => {
     const parts = m.parts || [{ type: 'text', raw: m.content || '' }];
     // mode « chat seul » sans aucune action : le code est la réponse, on le garde
     const showCode = !!session?.assistant || userAskedCode(m) || (App.state.permission === 'chat' && !parts.some((p) => p.type === 'tools'));
+    const seenText = new Set(); // phrase d'étape répétée à l'identique entre deux outils : affichée une seule fois
     for (const [i, p] of parts.entries()) {
       if (p.type === 'text') {
+        const key = cleanText(p.raw).trim();
+        if (key && key.length < 400 && i < parts.length - 1) { if (seenText.has(key)) continue; seenText.add(key); }
         const split = App.md.splitThink(cleanText(p.raw));
         const thinking = split.thinking;
         let answer = showCode ? split.answer : stripCode(split.answer, live);

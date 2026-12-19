@@ -274,7 +274,9 @@ async function autoModel(req, assistant, forced) {
   const ranked = models.map((m) => ({ ...m, score: scoreOf(m) })).filter((m) => m.score > 0).sort((a, b) => b.score - a.score);
   const best = ranked[0]?.name || s.ollama.defaultModel;
   const needsVision = Array.isArray(req.images) && req.images.length;
-  const last = String([...(req.messages || [])].reverse().find((m) => m.role === 'user')?.content || '');
+  // les mots de l'utilisateur seulement : sans fichiers joints (### …) ni note de l'application sur les actions passées
+  const last = String([...(req.messages || [])].reverse().find((m) => m.role === 'user')?.content || '')
+    .split('\n\n### ')[0].split('\n\n(Note de l\'application')[0];
   const light = !needsVision && last.length < 400 && !/```|\b(cr[ée]e|code|script|site|ressource|corrige|d[ée]veloppe|installe)\w*/i.test(last);
   let pick = best;
   let reason = 'le plus puissant installé';
@@ -522,7 +524,7 @@ async function chat(req, onEvent) {
     const askNow = String([...req.messages].reverse().find((m) => m.role === 'user')?.content || '').split('\n\n### ')[0];
     // demande de SCHÉMA : on dessine dans l'Atelier, même en mode FiveM (pas de ressource ni de fichier,
     // et pas de consignes FiveM : prompt plus court = réponse plus rapide, surtout avec un gros MoE)
-    const drawOnly = !!agentMode && /\b(sch[ée]ma|atelier|infographie|diagramme|dessine|organigramme)/i.test(askNow)
+    const drawOnly = !!agentMode && !/^Exécute maintenant le plan/i.test(askNow) && /\b(sch[ée]ma|atelier|infographie|diagramme|dessine|organigramme)/i.test(askNow)
       && !/\b(cr[ée]e|cr[ée]er|g[ée]n[èe]re|fais|code)\w*\s+(moi\s+)?(une?|le|la|les|des)?\s*(ressource|script|fichier|page|site|mod)/i.test(askNow);
     const fivem = drawOnly ? '' : ['scripts', 'props', 'mapping', 'shell', 'vehicules', '3d'].includes(req.fivem) ? req.fivem : '';
     const baseSystem = system;
