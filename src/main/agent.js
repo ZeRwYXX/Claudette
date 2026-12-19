@@ -216,7 +216,7 @@ const TOOLS_GENERIC = {
       const sh = (exe, args) => new Promise((res) => execFile(exe, args, { windowsHide: true, maxBuffer: 1 << 24 }, (e, out, err) => res({ ok: !e, msg: String(err || (e && e.message) || '').slice(0, 300) })));
       ctx.emit({ type: 'stage', stage: 'x', label: `Extraction de ${path.basename(src)}` });
       // tar de Windows (libarchive : zip, 7z, tar, gz, rar), sinon 7-Zip s'il est installé
-      let r = await sh('tar.exe', ['-xf', src, '-C', dest]);
+      let r = await sh(require('path').join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', src, '-C', dest]);
       if (!r.ok) {
         for (const z of ['C:\\Program Files\\7-Zip\\7z.exe', 'C:\\Program Files (x86)\\7-Zip\\7z.exe']) {
           if (fss.existsSync(z)) { r = await sh(z, ['x', '-y', `-o${dest}`, src]); if (r.ok) break; }
@@ -844,6 +844,11 @@ const TOOLS = {
     },
     async run(a, ctx) {
       const g3 = require('./gen3d');
+      // plan coté / « sur Blender » / dimensions : l'IA d'image ne lit pas les cotes → modélisation précise
+      const req = String(ctx.request || '').split('\n\n### ')[0];
+      if (/\b(plans?|cot[ée]s?|blender|dimensions?|mesures?|sch[ée]ma)\b/i.test(req) && !a.force) {
+        throw new Error('demande sur PLAN / Blender / cotes : generate_3d ne lit pas les dimensions et donnerait un objet générique. Utilise blender_model {name, script} : lis les cotes du plan (en mètres) et construis l\'objet avec un script bpy (panneaux, Boolean pour les découpes). N\'appelle plus generate_3d pour cette demande.');
+      }
       const image = a.image ? assertRead(a.image) : undefined;
       let out;
       if (a.path) { const abs = resolvePath(a.path); out = assertWrite(/\.glb$/i.test(abs) ? abs : path.join(abs, `${slugOf(a.prompt || path.basename(image || 'modele'))}.glb`)); }
@@ -856,6 +861,44 @@ const TOOLS = {
         changed: [r.path],
         image: thumb,
         model3d: r.path
+      };
+    }
+  },
+
+  // Modélisation PRÉCISE dans Blender par un script (plan coté, dimensions connues, objet géométrique)
+  blender_model: {
+    kind: 'write', label: 'Modèle Blender',
+    snapPaths: (a) => (a.path ? [resolvePath(a.path)] : []),
+    describe: (a) => String(a.name || 'modele'),
+    preview: (a) => ({ title: `Modéliser « ${a.name || 'modele'} » dans Blender`, body: String(a.script || '').slice(0, 1800) }),
+    validate: (a) => {
+      if (!String(a.script || '').trim()) throw new Error('script obligatoire : code Python bpy qui construit l\'objet (unités en mètres)');
+      if (!/\b(bpy\.|box|cylinder|frustum|hull|cut|union|hollow|material)\s*\(?/.test(String(a.script))) throw new Error('le script doit construire l\'objet avec les fonctions prêtes (box, frustum, hull, cut, hollow…)');
+      return true;
+    },
+    async run(a, ctx) {
+      const g3 = require('./gen3d');
+      const name = slugOf(a.name || 'modele') || 'modele';
+      let out;
+      if (a.path) { const abs = resolvePath(a.path); out = assertWrite(/\.glb$/i.test(abs) ? abs : path.join(abs, `${name}.glb`)); }
+      else out = assertWrite(path.join(require('./files').projectsDir(), '3d', name, `${name}.glb`));
+      const work = path.join(path.dirname(out), '.travail');
+      fss.mkdirSync(work, { recursive: true });
+      const script = path.join(work, `${name}_script.py`);
+      fss.writeFileSync(script, String(a.script));
+      const blend = out.replace(/\.glb$/i, '.blend');
+      const preview = out.replace(/\.glb$/i, '_apercu.png');
+      ctx.emit({ type: 'stage', stage: 'image', label: 'Modélisation dans Blender' });
+      const r = await g3.blender('blender_model.py', { work, script, out, blend, preview }, { signal: ctx.signal, timeoutMs: 10 * 60_000 });
+      const cm = (r.size || []).map((v) => `${Math.round(v * 1000) / 10} cm`).join(' × ');
+      const thumb = r.preview && fss.existsSync(r.preview) ? require('./imagegen').thumb(r.preview, 640) : null;
+      return {
+        output: `MODÈLE BLENDER CRÉÉ : ${out} (+ ${blend}). ${r.objects} objet(s), ${r.faces} faces, dimensions totales X × Y × Z = ${cm}.`
+          + (r.preview ? ` Aperçu rendu : ${r.preview} — regarde-le avec analyze_image et compare au plan ; corrige le script et relance blender_model si une cote ou une forme ne va pas.` : ''),
+        summary: `${path.basename(out)} (${cm})`,
+        changed: [out, blend],
+        image: thumb,
+        model3d: out
       };
     }
   },
@@ -1235,8 +1278,9 @@ function toolPrompt({ fivem = '', sub = false, atelierTheme = '' } = {}) {
     '- generate_texture {prompt, path?, size?: 512|1024|2048, normal?} — texture SANS RACCORD (répétable) + carte de normales _n.png : murs, sols, carrelage, bois, béton, tissu, carrosserie, enseigne… pour shells, mapping, props, véhicules.',
     '- edit_image {src, prompt, dst?} — retouche une image existante selon la consigne (retirer un logo, changer une couleur, ajouter un texte…).',
     '- remove_background {src, dst?} — détoure une image existante (fond transparent).',
-    '- generate_3d {prompt? (anglais, objet précis : forme, matière, couleur, style), image?: chemin, path?, quality?: "qualite", texture?: true} — MODÈLE 3D PAR IA (Hunyuan3D-2, local) → fichier .glb texturé. TEXTE → 3D avec prompt ; IMAGE → 3D avec image (l\'objet principal de l\'image est détouré et modélisé). Pour « modélise / fais-moi en 3D / génère un objet 3D / transforme cette image en 3D ». Ensuite, pour un props FiveM : fivem_create_prop {source: le .glb}.',
+    '- generate_3d {prompt? (anglais, objet précis : forme, matière, couleur, style), image?: chemin, path?, quality?: "qualite", texture?: true} — MODÈLE 3D PAR IA (Hunyuan3D-2, sinon TripoSR installé automatiquement, local) → fichier .glb texturé. TEXTE → 3D avec prompt ; IMAGE → 3D avec image (l\'objet principal de l\'image est détouré et modélisé). Pour « modélise / fais-moi en 3D / génère un objet 3D / transforme cette image en 3D ». Ensuite, pour un props FiveM : fivem_create_prop {source: le .glb}.',
     '  Ensuite : analyze_image pour vérifier le résultat ; refais avec un prompt plus précis si ce n\'est pas parfait.',
+    '- blender_model {name, script, path?} — MODÉLISATION PRÉCISE dans Blender (plan coté, dessin technique, dimensions données, meuble, caisson, pièce : generate_3d ne sait pas lire des cotes). script = Python, unités en MÈTRES, Z vers le haut, l\'avant vers -Y. Utilise UNIQUEMENT ces fonctions prêtes (pas de bpy.ops ni bmesh) : material(nom, (r,g,b,1), rough=0.7) · box(nom, (x,y,z), loc=(x,y,z), rot=(degX,degY,degZ), mat=) · cylinder(nom, rayon, profondeur, loc=, rot=(90,0,0) pour face avant, mat=) · frustum(nom, bottom=(larg,prof), top=(larg,prof), height=, loc=, shift=(dx,dy), mat=) pour les formes trapézoïdales · hull(nom, [(x,y,z), …], mat=) volume convexe par points · hollow(obj, épaisseur) évide un volume · cut(cible, outil) découpe · union(cible, outil) · bevel(obj, 0.003) · move(obj, loc=, rot=). Exemple : m = material("MDF", (0.05,0.05,0.05,1)); c = frustum("caisson", bottom=(0.56,0.60), top=(0.56,0.47), height=0.88, shift=(0,0.065), mat=m); hollow(c, 0.018); cut(c, box("ouverture", (0.5,0.2,0.36), loc=(0,-0.3,0.2))). Exporte .glb + .blend + un aperçu : regarde-le avec analyze_image, compare au plan et corrige.',
     '- preview {path | url} — ouvre une page (index.html, UI NUI) ou un site dans le navigateur intégré (panneau à droite de l\'utilisateur) : après chaque page créée, et quand il veut voir le rendu',
     s.pc?.enabled ? [
       'CONTRÔLE DU PC (l\'utilisateur l\'a activé) — écrans numérotés 1, 2, 3… ; coordonnées en pixels de la capture de l\'écran :',
@@ -1386,7 +1430,8 @@ function repairStrings(x) {
 
 function parseJsonLoose(raw) {
   const s = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
-  const fixSlash = (x) => x.replace(/\\(?!["\\/bfnrtu])/g, '\\\\');
+  // « \uploads » dans un chemin Windows n'est pas un échappement unicode : seul \uXXXX en est un
+  const fixSlash = (x) => x.replace(/\\(?!["\\/bfnrt]|u[0-9a-fA-F]{4})/g, '\\\\');
   // style objet JavaScript écrit par certains modèles : clés sans guillemets, guillemets simples, virgule finale
   const relax = (x) => fixSlash(x)
     .replace(/'((?:[^'\\]|\\.)*)'/g, (_, v) => JSON.stringify(v.replace(/\\'/g, "'")))
@@ -1403,6 +1448,9 @@ function parseJsonLoose(raw) {
   // accolade fermante manquante (« {...} » coupé) : on complète
   const open = (s.match(/\{/g) || []).length - (s.match(/\}/g) || []).length;
   if (open > 0 && open < 4) candidates.push(s + '}'.repeat(open));
+  // dernière chaîne jamais refermée (« script: "import bpy…)} ») : on ajoute le guillemet manquant
+  const dq = (s.replace(/\\./g, '').match(/"/g) || []).length;
+  if (dq % 2 === 1 && /\}\s*$/.test(s)) candidates.push(s.replace(/\}\s*$/, '"}'));
   for (const c of candidates) {
     // clés sans guillemets SANS toucher aux apostrophes du contenu (lang='fr' dans du HTML)
     const quoteKeys = (x) => x.replace(/([{,]\s*)([A-Za-z_][\w-]*)\s*:(?!\/)/g, '$1"$2":');
@@ -1461,7 +1509,14 @@ function parseBare(text) {
     const rest = text.slice(e);
     const endsHere = rest.replace(/[\s`)\].;]/g, '').length === 0;
     const moreCalls = new RegExp(`\\b(${names})\\b\\s*[:(]?\\s*\\{`).test(rest);
-    if (endsHere || moreCalls) { found = cand; json = j; end = e; break; }
+    // appel écrit comme du texte (entre ` ` ou en début de ligne) avec de vrais arguments, puis un résultat
+    // INVENTÉ (« Résultat : Fichier caisson.glb… ») : on exécute l'appel et on jette la suite
+    const before = text.slice(0, cand.index);
+    const standalone = /`\s*$/.test(before) || /(^|\n)\s*([-*]\s*)?$/.test(before);
+    const parsed = parseJsonLoose(j);
+    const realArgs = parsed && typeof parsed === 'object' && Object.values(cand[1] ? (parsed.args || parsed.arguments || parsed) : (parsed.args || parsed.arguments || {}))
+      .some((v) => (typeof v === 'string' && v.trim()) || typeof v === 'number' || typeof v === 'boolean');
+    if (endsHere || moreCalls || (standalone && realArgs)) { found = cand; json = j; end = e; break; }
   }
   if (!found) return null;
   const name = found[1] || found[2];
@@ -1813,12 +1868,15 @@ async function run(o) {
   const webReviewed = new Map();
   const brokenFiles = new Map(); // fichier → première erreur encore présente
   // tâche FiveM pas terminée : l'outil qui produit le résultat demandé n'a jamais réussi
-  const FINAL_TOOL = { shell: 'fivem_create_shell', mapping: 'fivem_open_building', props: 'fivem_create_prop', vehicules: 'fivem_vehicle_import' };
+  const FINAL_TOOL = { shell: 'fivem_create_shell', mapping: 'fivem_open_building', props: 'fivem_create_prop', vehicules: 'fivem_vehicle_import', '3d': 'generate_3d' };
+  const FINAL_ALT = { '3d': ['blender_model'] };
   const unfinished = (text) => {
     const t = String(text || '').trim();
     const need = FINAL_TOOL[o.fivem];
     const asks = /\?\s*$/.test(t) && t.length < 1500; // question à l'utilisateur (ex. coordonnées manquantes) : légitime
-    if (need && actions.length && !asks && !actions.some((x) => x.ok && (x.name === need || (need === 'fivem_create_prop' && x.name === 'fivem_ai_prop')))) {
+    // mode 3D : une image jointe ou une demande de modèle sans aucun appel à generate_3d n'est jamais une réponse
+    const wants3d = o.fivem === '3d' && /### Image jointe|mod[ée]lis|\b3d\b|g[ée]n[èe]re|cr[ée]e|fais|refais|recommence/i.test(ctx.request);
+    if (need && (actions.length || wants3d) && !asks && !actions.some((x) => x.ok && (x.name === need || (FINAL_ALT[o.fivem] || []).includes(x.name) || (need === 'fivem_create_prop' && x.name === 'fivem_ai_prop')))) {
       const made = actions.filter((x) => x.ok && /generate_texture|generate_image|edit_image/.test(x.name)).map((x) => x.target).filter(Boolean);
       return `PAS FINI : ${need} n'a pas encore été appelé avec succès, donc le résultat demandé n'existe pas encore. Appelle MAINTENANT ${need} avec tout ce qui est prêt${made.length ? ` (images déjà créées : ${made.join(', ')} — chemins complets dans les résultats précédents)` : ''}. Ne refais pas ce qui est déjà fait.`;
     }
@@ -1833,7 +1891,7 @@ async function run(o) {
   let plan = null;          // [{ content, tool, status }]
   let planByModel = false;  // le modèle gère lui-même son plan (update_plan) : on ne touche plus à rien
   const emitPlan = () => plan && o.onEvent({ type: 'plan', items: plan.map(({ content, status }) => ({ content, status })) });
-  const FAMILY = (n) => (/^(write_file|edit_file|copy_file|create_web_project|fivem_create_resource|set_server_icon|resize_image|fivem_create_shell|fivem_open_building|generate_image|generate_texture|edit_image|remove_background|generate_3d)$/.test(n) ? 'write'
+  const FAMILY = (n) => (/^(write_file|edit_file|copy_file|create_web_project|fivem_create_resource|set_server_icon|resize_image|fivem_create_shell|fivem_open_building|generate_image|generate_texture|edit_image|remove_background|generate_3d|blender_model)$/.test(n) ? 'write'
     : /^(read_file|list_dir|search_files|read_docs|analyze_image|fivem_check_prop|page_screenshot|check_url|screen_look|check_files)$/.test(n) ? 'read'
       : /^(run_powershell|download_file|extract_archive|start_program)$/.test(n) ? 'exec'
         : /^(screen_|mouse_|key_)/.test(n) ? 'pc' : /^(web_search|fetch_url)$/.test(n) ? 'web' : n);
@@ -1927,18 +1985,30 @@ async function run(o) {
     const wantsCode = /(montre|affiche|donne|colle|[ée]cris)[- ]?(moi)?\s.{0,25}\bcode\b|exemple de code|dans le chat/i.test(lastUser);
     // bloc de code de 4 lignes ou plus dans la réponse finale alors que l'utilisateur ne l'a pas demandé
     const bigCode = [...t.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].some((m) => m[1].split('\n').length >= 4);
-    if (bigCode && !wantsCode) return 'code';
+    if (bigCode && !wantsCode && o.fivem !== '3d') return 'code';
     const refuse = /je ne (peux|suis) pas|en tant qu.(assistant|ia|intelligence)|je n.ai pas (acc[eè]s|la possibilit)|impossible pour moi|pas (en mesure|capable)/i.test(t);
+    // « je ne peux pas exécuter / créer de fichiers », « en tant qu'IA textuelle », « simulation d'outil » :
+    // FAUX, il a des outils. Toujours relancé, quelle que soit la demande.
+    const denies = /je ne (peux|suis) pas (en mesure d.|capable d.)?(directement )?(ex[ée]cuter|lancer|cr[ée]er|g[ée]n[ée]rer|[ée]crire|modifier|acc[ée]der|ouvrir|mod[ée]liser|produire)|en tant qu.(ia|assistant|intelligence|mod[eè]le)( textuel| de langage| conversationnel)?|simulation d.outil|pas eu d.effet r[ée]el|je n.ai pas (acc[eè]s [àa] ton|la possibilit[ée] d.(ex[ée]cuter|cr[ée]er))/i.test(t);
+    if (denies) return 'refuse';
+    // résultat INVENTÉ : aucun outil n'a réussi pendant ce tour, mais la réponse décrit un appel d'outil
+    // ou un fichier produit (« Fichier : …/caisson.glb », « ✅ créé », « Résultat : »)
+    const toolNames = Object.keys(TOOLS).join('|');
+    const writesCall = new RegExp(`\\b(${toolNames})\\s*[:(]?\\s*\\{`).test(t);
+    const claimsFile = /(fichier|r[ée]sultat|cr[ée]{1,2}|g[ée]n[ée]r[ée]|export[ée]|enregistr[ée]|sauvegard[ée]|pr[eê]t)\s*\W{0,4}[^\n]{0,90}\.(glb|gltf|ydr|ytd|ytyp|ymap|ybn|fbx|obj|blend|lua|zip|png|jpe?g|webp|html|json)\b/i.test(t);
+    if (!actions.some((x) => x.ok) && (writesCall || (claimsFile && /r[ée]sultat|faces|textur|cr[ée]{1,2}|g[ée]n[ée]r/i.test(t)))) return 'fake';
     // ANNONCE sans action (« Je vérifie la ressource… », « Je vais réimporter… ») ou fausse liste d'actions recopiée :
     // le tour ne doit PAS s'arrêter là (sinon l'utilisateur doit relancer « du coup ? »)
     const announces = /\[?Actions effectu[ée]es\s*:/i.test(t)
       || /(^|[.!\n]\s*)(je (vais|vérifie|verifie|regarde|lance|relance|réimporte|reimporte|corrige|cherche|analyse|teste|contrôle|controle|m'en occupe|commence|reprends|refais|recrée|recree|regénère|regenere)|laisse-moi|on (va|vérifie)|je m.y mets)\b[^.!?\n]{0,200}[.…:]?\s*$/i.test(t.trim());
     if (announces && !refuse) return 'act';
-    const asksAction = /\b(ouvre|ouvrir|lance|clique|tape|ferme|cr[ée]e|cr[ée]er|fais|faire|modifie|change|supprime|installe|d[ée]place|copie|cherche|trouve|prends|transforme|convertis|ajoute|mets|d[ée]marre|regarde|analyse|applique|corrige|d[ée]veloppe|code|g[ée]n[èe]re|int[èe]gre|vois|voir|existe|lis|v[ée]rifie|r[ée]pare|importe|patch)\w*/i.test(lastUser)
+    const asksAction = /\b(ouvre|ouvrir|lance|clique|tape|ferme|cr[ée]e|cr[ée]er|fais|faire|modifie|change|supprime|installe|d[ée]place|copie|cherche|trouve|prends|transforme|convertis|ajoute|mets|d[ée]marre|regarde|analyse|applique|corrige|d[ée]veloppe|code|g[ée]n[èe]re|int[èe]gre|vois|voir|existe|lis|v[ée]rifie|r[ée]pare|importe|patch|mod[ée]lis|plan|refais|recommence|continue)\w*/i.test(lastUser)
+      // plainte : « dossier vide », « menteur », « rien n'a été créé », « ça n'existe pas »
+      || /\b(vide|menteur|menteuse|mytho|rien (n.a|n.est|du tout)|n.existe pas|introuvable|faux|pas l[àa]|aucun fichier)\b/i.test(lastUser)
       // un PROBLÈME signalé (« elle spawn pas », « ça marche pas », une erreur collée) ou une relance (« du coup ? ») = à corriger tout de suite
       || /\b(spawn|appara[iî]t|marche|fonctionne|charge|d[ée]marre|s'affiche|s'ouvre|lance)\w*\s+pas\b|\b(pas|plus)\s+(de\s+)?(spawn|apparu|visible)|\b(bug|erreur|error|crash|plant|bloqu|invisible|cass[ée])\w*|SCRIPT ERROR|^\s*(du coup|alors|et donc|et du coup|bah|bon)\s*\??\s*$/i.test(lastUser);
     // instructions données à l'utilisateur (« Ouvrez… tapez… cliquez… ») au lieu de le faire soi-même
-    const steps = (t.match(/\b(ouvrez|tapez|cliquez|ex[ée]cutez|lancez|t[ée]l[ée]chargez|installez|naviguez|suivez|configurez|copiez|collez|cr[ée]ez|allez dans|rendez-vous|vous devez|vous pouvez|il vous suffit|vous devrez|assurez-vous|v[ée]rifiez|corrigez|modifiez|ajoutez|remplacez|essayez|renommez|d[ée]placez|supprimez|red[ée]marrez|enregistrez|ouvre|v[ée]rifie que|assure-toi|tu peux|tu dois|il faut que vous|il faudrait)\b/gi) || []).length;
+    const steps = (t.match(/\b(ouvrez|tapez|cliquez|ex[ée]cutez|lancez|t[ée]l[ée]chargez|installez|naviguez|suivez|configurez|copiez|collez|cr[ée]ez|allez dans|rendez-vous|vous devez|vous pouvez|il vous suffit|vous devrez|assurez-vous|v[ée]rifiez|corrigez|modifiez|ajoutez|remplacez|essayez|renommez|d[ée]placez|supprimez|red[ée]marrez|enregistrez|ouvre|v[ée]rifie que|assure-toi|tu peux|tu dois|il faut que vous|il faudrait|va dans|s[ée]lectionne|coche|exporte|enregistre|t[ée]l[ée]charge|installe|copie|colle|utilise-le|clique|tape)\b/gi) || []).length;
     // « Voici comment vous pouvez corriger… », « Pour résoudre ce problème, … » : c'est À LUI de le faire
     const howTo = /voici comment (vous|tu)|comment (vous|tu) pou(vez|rrais|vez)|pour (r[ée]soudre|corriger) (ce|le) probl[èe]me|je vous (sugg[èe]re|recommande|conseille)|n'h[ée]sitez pas [àa]|si ce n'est pas le cas/i.test(t);
     if ((steps >= 2 || howTo) && !/\b(comment (on |je |faire)|explique|tuto|[ée]tapes? pour)\b/i.test(lastUser)) return 'instructions';
@@ -2021,6 +2091,19 @@ async function run(o) {
         call = { name: 'create_web_project', args: web, end: 0, auto: true };
       }
     }
+    if ((!call || call.error) && o.fivem === '3d' && !o.signal.aborted && !actions.some((x) => x.name === 'blender_model' && x.ok)) {
+      // mode 3D : script Blender écrit dans la réponse (bloc ```python ou appel blender_model mal formé) → on l'exécute
+      const block = [...r.text.matchAll(/```(?:python|py)?\s*\n([\s\S]*?)```/gi)].map((m) => m[1]).filter((c) => /\b(bpy\.|box|frustum|hull|cylinder|cut|hollow)\s*\(?/.test(c)).pop();
+      const bare = !block && r.text.match(/blender_model\s*\{[\s\S]*?script\s*:\s*["'`]([\s\S]+?)["'`]?\s*\}?\s*$/);
+      const code = block || (bare && bare[1].replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\"/g, '"').replace(/["'`]\s*\}\s*$/, ''));
+      if (code && code.trim().length > 40) {
+        const nm = (r.text.match(/name\s*:\s*["']([^"']{2,60})["']/) || [])[1] || 'modele';
+        log.info(`Script Blender écrit dans la réponse : exécution via blender_model (${code.length} caractères)`);
+        o.onEvent({ type: 'retract', step });
+        r.text = '(modélisation dans Blender)';
+        call = { name: 'blender_model', args: { name: nm, script: code }, end: 0, auto: true };
+      }
+    }
     if (!call) {
       // modèle 3D joint mais aucun props créé : on lance la conversion nous-mêmes
       const todo = pendingModels();
@@ -2068,7 +2151,10 @@ async function run(o) {
         nudges++;
         o.onEvent({ type: 'retract', step });
         messages.push({ role: 'assistant', content: r.text.slice(0, 1500) });
-        messages.push({ role: 'user', content: why === 'instructions'
+        if (why === 'fake') log.warn('Résultat inventé sans aucun outil exécuté : relance');
+        messages.push({ role: 'user', content: why === 'fake'
+          ? 'STOP : AUCUN outil n\'a été exécuté. Tu as écrit l\'appel comme du texte puis INVENTÉ le résultat (fichier, faces, texture) : rien n\'existe sur le disque. Ne décris jamais un résultat que tu n\'as pas reçu dans un <tool_result>. Appelle MAINTENANT l\'outil pour de vrai, au format exact <tool>{"name": "...", "args": {...}}</tool>, puis attends son résultat.'
+          : why === 'instructions'
           ? 'Ne me donne PAS d\'instructions (« ouvrez, vérifiez, assurez-vous, voici comment corriger… ») : je ne répare rien moi-même, c\'est TOI qui le fais, tout de suite (une erreur ? lis-la, vérifie avec list_dir / read_file, corrige, réessaie), avec les outils (web_search / fetch_url pour TROUVER la méthode officielle si tu ne la connais pas, puis download_file, extract_archive, start_program, run_powershell, write_file, open_path' +(o.pcEnabled ? ' ; screen_look / screen_click / key_type pour l\'écran' : '') + '). Tu es autonome : enchaîne les appels <tool> jusqu\'à ce que ce soit fini, puis résume ce que TU as fait.'
           : why === 'code'
           ?'Ne mets PAS de code dans ta réponse : je ne veux pas le voir. Écris-le dans les fichiers du projet avec les outils (fivem_create_resource pour une nouvelle ressource, write_file / edit_file sinon). Commence MAINTENANT par l\'appel <tool>. À la fin, résume en 2-4 lignes ce que tu as créé.'

@@ -98,7 +98,7 @@ function extract(zip, dest) {
   fs.mkdirSync(dest, { recursive: true });
   return new Promise((resolve, reject) => {
     // tar.exe (Windows 10+) lit les .zip, bien plus vite qu'Expand-Archive
-    execFile('tar.exe', ['-xf', zip, '-C', dest], { windowsHide: true, timeout: 20 * 60_000 }, (err, _o, se) => (err ? reject(new Error(`extraction : ${se || err.message}`)) : resolve()));
+    execFile(require('path').join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', zip, '-C', dest], { windowsHide: true, timeout: 20 * 60_000 }, (err, _o, se) => (err ? reject(new Error(`extraction : ${se || err.message}`)) : resolve()));
   });
 }
 async function githubLatest(repo, assetRe) {

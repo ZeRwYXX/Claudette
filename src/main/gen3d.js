@@ -56,7 +56,6 @@ function defaultOut(label) {
  */
 function generate(o, onStage = () => {}, signal) {
   return queue(async () => {
-    if (!ready()) throw new Error(`le moteur 3D (Hunyuan3D-2) n'est pas installé dans ${paths().dir}`);
     if (!o.prompt && !o.image) throw new Error('donne une description (prompt) ou une image');
     const p = paths();
     const out = o.out || defaultOut(o.prompt || path.basename(o.image, path.extname(o.image)));
@@ -74,6 +73,8 @@ function generate(o, onStage = () => {}, signal) {
       image = r.path;
     }
     await freeGpu();
+    // Hunyuan3D-2 absent (rien ne l'installe automatiquement) : moteur TripoSR, installé tout seul à la première utilisation
+    if (!ready()) return viaTripo({ ...o, image, out, work }, onStage, signal);
     const cfgFile = path.join(work, 'hy3d.json');
     const quality = o.quality === 'qualite';
     fs.writeFileSync(cfgFile, JSON.stringify({
@@ -110,4 +111,78 @@ function generate(o, onStage = () => {}, signal) {
   });
 }
 
-module.exports = { generate, ready, paths, freeGpu };
+/** Scripts Python de l'app copiés hors de app.asar (Python et Blender ne lisent pas dans l'archive). */
+function pyDir() {
+  const src = path.join(__dirname, 'fivem', 'py');
+  const dest = path.join(require('electron').app.getPath('userData'), 'fivem-py');
+  fs.mkdirSync(dest, { recursive: true });
+  for (const f of fs.readdirSync(src)) if (f.endsWith('.py')) fs.writeFileSync(path.join(dest, f), fs.readFileSync(path.join(src, f)));
+  return dest;
+}
+
+/** Blender en arrière-plan avec un script, SANS exiger Sollumz (modélisation générique). Renvoie l'objet RESULT. */
+async function blender(script, conf, { signal, onLine, timeoutMs = 15 * 60_000 } = {}) {
+  const prereq = require('./prereq');
+  let exe = prereq.findBlender();
+  if (!exe) { await prereq.ensureBlender(null); exe = prereq.findBlender(); }
+  if (!exe) throw new Error('Blender n\'a pas pu être installé automatiquement');
+  const cfgFile = path.join(conf.work || os.tmpdir(), `cfg-${Date.now()}.json`);
+  fs.mkdirSync(path.dirname(cfgFile), { recursive: true });
+  fs.writeFileSync(cfgFile, JSON.stringify(conf, null, 2));
+  let res = null;
+  try {
+    await prereq.runCmd(exe, ['-b', '--factory-startup', '--python', path.isAbsolute(script) ? script : path.join(pyDir(), script), '--', cfgFile], {
+      timeoutMs, signal,
+      onLine: (l) => {
+        if (l.startsWith('RESULT ')) { try { res = JSON.parse(l.slice(7)); } catch { /* */ } }
+        else onLine?.(l);
+      }
+    });
+  } catch (e) {
+    if (e.name === 'AbortError') throw e;
+    if (!res) throw new Error(`Blender : ${e.message.split('\n').slice(-4).join(' ')}`);
+  }
+  if (!res) throw new Error('Blender : aucun résultat');
+  if (!res.ok) throw new Error(`Blender : ${res.error || 'échec'}`);
+  return res;
+}
+
+/** IMAGE → 3D avec TripoSR (MIT) : détourage, maillage coloré, nettoyage + texture cuite dans Blender → .glb */
+async function viaTripo(o, onStage, signal) {
+  const prereq = require('./prereq');
+  const t0 = Date.now();
+  onStage('Moteur 3D (TripoSR) : vérification, installé à la première utilisation');
+  const p = await prereq.ensure3d((t) => onStage(t));
+  let image = o.image;
+  // l'objet doit être détouré (fond transparent) : on le fait si l'image n'a pas déjà de transparence
+  if (!/reference\.png$/i.test(image)) {
+    onStage('Détourage de l\'objet');
+    try { image = (await require('./imagegen').cutout({ src: image, out: path.join(o.work, 'detoure.png'), trim: true })).path || image; } catch (e) { log.warn(`Détourage impossible : ${e.message}`); }
+  }
+  const ply = path.join(o.work, 'ia_brut.ply');
+  const cfgFile = path.join(o.work, 'tsr.json');
+  fs.writeFileSync(cfgFile, JSON.stringify({ src: p.src, weights: p.weights, image, out: ply, resolution: o.quality === 'qualite' ? 320 : 256 }));
+  let res = null;
+  try {
+    await prereq.runCmd(p.py, [path.join(pyDir(), 'triposr_run.py'), cfgFile], {
+      env: { HF_HOME: p.hf }, timeoutMs: 45 * 60_000, signal,
+      onLine: (l) => {
+        if (l.startsWith('ETAPE ')) onStage(`3D : ${l.slice(6)}`);
+        else if (l.startsWith('RESULT ')) { try { res = JSON.parse(l.slice(7)); } catch { /* */ } }
+      }
+    });
+  } catch (e) {
+    if (e.name === 'AbortError') throw e;
+    throw new Error(`TripoSR : ${res?.error || e.message.split('\n').slice(-3).join(' ')}`);
+  }
+  if (!res?.ok || !fs.existsSync(ply)) throw new Error(`TripoSR : ${res?.error || 'aucun maillage produit'}`);
+  onStage('Nettoyage du modèle et cuisson de la texture (Blender)');
+  const b = await blender('ai3d_bake.py', { work: o.work, ply, out: o.out, tex_size: 1024, faces: Number(o.faces) || 20000, height: Number(o.height) || 0, turn: 0 }, { signal });
+  if (!fs.existsSync(o.out)) throw new Error('Blender : le .glb n\'a pas été écrit');
+  const faces = b.faces || res.faces;
+  const seconds = Math.round((Date.now() - t0) / 1000);
+  log.info(`Modèle 3D créé (TripoSR) : ${o.out} (${faces} faces, ${seconds} s)`);
+  return { path: o.out, image, faces, textured: true, seconds, texError: '', info: `${faces} faces, texturé, TripoSR, ${seconds} s` };
+}
+
+module.exports = { generate, ready, paths, freeGpu, blender, pyDir };

@@ -689,7 +689,7 @@ async function chat(req, onEvent) {
       mapping: 'Tu es l\'IA SPÉCIALISTE MAPPING (bâtiments GTA, ouvertures, collisions).',
       shell: 'Tu es l\'IA SPÉCIALISTE SHELLS (intérieurs sur mesure, cloisons, textures).',
       vehicules: 'Tu es l\'IA SPÉCIALISTE VÉHICULES (import, textures, marques).',
-      '3d': 'Tu es l\'IA SPÉCIALISTE MODÉLISATION 3D : texte ou image → modèle 3D texturé (.glb) avec generate_3d.'
+      '3d': 'Tu es l\'IA SPÉCIALISTE MODÉLISATION 3D : plan coté → blender_model (script bpy précis) ; texte ou photo → generate_3d (.glb texturé).'
     };
     const delegate = async (title, task, specialist = '') => {
       const sub = `s${++subCount}`;

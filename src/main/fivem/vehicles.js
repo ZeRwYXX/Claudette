@@ -206,7 +206,7 @@ async function extractArchive(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
   const ext = path.extname(src).toLowerCase();
   if (ext === '.zip' || ext === '.oiv') {
-    try { await run('tar.exe', ['-xf', src, '-C', dest]); return; } catch { /* repli 7-Zip */ }
+    try { await run(require('path').join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', src, '-C', dest]); return; } catch { /* repli 7-Zip */ }
   }
   const seven = ['C:\\Program Files\\7-Zip\\7z.exe', 'C:\\Program Files (x86)\\7-Zip\\7z.exe'].find((p) => fs.existsSync(p));
   if (seven) return run(seven, ['x', '-y', `-o${dest}`, src]);
@@ -214,7 +214,7 @@ async function extractArchive(src, dest) {
     const winrar = ['C:\\Program Files\\WinRAR\\UnRAR.exe', 'C:\\Program Files\\WinRAR\\WinRAR.exe'].find((p) => fs.existsSync(p));
     if (winrar) return run(winrar, ['x', '-y', src, dest + '\\']);
   }
-  return run('tar.exe', ['-xf', src, '-C', dest]);
+  return run(require('path').join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', src, '-C', dest]);
 }
 
 /** Tous les fichiers utiles : { rel, base, data } (les .rpf sont ouverts). */

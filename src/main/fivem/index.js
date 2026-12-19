@@ -520,7 +520,9 @@ const PROMPTS = {
   ],
   '3d': [
     '## FONCTION : MODÉLISATION 3D PAR IA (texte → 3D, image → 3D)',
-    '- L\'utilisateur décrit un objet (texte) ou joint une image : fais UN appel generate_3d, puis réponds (chemin du .glb, nombre de faces, texturé ou non).',
+    '- PLAN COTÉ, dessin technique, vue de face/côté avec des dimensions, schéma de meuble ou de caisson : n\'utilise PAS generate_3d (l\'IA d\'image ne lit pas les cotes). Lis les cotes (convertis en mètres), puis blender_model {name, script} avec un script bpy précis (panneaux à leur épaisseur, découpes par Boolean, chanfreins), regarde l\'aperçu avec analyze_image et corrige jusqu\'à ce qu\'il corresponde au plan. Cote illisible : prends une valeur plausible et dis-le.',
+    '- L\'utilisateur décrit un objet (texte) ou joint une PHOTO / un rendu d\'objet : fais UN appel generate_3d, puis réponds (chemin du .glb, nombre de faces, texturé ou non).',
+    '- Ne décris JAMAIS un fichier, un nombre de faces ou une texture que tu n\'as pas reçus dans un <tool_result> : si l\'outil n\'a pas tourné, il n\'y a pas de résultat.',
     '  * texte : generate_3d {prompt} — traduis la demande en ANGLAIS précis (type d\'objet, forme, matières, couleurs, style, époque). Un seul objet, jamais une scène.',
     '  * image jointe ou chemin d\'image : generate_3d {image: "chemin"} — l\'objet principal de l\'image est détouré puis modélisé. Ajoute prompt seulement si l\'utilisateur précise quelque chose.',
     '  * « qualité max / très détaillé » : quality "qualite" (plus lent). Sinon laisse par défaut.',
