@@ -13,13 +13,13 @@ App.chat = (() => {
 
   const SUGGESTIONS = {
     '': [
-      ['file-code', 'Créer une ressource', 'Crée une ressource zox_garage qui utilise zox_lib (menus, notify, callbacks) et zox_target, avec fxmanifest, config.lua, client, server et SQL, puis ajoute-la au server.cfg.'],
+      ['file-code', 'Créer une ressource', 'Crée une ressource de garage adaptée à mon framework (menus, notifications, callbacks, target), avec fxmanifest, config.lua, client, server et SQL, puis ajoute-la au server.cfg.'],
       ['shield-check', 'Audit de sécurité', 'Analyse les events réseau côté serveur de mes ressources zox_ et signale ceux qui ne valident pas source, distance, permission ou montant. Corrige les plus graves.'],
       ['image', 'Icône du serveur', 'Vérifie la ligne load_server_icon de mon server.cfg et que l\'image fait bien 96x96.'],
       ['alert', 'Corriger une erreur', 'Voici une erreur de ma console FXServer, trouve la cause dans les fichiers et corrige-la :\n\n']
     ],
     scripts: [
-      ['file-code', 'Nouvelle ressource', 'Crée une ressource zox_carwash : station de lavage avec zox_target, prix configurable, paiement validé côté serveur, notification zox_lib.'],
+      ['file-code', 'Nouvelle ressource', 'Crée une ressource de station de lavage : zone d\'interaction, prix configurable, paiement validé côté serveur, notification au joueur.'],
       ['pencil', 'Modifier un script', 'Dans zox_ambulance, ajoute une commande /soin pour les EMS en service qui soigne le joueur le plus proche (distance vérifiée côté serveur).']
     ],
     props: [
@@ -236,7 +236,7 @@ App.chat = (() => {
     const fm = App.state.fivem || '';
     const titles = { '': 'Que fait-on sur le serveur ?', scripts: 'FiveM · Scripts', props: 'FiveM · Props', mapping: 'FiveM · Mapping', shell: 'FiveM · Shell', vehicules: 'FiveM · Véhicules', '3d': 'Modélisation 3D par IA' };
     const sub = {
-      '': 'L\'agent lit, cherche, modifie tes fichiers et lance des commandes lui-même, sous contrôle du garde-fou. Il connaît la documentation de ta base ZOX.',
+      '': 'L\'agent lit, cherche, modifie tes fichiers et lance des commandes lui-même, sous contrôle du garde-fou. Il connaît la documentation de ta base.',
       scripts: 'Ressources ZOX / ESX complètes : fxmanifest, config, client, serveur sécurisé, SQL, ajout au server.cfg.',
       props: 'Un modèle 3D (.skp, .obj, .fbx, .stl, .glb, .ply, .dae, .blend) devient un props FiveM streamé, avec collision, dans zox_props.',
       mapping: 'Ouvre un bâtiment GTA (rectangles d\'entrée découpés dans le modèle et les collisions) puis crée son intérieur.',
@@ -439,11 +439,21 @@ App.chat = (() => {
         App.status.renderPermission();
       }
       window.api.agent.reply(p.id, v);
-      card.classList.add('done');
+      card.classList.add('done', 'collapsed');
       card.querySelector('.cc-title span').textContent = `${v ? 'Autorisé' : 'Refusé'} — ${title}`;
     };
+    // action déjà décidée : une ligne compacte (« Écrire main.lua +42 −0 ») qu'on déplie au clic, comme dans Claude Code
+    const lines = (t) => (t ? String(t).split('\n').length : 0);
+    const stats = p.diff ? [lines(p.diff.new), lines(p.diff.old)] : p.body && p.tool !== 'run_powershell' ? [lines(p.body), 0] : null;
+    const titleRow = el('div', { class: 'cc-title', onclick: () => { if (card.classList.contains('done')) card.classList.toggle('collapsed'); } }, [
+      App.ic(danger ? 'alert' : p.decided === false ? 'x' : p.decided === true ? 'check' : 'shield'),
+      el('span', { class: 'cc-name' }, p.decided === true ? title : p.decided === false ? `Refusé — ${title}` : `Attention : ${title}`),
+      stats ? el('span', { class: 'cc-stats' }, [el('i', { class: 'add' }, `+${stats[0]}`), el('i', { class: 'del' }, `−${stats[1]}`)]) : null,
+      el('span', { class: 'cc-chev' }, App.ic('chevron-down'))
+    ]);
+    if (decided) card.classList.add('collapsed');
     card.append(
-      el('div', { class: 'cc-title' }, [App.ic(danger ? 'alert' : 'shield'), el('span', {}, p.decided === true ? `Autorisé — ${title}` : p.decided === false ? `Refusé — ${title}` : `Attention : ${title}`)]),
+      titleRow,
       ...body,
       el('div', { class: 'cc-actions' }, [
         el('button', { class: 'btn sm ghost', onclick: () => decide(false) }, [App.ic('x'), el('span', {}, 'Refuser')]),
@@ -452,6 +462,16 @@ App.chat = (() => {
       ])
     );
     return card;
+  }
+
+  /** Mode Plan → exécution : permission choisie, puis l'agent réalise le plan qu'il vient de présenter. */
+  async function runPlan(m, permission) {
+    m.planRun = true;
+    App.state.permission = permission;
+    await window.api.settings.set({ agent: { permission } });
+    App.status.renderPermission();
+    updateHint();
+    send('Exécute maintenant le plan ci-dessus, étape par étape, en mettant à jour update_plan au fur et à mesure.');
   }
 
   function restoreNode(m) {
@@ -539,6 +559,18 @@ App.chat = (() => {
     if (planPart) add(`plan:${live ? 1 : 0}:${planPart.items.map((x) => x.status + x.content).join('|')}`, () => planNode(planPart, live));
     if (m.error) add(`err:${m.error}`, () => el('div', { class: 'error' }, [App.ic('alert'), el('span', {}, m.error)]));
     if (!live && m.checkpoint && (m.changed || []).length) add(`restore:${m.restored ? 1 : 0}`, () => restoreNode(m));
+    // mode Plan : le plan est prêt → un clic le fait exécuter (comme « Approuver le plan » de Claude Code)
+    if (!live && m.permission === 'plan' && !m.error && session && !session.assistant && session.messages[session.messages.length - 1] === m) {
+      add(`planrun:${m.planRun ? 1 : 0}`, () => el('div', { class: 'plan-run' }, m.planRun
+        ? [App.ic('check'), el('span', {}, 'Plan lancé')]
+        : [
+            App.ic('list-checks'), el('span', {}, 'Plan prêt. Rien n\'a encore été modifié.'),
+            el('div', { class: 'spacer' }),
+            el('button', { class: 'btn sm ghost', onclick: () => { $('#input').value = 'Modifie le plan : '; $('#input').focus(); } }, 'Modifier le plan'),
+            el('button', { class: 'btn sm', onclick: () => runPlan(m, 'ask') }, [App.ic('shield'), el('span', {}, 'Exécuter en validant')]),
+            el('button', { class: 'btn sm primary', onclick: () => runPlan(m, 'auto') }, [App.ic('play'), el('span', {}, 'Exécuter ce plan')])
+          ]));
+    }
     if (live) {
       const run = runs.get(session?.id);
       const paused = !!(run && run.msg === m && run.paused);
@@ -685,7 +717,7 @@ App.chat = (() => {
 
   // ---------- Envoi / streaming ----------
   function updateHint() {
-    const perm = { chat: 'chat seul', readonly: 'lecture seule', ask: 'validation des actions', auto: 'actions automatiques' }[App.state.permission];
+    const perm = { chat: 'chat seul', readonly: 'lecture seule', plan: 'mode plan : rien n\'est modifié', ask: 'validation des actions', auto: 'actions automatiques' }[App.state.permission];
     $('#composerHint').textContent = perm || '';
   }
 
@@ -821,7 +853,7 @@ App.chat = (() => {
     const DEFAULT_ASK = {
       vehicules: 'Transforme ce véhicule en véhicule compatible FiveM pour notre serveur (add-on installé dans zox_vehicules + server.cfg). Vérifie s\'il y a des marques de vraies voitures visibles (logos, noms, badges, plaques) et retire-les. À la fin, donne-moi le nom de spawn pour /car.',
       props: 'Transforme ce modèle 3D en props FiveM pour notre serveur (zox_props, collision, server.cfg). Vérifie qu\'il n\'y a pas de vraie marque visible. À la fin, donne-moi le nom du props pour le faire apparaître.',
-      scripts: 'Installe et adapte cette ressource pour notre serveur (base ZOX / ESX) : vérifie le code, corrige ce qui ne va pas, ajoute-la au server.cfg. À la fin, dis-moi comment l\'utiliser en jeu (commandes, items, jobs).',
+      scripts: 'Installe et adapte cette ressource pour notre serveur (en suivant le framework de la base) : vérifie le code, corrige ce qui ne va pas, ajoute-la au server.cfg. À la fin, dis-moi comment l\'utiliser en jeu (commandes, items, jobs).',
       mapping: 'Installe ce mapping sur notre serveur (stream + server.cfg) et vérifie-le. Retire toute vraie marque visible. À la fin, donne-moi les coordonnées pour m\'y téléporter.',
       shell: 'Installe ce shell sur notre serveur et vérifie-le. À la fin, donne-moi son point d\'entrée et comment y accéder.',
       '3d': images.length ? 'Modélise en 3D l\'objet principal de cette image (.glb texturé).' : 'Modélise ce fichier en 3D (.glb texturé).'
@@ -850,7 +882,7 @@ App.chat = (() => {
 
     // « running » reste enregistré tant que la réponse n'est pas finie : si l'app est fermée en plein travail,
     // la session propose de reprendre là où l'agent en était
-    const msg = { role: 'assistant', parts: [], thinking: '', draft: '', model: '', mode: App.state.mode, ts: Date.now(), stage: 'Connexion au modèle', running: true };
+    const msg = { role: 'assistant', parts: [], thinking: '', draft: '', model: '', mode: App.state.mode, ts: Date.now(), stage: 'Connexion au modèle', running: true, permission: owner.assistant ? 'chat' : App.state.permission };
     owner.messages.push(msg);
     const box = $('#messages');
     const id = uid();
@@ -1235,7 +1267,7 @@ App.chat = (() => {
       };
     },
     async setState({ permission, pc, model }) {
-      if (['chat', 'readonly', 'ask', 'auto'].includes(permission)) {
+      if (['chat', 'readonly', 'plan', 'ask', 'auto'].includes(permission)) {
         App.state.permission = permission;
         await window.api.settings.set({ agent: { permission } });
         App.status.renderPermission();

@@ -43,7 +43,7 @@ function slug(s) {
   return String(s || 'modele').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'modele';
 }
 function defaultOut(label) {
-  const d = path.join(os.homedir(), 'Documents', 'ZOX DevStudio', '3d');
+  const d = path.join(require('./files').projectsDir(), '3d');
   fs.mkdirSync(d, { recursive: true });
   let f = path.join(d, `${slug(label)}.glb`);
   for (let i = 2; fs.existsSync(f); i++) f = path.join(d, `${slug(label)}_${i}.glb`);

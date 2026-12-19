@@ -39,6 +39,41 @@ The **Code** space (`</>` in the title bar) is where the agent works on your ser
 3. Each action shows up as a card with the diff or the command. In **Ask** mode you approve it first; in **Auto** (the default) only critical commands wait for you.
 4. Files it creates or edits appear in **Results** (right panel). A bar under the answer lets you **Restore** them all.
 5. While it works, you can queue another message, steer it or stop it (`Esc`).
+6. Once an action is decided, its card folds into a single line with its `+added −removed` count. Click it to see the diff again.
+
+### Plan mode
+
+Pick **Plan** in the permission menu (or type `/plan`) when you want to see the approach before anything changes. The agent explores in read-only, posts its step list and a short summary of the files it will touch, then stops. A bar under the answer lets you:
+
+- **Run this plan**: the agent switches to Auto and carries out the steps, ticking them off as it goes.
+- **Run with approval**: same, but in Ask mode, so you approve each edit.
+- **Edit the plan**: type what to change and it plans again.
+
+<img src="images/plan-mode.png" alt="Plan mode: the plan is ready, nothing has changed yet" width="100%">
+
+### Slash commands and `@` mentions
+
+Type `/` at the start of a message to open the command menu. Use the arrow keys, then `Enter` or `Tab`.
+
+| Command | What it does |
+|---|---|
+| `/new`, `/clear` | Start a fresh session |
+| `/plan` | Switch to Plan mode |
+| `/perm <level>` | Chat, read-only, plan, ask or auto |
+| `/model <name>`, `/mode <level>` | Pick the model or the thinking level |
+| `/web off\|auto\|on` | Web search for the next messages |
+| `/fivem <mode>`, `/3d` | Switch FiveM mode, or 3D AI |
+| `/pause` | Pause or resume the current run |
+| `/terminal`, `/atelier`, `/files`, `/tools` | Open a panel |
+| `/models`, `/settings`, `/report`, `/help` | Model manager, settings, send the log, list commands |
+
+Type `@` anywhere to search your FiveM base and workspace by file name (or by path, if you type a `/`). The chosen file is attached to the message, so the agent reads it without having to look for it. Folders work too.
+
+<img src="images/slash-commands.png" alt="Slash command menu" width="49%"> <img src="images/mentions.png" alt="@ file mentions" width="49%">
+
+### Long conversations
+
+When a conversation no longer fits in the model's context, the oldest messages are **summarised** by your smallest local model instead of being dropped. The summary (requests, decisions, files touched, what's left) stays in the agent's instructions, so it keeps track of earlier work.
 
 <img src="images/code-answer.png" alt="Agent answer in the Code space" width="100%">
 
@@ -138,17 +173,31 @@ The left sidebar also has **RP snippets** (ready-made code blocks) and a **Searc
 
 Under the message box:
 
-- **Model**: **Auto** picks the best installed model for each request (a light model for a quick question, a MoE model for a heavy job). You can also force one.
+- **Model**: **Auto** picks the model for each request. Everyday work (questions, scripts, fixes, announcements) goes to the fastest strong model, usually Qwen 3.6 35B. MoE models are kept for heavy jobs: the Architect and Strict debugging levels, security audits, refactors and very long requests. You can also force one.
 - **Thinking level**: Fast, Architect, Expert or Strict debugging. See [Configuration → Thinking levels](configuration.md#thinking-levels).
-- **Permissions** (Code space): Chat only, Read-only, Ask or Auto, for this session.
+- **Permissions** (Code space): Chat only, Read-only, Plan, Ask or Auto, for this session.
 
 Large MoE models run through llama.cpp, with the experts in RAM and the dense part on your GPU. Claudette measures your hardware and sets the context and offload for you, then unloads the model after 20 idle minutes.
+
+### Measured speed
+
+Same three requests on every model (RTX 3060 12 GB, 64 GB RAM, model already loaded):
+
+| Model | Tokens/s | Discord announcement | ESX server script |
+|---|---|---|---|
+| Qwen 3.5 2B | ~103 | 3 s | – |
+| Qwen 3.6 35B-A3B (coding) | ~47 | 11 s | 23 s |
+| Qwen 3 14B | ~32 | 21 s | 8 s (wrong server-side position check) |
+| GLM 4.5 Air 106B (MoE) | ~6 | 55 s | 34 s |
+| gpt-oss 120B (MoE) | ~7 | 66 s | 109 s (the most thorough script) |
+
+Qwen 3.6 gives answers close to the MoE models in a fraction of the time, which is why Auto uses it by default.
 
 ## Safety
 
 | Layer | What it does |
 |---|---|
-| **Permissions** | Chat, read-only, ask or auto, set per session. |
+| **Permissions** | Chat, read-only, plan, ask or auto, set per session. |
 | **Guard** | Every command is classified before it runs. Critical ones always need your OK. Patterns that touch System32, HKLM, Windows Defender, the firewall or disk formatting are blocked. Add your own in Settings. |
 | **Allowed roots** | The agent only reads and writes inside the folders you list. |
 | **Checkpoints** | A copy of each file is saved before it's edited. Restore a whole answer in one click. Snapshots older than 30 days are cleaned up. |

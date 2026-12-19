@@ -336,6 +336,7 @@ function registerIpc() {
   // --- Fichiers
   handle('files:roots', () => files.roots());
   handle('files:list', (_e, dir) => files.list(dir));
+  handle('files:find', (_e, q) => files.find(q));
   handle('files:read', (_e, p) => files.read(p));
   handle('files:write', (_e, p, content) => files.write(p, content));
   // Image collée (Ctrl+V) : octets envoyés par l'interface, enregistrés dans userData/uploads

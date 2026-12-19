@@ -43,7 +43,7 @@ It was built for roleplay servers running **ESX Legacy** and the **ZOX** library
 | 🧠 **Local models** | Qwen 3.6, Qwen 3, Qwen 2.5-VL and big MoE models (GLM 4.5 Air, gpt-oss 120B) tuned to your GPU and RAM. |
 | 🛠️ **Real agent** | Reads, searches, edits and creates files, runs commands, browses the web and drives Chrome for UI tests. |
 | 🎮 **FiveM toolkit** | Full resources, props from SketchUp/OBJ/FBX, GTA building interiors, custom shells, add-on vehicles. |
-| 🛡️ **Guard rails** | Three permission levels, a command guard that blocks dangerous patterns, and a checkpoint for every edit. |
+| 🛡️ **Guard rails** | Five permission levels including a Plan mode, a command guard that blocks dangerous patterns, and a checkpoint for every edit. |
 | 🖥️ **Control center** | Terminal, file browser, process manager for FXServer and backups, network checks, virtual drive. |
 | 📱 **Phone access** | Pair your phone with a QR code and a PIN, and follow or approve the agent from anywhere. |
 
@@ -71,6 +71,10 @@ Claudette updates itself from this repository's releases. See [how auto-updates 
 ### A coding agent for your server
 
 Ask in plain words. The agent explores your base, plans, edits the files and reports what changed in the **Results** panel. Every edit gets a checkpoint you can roll back.
+
+- **Plan mode**: the agent proposes a step list first, you run it in one click.
+- **`/` commands** for everything (model, permissions, web, FiveM mode, panels) and **`@` mentions** to attach any file of your base.
+- **Long sessions** keep their memory: old messages are summarised, not dropped.
 
 <p align="center"><img src="docs/images/code-home.png" alt="Code space home with suggestions" width="100%"></p>
 

@@ -75,6 +75,7 @@ contextBridge.exposeInMainWorld('api', {
   files: {
     roots: () => invoke('files:roots'),
     list: (dir) => invoke('files:list', dir),
+    find: (q) => invoke('files:find', q),
     read: (p) => invoke('files:read', p),
     write: (p, content) => invoke('files:write', p, content),
     pickAttach: () => invoke('files:pickAttach'),

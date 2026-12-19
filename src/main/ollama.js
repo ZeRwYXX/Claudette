@@ -278,6 +278,16 @@ async function autoModel(req, assistant, forced) {
   const light = !needsVision && last.length < 400 && !/```|\b(cr[ée]e|code|script|site|ressource|corrige|d[ée]veloppe|installe)\w*/i.test(last);
   let pick = best;
   let reason = 'le plus puissant installé';
+  // Gros MoE (GLM Air, GPT-OSS 120B) : 35 s à 4 min par réponse sur un PC 12 Go de carte. Mesuré sur de vraies
+  // demandes, qwen3.6 35B-A3B répond 5 à 10 fois plus vite pour une qualité proche : le MoE est gardé pour le
+  // travail lourd (niveau Architecte / Débogage, audit, refonte, très longue demande).
+  const heavy = ['architecte', 'debug'].includes(String(req.mode || '')) || last.length > 1500
+    || /\b(audit|s[ée]curis|refactor|refonte|refais tout|architecture|optimis\w* (tout|le serveur|la base)|analyse (toute|tous|l'ensemble)|cause racine|tout le serveur|toute la base)/i.test(last);
+  const fastest = ranked.find((m) => !moe.isMoe(m.name) && !/vl|vision|llava|moondream/i.test(m.name));
+  if (moe.isMoe(best) && !heavy && !needsVision && fastest && fastest.score >= 80) {
+    pick = fastest.name;
+    reason = 'rapide et solide (le gros modèle est gardé pour les demandes lourdes)';
+  } else if (moe.isMoe(best) && heavy) reason = 'demande lourde : le plus puissant installé';
   if (needsVision) {
     for (const m of ranked) if ((await capsOf(m.name)).includes('vision')) { pick = m.name; reason = 'voit les images lui-même'; break; }
   } else if (light) {
@@ -348,6 +358,47 @@ async function runStream(model, messages, options, signal, onText) {
     if (t) { text += t; onText?.(t); }
   }
   return text;
+}
+
+// ---------------------------------------------------------------------------
+// Résumé automatique du contexte (comme « compact » de Claude Code) : au lieu d'oublier les messages qui ne
+// tiennent plus dans le contexte, un petit modèle les résume et le résumé reste dans le prompt système.
+// ---------------------------------------------------------------------------
+const compactCache = new Map(); // id de conversation → { upTo, summary }
+async function pickLightModel() {
+  let models = [];
+  try { models = await listModels(); } catch { return ''; }
+  const usable = models.filter((m) => !moe.isMoe(m.name) && !/:cloud$|embed|bge|nomic|vl:|vision|llava/i.test(m.name) && m.size > 0);
+  const draft = settings.get().chain?.draftModel;
+  if (draft && hasModel(usable, draft)) return draft;
+  return usable.sort((a, b) => a.size - b.size)[0]?.name || '';
+}
+async function compactSummary(convId, dropped, signal) {
+  if (!convId || !dropped.length) return '';
+  const c = compactCache.get(convId);
+  if (c && c.upTo >= dropped.length - 3) return c.summary; // résumé encore frais : pas de nouvel appel
+  const light = await pickLightModel();
+  if (!light) return '';
+  const text = dropped.map((m) => `${m.role === 'user' ? 'UTILISATEUR' : 'ASSISTANT'} : ${String(m.content || '').slice(0, 2500)}`).join('\n\n').slice(-24000);
+  const t0 = Date.now();
+  const res = await http('/api/chat', {
+    method: 'POST', signal,
+    body: JSON.stringify({
+      model: light, stream: false, think: false, keep_alive: '5m',
+      options: { temperature: 0.1, num_ctx: 8192, num_predict: 600 },
+      messages: [
+        { role: 'system', content: 'Tu résumes le début d\'une conversation de travail pour qu\'un autre assistant puisse continuer sans la relire. En français, 12 lignes maximum, en puces : demandes de l\'utilisateur, décisions prises, fichiers créés ou modifiés (chemins exacts), problèmes rencontrés, ce qui reste à faire. Aucun préambule.' },
+        { role: 'user', content: text }
+      ]
+    })
+  }, 120000);
+  const j = await res.json();
+  const summary = String(j.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim().slice(0, 3000);
+  if (summary) {
+    compactCache.set(convId, { upTo: dropped.length, summary });
+    log.info(`Contexte résumé : ${dropped.length} ancien(s) message(s) → ${summary.length} caractères (${light}, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  }
+  return summary;
 }
 
 /**
@@ -490,6 +541,17 @@ async function chat(req, onEvent) {
         '3) Puis réponds en 2-3 phrases en français, sans recopier le schéma.'
       ].join('\n');
     }
+    if (agentMode && req.permission === 'plan') {
+      system += [
+        '',
+        '',
+        'MODE PLAN (choisi par l\'utilisateur) : tu prépares le travail, tu ne le fais PAS encore.',
+        '1) Explore en LECTURE seulement (list_dir, read_file, search_files, read_docs, web) pour comprendre l\'existant : aucune écriture, aucune commande.',
+        '2) Affiche ton plan avec update_plan (une étape par action concrète, toutes « pending »).',
+        '3) Réponds ensuite avec : le but en une phrase, les fichiers que tu vas créer ou modifier (chemins), les risques ou questions éventuelles.',
+        'Termine par la ligne exacte « Plan prêt. » L\'utilisateur cliquera sur « Exécuter ce plan » pour que tu le réalises.'
+      ].join('\n');
+    }
     if (agentMode) system += '\n\nLANGUE : tout ce que tu écris à l\'utilisateur, y compris la courte phrase entre deux outils, est en FRANÇAIS (jamais d\'anglais).';
     if (/atelier|sch[ée]ma|panneau de droite/i.test(askNow) && /moche|pas (tr[eè]s )?beau|laid|horrible|nul|bof|illisible|me pla[iî]t pas|aime pas|d[ée]gueu|vilain|pas ouf/i.test(askNow)) {
       system += '\n\nL\'utilisateur n\'aime pas le look actuel de l\'Atelier. Demande-lui s\'il veut que tu refasses le design ; s\'il l\'a déjà demandé clairement, crée un NOUVEAU design (atelier op "design", différent du design actuel), applique-le, puis demande-lui s\'il lui convient.';
@@ -515,7 +577,16 @@ async function chat(req, onEvent) {
     const stepMode = assistant ? { ...mode, num_predict: Math.max(Number(mode.num_predict) || 0, assistant.think ? 12288 : 4096) } : agentMode ? { ...mode, num_predict: Math.max(Number(mode.num_predict) || 0, deepWork && canThink ? 16384 : 8192) } : mode;
     const THINK_BUDGET = 10000; // ~3 500 jetons de réflexion par étape, largement assez pour planifier un fichier
     const makeStep = (sys, emit, minCtx = 0, opt = {}) => async (history, signal, onToken) => {
-      const fit = fitContext(sys, history, stepMode, maxCtx);
+      let fit = fitContext(sys, history, stepMode, maxCtx);
+      let sysUsed = sys;
+      // messages trop anciens pour tenir : résumés plutôt qu'oubliés
+      if (fit.dropped > 0) {
+        const summary = await compactSummary(req.id, history.slice(0, fit.dropped), signal).catch((e) => { log.warn(`Résumé du contexte : ${e.message}`); return ''; });
+        if (summary) {
+          sysUsed = `${sys}\n\n## Résumé des échanges plus anciens (retirés du contexte pour faire de la place)\n${summary}`;
+          fit = fitContext(sysUsed, history, stepMode, maxCtx);
+        }
+      }
       // même taille de contexte que la conversation : sinon Ollama recharge le modèle (20 s et plus)
       if (minCtx > fit.numCtx) fit.numCtx = Math.min(minCtx, maxCtx || minCtx);
       emit({ type: 'context', used: fit.used, size: fit.numCtx, max: maxCtx, dropped: fit.dropped });
@@ -524,7 +595,7 @@ async function chat(req, onEvent) {
       signal.addEventListener('abort', relay, { once: true });
       const body = {
         model,
-        messages: [{ role: 'system', content: sys }, ...fit.messages],
+        messages: [{ role: 'system', content: sysUsed }, ...fit.messages],
         stream: true,
         options: { ...buildOptions(stepMode), num_ctx: fit.numCtx },
         keep_alive: KEEP
@@ -533,7 +604,12 @@ async function chat(req, onEvent) {
       // sinon chaque réponse commence par un long bloc <think> (lent, et le texte d'outil arrive tard)
       // Travail de création en mode agent (site, script, ressource…) : on laisse le modèle RÉFLÉCHIR avant d'écrire.
       // Plus lent, mais bien meilleur — la qualité passe avant la vitesse.
-      if (!opt.noThink && (mode.think || (agentMode && deepWork && canThink) || (assistant?.think && canThink && heavyAsk))) body.think = true;
+      // réflexion pour ÉCRIRE (création) : pas pour explorer. En mode Plan l'agent ne fait que lire → réponse directe,
+      // et après une simple lecture (dernier message = résultat d'outil de lecture) on enchaîne sans réfléchir.
+      const lastTool = String(history[history.length - 1]?.content || '');
+      const afterRead = /^<tool_result name="(list_dir|search_files|read_docs|web_search|check_url)" ok="true">/.test(lastTool); // navigation : pas besoin de réfléchir (read_file précède souvent une écriture : réflexion gardée)
+      const planOnly = req.permission === 'plan';
+      if (!opt.noThink && (mode.think || (agentMode && deepWork && canThink && !planOnly && !afterRead) || (assistant?.think && canThink && heavyAsk))) body.think = true;
       else if (canThink || /qwen3|deepseek-r1|gpt-oss|magistral|phi4-reasoning/i.test(model)) body.think = false;
       let text = '';
       let stats = null;
@@ -866,7 +942,8 @@ function otherClients() {
     const mine = new Set([process.pid, process.ppid]);
     resolve(String(out || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
       .map((l) => { const [pid, name] = l.split('|'); return { pid: Number(pid), name: name || '?' }; })
-      .filter((c) => !mine.has(c.pid) && !/^(ollama|ollama app|claudette|electron)$/i.test(c.name)));
+      // une AUTRE fenêtre Claudette (ou un autre programme Electron) compte comme client : on ne lui coupe pas Ollama
+      .filter((c) => !mine.has(c.pid) && !/^(ollama|ollama app)$/i.test(c.name)));
   }));
 }
 

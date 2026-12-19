@@ -40,7 +40,7 @@ New options added in a later version appear on their own with their default valu
 
 | Setting | Key | Default | What it does |
 |---|---|---|---|
-| Default permissions | `agent.permission` | `auto` | `chat`: answers only. `readonly`: may read and search, never writes. `ask`: you approve each action. `auto`: edits the workspace without asking; critical commands still need your OK. |
+| Default permissions | `agent.permission` | `auto` | `chat`: answers only. `readonly`: may read and search, never writes. `plan`: read-only, then proposes a step list you run in one click. `ask`: you approve each action. `auto`: edits the workspace without asking; critical commands still need your OK. |
 | Max context window | `ollama.contextWindow` | `0` | Tokens kept in the conversation. `0` lets Claudette size it for your GPU. |
 
 > [!TIP]

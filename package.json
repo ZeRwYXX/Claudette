@@ -1,7 +1,7 @@
 {
   "name": "claudette",
   "productName": "Claudette",
-  "version": "1.0.25",
+  "version": "1.0.26",
   "description": "Assistant de développement RP (Ollama) + centre de contrôle local Windows. Build ZOX, dev by zerwyx.",
   "main": "src/main/main.js",
   "author": "zerwyx",

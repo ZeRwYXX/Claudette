@@ -182,5 +182,12 @@ App.web = (() => {
     setInterval(refreshState, 15000);
   }
 
-  return { init, renderToggles, webMode, runSteps, attachUrl, attachGithub, copy };
+  /** Commande /web : fixe le mode du bouton Web (off / auto / on). */
+  function setWebMode(m) {
+    if (!MODES.includes(m)) return;
+    localStorage.setItem('webMode', m);
+    renderWebMode();
+  }
+
+  return { init, renderToggles, webMode, setWebMode, runSteps, attachUrl, attachGithub, copy };
 })();

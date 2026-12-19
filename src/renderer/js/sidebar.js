@@ -73,7 +73,7 @@ App.sidebar = (() => {
     });
     $('#sessionSearch').addEventListener('input', renderSessions);
     $('#navDocs').addEventListener('click', () => {
-      $('#input').value = 'Résume-moi la documentation de la base ZOX : modules, touches, et ce que je peux te demander de faire.';
+      $('#input').value = 'Résume-moi la documentation de ma base : modules, touches, et ce que je peux te demander de faire.';
       $('#input').focus();
     });
     renderSessions();

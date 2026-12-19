@@ -8,6 +8,7 @@
  *
  * Permissions :
  *   - readonly : lecture / recherche / web uniquement
+ *   - plan     : comme readonly, l'agent prépare un plan que l'utilisateur fait ensuite exécuter
  *   - ask      : chaque écriture et chaque commande demande une validation dans l'UI
  *   - auto     : écritures dans l'espace de travail et commandes « sûres » sans demander ;
  *                commandes critiques toujours confirmées ; commandes bloquées jamais exécutées.
@@ -52,7 +53,7 @@ function resolvePath(p) {
     x = path.join(home, hm[3] || '');
   }
   if (!path.isAbsolute(x)) {
-    // chemin relatif : racine du projet, ou Documents\ZOX DevStudio si elle est sur un lecteur absent / figé
+    // chemin relatif : racine du projet, ou Documents\Claudette si elle est sur un lecteur absent / figé
     let rootDir = settings.get().workspace.projectRoot || home;
     if (require('./netfs').isDown(rootDir) || !files.roots().some((r) => require('./guard').isInside(path.resolve(rootDir), r))) rootDir = files.projectsDir();
     x = path.join(rootDir, x);
@@ -889,6 +890,9 @@ const TOOLS = {
         status: ['pending', 'in_progress', 'completed'].includes(it.status) ? it.status : 'pending'
       }));
       if (!items.length) throw new Error('items : liste [{content, status: pending|in_progress|completed}]');
+      if (ctx.permission === 'plan' && ctx.planState && !ctx.planState.reads) {
+        throw new Error('Mode Plan : explore d\'abord. Trouve les fichiers concernés (search_files / list_dir) et lis-les (read_file), PUIS propose un plan qui cite les vrais chemins.');
+      }
       ctx.emit({ type: 'plan', items });
       return { output: 'Plan affiché. Passe à l\'étape en cours, puis remets à jour les statuts avec update_plan.', summary: `${items.filter((i) => i.status === 'completed').length}/${items.length}` };
     }
@@ -954,7 +958,7 @@ function imgResult(r, text, before) {
   return { output: text, summary: path.basename(r.path), changed: r.files || [r.path], gallery: gallery.filter((g) => g.src), image: gallery[gallery.length - 1]?.src || null };
 }
 
-/** Dossier d'un projet web : chemin donné (dir) ou Documents\ZOX DevStudio\<nom> */
+/** Dossier d'un projet web : chemin donné (dir) ou Documents\Claudette\<nom> */
 function webDir(a) {
   if (a.dir) return resolvePath(a.dir);
   const name = String(a.name || 'projet').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'projet';
@@ -1289,7 +1293,7 @@ function toolPrompt({ fivem = '', sub = false, atelierTheme = '' } = {}) {
     '     (server.cfg : sv_projectName / sv_hostname, logos, README). Regarde les images trouvées (analyze_image), copie le vrai logo dans le site (copy_file → assets/),',
     '     et utilise le VRAI nom, les vraies couleurs, le vrai logo.',
     '     Rien trouvé : choisis une identité cohérente (une couleur d\'accent, une police Google) et applique-la partout.',
-    '  2) write_file pour chaque fichier, contenu COMPLET, un fichier par appel : index.html, style.css, script.js (dossier Documents/ZOX DevStudio/<nom> sauf si un dossier est donné ; UI NUI FiveM : <ressource>/html).',
+    '  2) write_file pour chaque fichier, contenu COMPLET, un fichier par appel : index.html, style.css, script.js (dossier Documents/Claudette/<nom> sauf si un dossier est donné ; UI NUI FiveM : <ressource>/html).',
     '  3) Niveau attendu = site d\'agence : header fixe (logo + navigation), hero plein écran (titre fort, sous-titre, 2 boutons), sections riches',
     '     (présentation, points forts en grille de cartes avec icônes SVG, boutique en cartes produit avec prix et bouton, rejoindre / Discord, FAQ), footer complet ;',
     '     variables CSS (couleurs, rayons, ombres), police Google (Inter, Poppins…), dégradés et flous subtils, grands espacements, animations au survol et à l\'apparition,',
@@ -1323,6 +1327,7 @@ function toolPrompt({ fivem = '', sub = false, atelierTheme = '' } = {}) {
     '- Erreur d\'exécution Lua (nil, « attempt to index », « bad argument … table expected, got nil ») : trouve D\'OÙ vient la valeur nil (search_files sur la variable), protège-la (valeur par défaut, vérification), et vérifie les autres usages.',
     'Ne demande pas la permission dans le texte : l\'application la demande elle-même à l\'utilisateur si nécessaire.',
     `Espace de travail (écriture autorisée) : ${files.roots().join(', ') || s.workspace.projectRoot}. Racine projet : ${s.workspace.projectRoot}.`,
+    s.fivem?.base ? `Base FiveM du serveur : ${s.fivem.base} (server.cfg et resources/ avec ses catégories [xxx]). Une ressource citée par son nom se trouve dans resources/ : cherche-la avec search_files ou list_dir à partir de cette base, n'invente pas de chemin.` : '',
     'Lecture aussi autorisée dans Téléchargements, Bureau, Documents, Images de l\'utilisateur.',
     'Rappel FiveM : load_server_icon exige un PNG de EXACTEMENT 96x96 placé à côté du server.cfg.'
   ].filter((l) => l !== '').join('\n');
@@ -1658,7 +1663,7 @@ async function authorize(tool, call, ctx) {
   if (t.kind === 'pcread' || t.kind === 'pc') {
     if (!settings.get().pc?.enabled) throw new Error('Contrôle du PC désactivé : l\'utilisateur doit l\'activer (Aperçu > Connecteurs > Contrôle du PC).');
     if (t.kind === 'pcread') return true;
-    if (ctx.permission === 'readonly') throw new Error('Mode lecture seule : action souris / clavier refusée.');
+    if (ctx.permission === 'readonly' || ctx.permission === 'plan') throw new Error('Mode lecture seule : action souris / clavier refusée.');
     if (t.validate) await t.validate(call.args);
     if (ctx.permission === 'auto') return true;
     return ctx.confirm({ tool: call.name, ...t.preview(call.args), level: 'write', reasons: [] });
@@ -1667,6 +1672,7 @@ async function authorize(tool, call, ctx) {
     if (!settings.get().web.enabled) throw new Error('Recherche web désactivée par l\'utilisateur.');
     return true;
   }
+  if (ctx.permission === 'plan') throw new Error('Mode Plan : tu n\'as PAS le droit de modifier quoi que ce soit maintenant. N\'appelle plus aucun outil d\'écriture. Termine MAINTENANT : update_plan avec les étapes, puis ton résumé (but, fichiers, risques) et la ligne « Plan prêt. » L\'utilisateur lancera l\'exécution.');
   if (ctx.permission === 'readonly') throw new Error('Mode lecture seule : action refusée. Dis à l\'utilisateur ce qu\'il faudrait faire.');
   const verdict = t.validate ? await t.validate(call.args) : null;
   if (t.kind === 'exec') {
@@ -1717,7 +1723,7 @@ function lineDiff(a, b) {
  * @param {AbortSignal} o.signal
  * @param {(ev) => void} o.onEvent
  * @param {(payload) => Promise<boolean>} o.confirm
- * @param {'readonly'|'ask'|'auto'} o.permission
+ * @param {'readonly'|'plan'|'ask'|'auto'} o.permission
  */
 async function run(o) {
   const checkpoints = require('./checkpoints');
@@ -1735,7 +1741,9 @@ async function run(o) {
     seenUrls: new Set(),  // liens réellement vus (message, recherches, pages lues)
     drawOnly: !!o.drawOnly,
     // état partagé de l'Atelier pour ce travail (le ctx est copié à chaque outil : objet commun)
-    atelierState: { theme: String(o.atelierTheme || ''), designDone: false }
+    atelierState: { theme: String(o.atelierTheme || ''), designDone: false },
+    // mode Plan : nombre de lectures faites (un plan sans avoir rien lu est refusé)
+    planState: { reads: 0 }
   };
   const noteUrls = (text) => {
     for (const m of String(text || '').matchAll(/https?:\/\/[^\s"'<>)\]]+/g)) ctx.seenUrls.add(m[0].replace(/&amp;/g, '&').replace(/[.,;:]+$/, '').replace(/\/+$/, ''));
@@ -1766,7 +1774,7 @@ async function run(o) {
   // page web déjà créée plus haut dans la conversation : « affiche le rendu » l'ouvre au lieu de tout refaire
   const previousPage = (() => {
     for (const m of messages.slice(0, lu).reverse()) {
-      // chemins pouvant contenir des espaces (« Documents/ZOX DevStudio/site ») : on raccourcit mot par mot jusqu'à un chemin existant
+      // chemins pouvant contenir des espaces (« Documents/Claudette/site ») : on raccourcit mot par mot jusqu'à un chemin existant
       for (const x of String(m.content || '').matchAll(/[A-Za-z]:[\\/][^\n"'`<>|*?]+/g)) {
         const words = x[0].split(' ');
         for (let n = words.length; n > 0; n--) {
@@ -2147,6 +2155,7 @@ async function run(o) {
         }
       }
       result = await t.run(call.args, { ...ctx, callId });
+      if (t.kind === 'read' && ctx.planState) ctx.planState.reads++;
       let lines = null;
       for (const f of result.changed || []) {
         changedAll.add(f);

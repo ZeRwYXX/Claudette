@@ -20,9 +20,12 @@ const LANG = {
   '.py': 'python', '.cs': 'csharp', '.txt': 'plaintext', '.log': 'plaintext', '.env': 'ini'
 };
 
-/** Dossier des projets créés par l'agent (sites, pages, UI) : Documents\ZOX DevStudio */
+/** Dossier des projets créés par l'agent (sites, pages, UI, 3D) : Documents\Claudette
+ *  (Documents\ZOX DevStudio s'il existe déjà : les projets des anciennes versions restent au même endroit). */
 function projectsDir() {
-  const d = path.join(require('electron').app.getPath('documents'), 'ZOX DevStudio');
+  const docs = require('electron').app.getPath('documents');
+  const legacy = path.join(docs, 'ZOX DevStudio');
+  const d = fss.existsSync(legacy) ? legacy : path.join(docs, 'Claudette');
   try { fss.mkdirSync(d, { recursive: true }); } catch { /* ignore */ }
   return d;
 }
@@ -144,4 +147,63 @@ async function write(p, content) {
   return { ok: true, path: abs };
 }
 
-module.exports = { roots, list, read, readPicked, saveUpload, write, assertAllowed, projectsDir };
+// ---------------------------------------------------------------------------
+// Mentions « @fichier » du composer : index des fichiers de la base FiveM et des racines autorisées,
+// construit en arrière-plan (budget de temps, dossiers lourds ignorés) et gardé 60 s.
+// ---------------------------------------------------------------------------
+const SKIP_DIRS = new Set(['node_modules', '.git', 'cache', 'logs', '.vs', 'dist', 'build', '__pycache__', 'crashes', 'citizen']);
+let fileIndex = { at: 0, key: '', items: [], building: null };
+async function buildIndex() {
+  const s = settings.get();
+  const bases = [...new Set([s.fivem?.base, ...roots()].filter(Boolean))];
+  const key = bases.join('|');
+  if (fileIndex.key === key && Date.now() - fileIndex.at < 60_000) return fileIndex.items;
+  if (fileIndex.building) return fileIndex.building;
+  fileIndex.building = (async () => {
+    const items = [];
+    const t0 = Date.now();
+    for (const base of bases) {
+      const queue = [base];
+      while (queue.length && items.length < 25_000 && Date.now() - t0 < 2500) {
+        const dir = queue.shift();
+        let entries;
+        try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { continue; }
+        for (const e of entries) {
+          if (HIDDEN.has(e.name) || e.name.startsWith('.')) continue;
+          const full = path.join(dir, e.name);
+          if (e.isDirectory()) {
+            if (SKIP_DIRS.has(e.name.toLowerCase())) continue;
+            queue.push(full);
+            items.push({ name: e.name, path: full, rel: path.relative(base, full), dir: true });
+          } else items.push({ name: e.name, path: full, rel: path.relative(base, full), dir: false });
+        }
+      }
+    }
+    fileIndex = { at: Date.now(), key, items, building: null };
+    return items;
+  })();
+  try { return await fileIndex.building; } finally { fileIndex.building = null; }
+}
+
+/** Fichiers dont le nom (ou le chemin, si la requête contient / ou \) correspond : meilleurs d'abord. */
+async function find(query, limit = 30) {
+  const q = String(query || '').toLowerCase().replace(/\\/g, '/').trim();
+  const items = await buildIndex();
+  const byPath = /[\/]/.test(q);
+  const scored = [];
+  for (const it of items) {
+    const name = it.name.toLowerCase();
+    const rel = it.rel.replace(/\\/g, '/').toLowerCase();
+    const hay = byPath ? rel : name;
+    // le nom d'abord ; sinon un fichier DANS un dossier qui correspond (@garage → zox_garage/client/main.lua)
+    const inPath = !byPath && q && !hay.includes(q) && rel.includes(q);
+    if (q && !hay.includes(q) && !inPath) continue;
+    let score = !q ? 0 : inPath ? 30 : hay === q ? 100 : hay.startsWith(q) ? 80 : 50;
+    score -= it.rel.split(/[\\/]/).length;     // les fichiers proches de la racine d'abord
+    if (/\.(lua|js|json|cfg|sql|html|css|md|yml|yaml|xml|meta)$/i.test(it.name)) score += 5;
+    scored.push({ ...it, score });
+  }
+  return scored.sort((a, b) => b.score - a.score || a.rel.length - b.rel.length).slice(0, limit);
+}
+
+module.exports = { roots, list, read, readPicked, saveUpload, write, assertAllowed, projectsDir, find };

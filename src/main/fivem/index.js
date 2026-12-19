@@ -524,7 +524,7 @@ const PROMPTS = {
     '  * texte : generate_3d {prompt} — traduis la demande en ANGLAIS précis (type d\'objet, forme, matières, couleurs, style, époque). Un seul objet, jamais une scène.',
     '  * image jointe ou chemin d\'image : generate_3d {image: "chemin"} — l\'objet principal de l\'image est détouré puis modélisé. Ajoute prompt seulement si l\'utilisateur précise quelque chose.',
     '  * « qualité max / très détaillé » : quality "qualite" (plus lent). Sinon laisse par défaut.',
-    '- Le .glb est enregistré dans Documents/ZOX DevStudio/3d (sauf path donné). Il s\'ouvre dans Blender ou la Visionneuse 3D de Windows.',
+    '- Le .glb est enregistré dans Documents/Claudette/3d (sauf path donné). Il s\'ouvre dans Blender ou la Visionneuse 3D de Windows.',
     '- Si l\'utilisateur veut ensuite le mettre en jeu : fivem_create_prop {source: le .glb, name: "zox_prop_xxx", height}.',
     '- Ne génère PAS d\'image seule (generate_image) quand on te demande de la 3D : generate_3d s\'occupe de l\'image de référence.'
   ],

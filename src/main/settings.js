@@ -107,7 +107,7 @@ const DEFAULTS = {
     enabled: false,
     draftModel: 'qwen2.5-coder:1.5b'
   },
-  // Mode agent : 'chat' (réponses seulement) | 'readonly' | 'ask' (valider chaque action) | 'auto'
+  // Mode agent : 'chat' (réponses seulement) | 'readonly' | 'plan' (prépare un plan, sans rien modifier) | 'ask' (valider chaque action) | 'auto'
   agent: {
     permission: 'ask'
   },

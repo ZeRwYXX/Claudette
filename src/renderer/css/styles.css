@@ -597,6 +597,10 @@ img.shot { max-width: 100%; border-radius: var(--r-m); border: 1px solid var(--l
 .sub-main span { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .restore-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-m); padding: 7px 10px; margin: 8px 0 4px; font-size: 12.5px; color: var(--text-2); }
 .restore-bar > .ic { color: var(--ok); }
+/* mode Plan : barre « Exécuter ce plan » sous la réponse */
+.plan-run { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-radius: var(--r-m); padding: 8px 10px; margin: 8px 0 4px; font-size: 12.5px; color: var(--text-2); }
+.plan-run > .ic { color: var(--accent); }
+.plan-run .spacer { flex: 1; }
 .restore-bar.done > .ic { color: var(--warn); }
 .restore-files { width: 100%; list-style: none; margin: 4px 0 0; padding: 6px 0 0; border-top: 1px solid var(--line); font: 11.5px var(--mono); color: var(--text-3); }
 .restore-files li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 0; }
@@ -785,3 +789,35 @@ body.space-code .chat-only { display: none !important; }
 .remote-url code { font-size: 14px; user-select: all; }
 .remote-pin { font: 600 28px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 6px; color: var(--accent); user-select: all; }
 .confirm-card.question .cc-input { width: 100%; max-width: 280px; margin: 0 0 10px; font-family: ui-monospace, Consolas, monospace; }
+
+/* ==========================================================================
+   Commandes « / » et mentions « @ » du composer
+   ========================================================================== */
+.composer { position: relative; }
+.cmd-menu { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); max-height: 300px; overflow-y: auto; z-index: 40;
+  background: var(--surface-2, var(--surface)); border: 1px solid var(--line); border-radius: var(--r-m); padding: 5px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .35); }
+.cmd-item { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-radius: var(--r-s); cursor: pointer; font-size: 13px; color: var(--text-1, var(--text)); min-width: 0; }
+.cmd-item > .ic { color: var(--text-3, var(--text-2)); flex: none; }
+.cmd-item b { font-weight: 600; white-space: nowrap; }
+.cmd-item .cmd-hint { color: var(--text-3, var(--text-2)); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cmd-item.active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.cmd-item.active > .ic { color: var(--accent); }
+.cmd-empty { padding: 8px 10px; color: var(--text-3, var(--text-2)); font-size: 12.5px; }
+.cmd-help { display: grid; gap: 4px; min-width: 460px; }
+.cmd-help-row { display: grid; grid-template-columns: 18px 110px 1fr; align-items: center; gap: 10px; font-size: 13px; padding: 3px 0; }
+.cmd-help-row code { color: var(--accent); }
+
+/* cartes d'action décidées : une ligne compacte dépliable */
+.confirm-card.done .cc-title { cursor: pointer; }
+.confirm-card .cc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.confirm-card .cc-stats { display: inline-flex; gap: 6px; font: 600 11.5px/1 var(--mono, ui-monospace, monospace); }
+.confirm-card .cc-stats i { font-style: normal; }
+.confirm-card .cc-stats .add { color: var(--ok); }
+.confirm-card .cc-stats .del { color: var(--err, #e5484d); }
+.confirm-card .cc-chev { display: none; color: var(--text-3); transition: transform .15s ease; }
+.confirm-card.done .cc-chev { display: inline-flex; }
+.confirm-card.done:not(.collapsed) .cc-chev { transform: rotate(180deg); }
+.confirm-card.done.collapsed > :not(.cc-title) { display: none; }
+.confirm-card.done.collapsed { padding-top: 7px; padding-bottom: 7px; }
+.confirm-card.done.collapsed .cc-title { margin-bottom: 0; }

@@ -139,6 +139,7 @@ App.usage = (() => {
   App.state.space = localStorage.getItem('space') || 'code';
   App.state.assistant = localStorage.getItem('assistant') || 'normal';
   App.chat.init();
+  App.composer.init();
   App.assist.init();
   App.viewer.init();
   App.web.init();
