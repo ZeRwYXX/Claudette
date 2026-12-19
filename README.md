@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="Claudette, your local AI dev studio for FiveM roleplay servers" width="100%">
+  <img src="docs/assets/banner.svg" alt="Claudette, your local AI coding agent" width="100%">
 </p>
 
 <p align="center">
@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <b>An AI agent that actually works on your FiveM server.</b><br>
-  It reads your resources, writes and fixes Lua, turns 3D models into streamed props, imports vehicles,<br>
-  builds interiors under the map and runs your server tools. Everything runs on your own GPU.
+  <b>A local AI agent that actually works on your files.</b><br>
+  It reads your project, plans, edits and fixes code, runs commands and checks the result.<br>
+  Everything runs on your own GPU. <i>Optimised for FiveM.</i>
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@
 <br>
 
 <p align="center">
-  <img src="docs/images/code-answer.png" alt="Claudette's coding agent answering a FiveM security question" width="100%">
+  <img src="docs/images/code-answer.png" alt="Claudette's coding agent at work" width="100%">
 </p>
 
 ---
@@ -36,13 +36,15 @@
 
 Most AI chat tools give you a snippet and leave the rest to you. Claudette is an **agent**: it opens your `server.cfg`, searches your resources, edits the files, runs PowerShell, checks the result and tells you what it changed. It runs **locally** through Ollama and llama.cpp, so your code never goes to a cloud service.
 
-It was built for roleplay servers running **ESX Legacy** and the **ZOX** library, and it knows their APIs, conventions and pitfalls out of the box.
+Use it like any coding agent, on any project: scripts, web apps, tools, config files.
+
+**Optimised for FiveM.** On top of that, it ships with a FiveM toolkit: it knows **ESX Legacy**, ox_lib and the **ZOX** library, checks Lua for client/server mix-ups, and has dedicated modes for props, interiors, shells and vehicles. If you don't run a FiveM server, simply leave FiveM mode off.
 
 | | |
 |---|---|
 | 🧠 **Local models** | Qwen 3.6, Qwen 3, Qwen 2.5-VL and big MoE models (GLM 4.5 Air, gpt-oss 120B) tuned to your GPU and RAM. |
 | 🛠️ **Real agent** | Reads, searches, edits and creates files, runs commands, browses the web and drives Chrome for UI tests. |
-| 🎮 **FiveM toolkit** | Full resources, props from SketchUp/OBJ/FBX, GTA building interiors, custom shells, add-on vehicles. |
+| 🎮 **Optimised for FiveM** | Full resources, props from SketchUp/OBJ/FBX, GTA building interiors, custom shells, add-on vehicles. |
 | 🛡️ **Guard rails** | Five permission levels including a Plan mode, a command guard that blocks dangerous patterns, and a checkpoint for every edit. |
 | 🖥️ **Control center** | Terminal, file browser, process manager for FXServer and backups, network checks, virtual drive. |
 | 📱 **Phone access** | Pair your phone with a QR code and a PIN, and follow or approve the agent from anywhere. |
@@ -68,17 +70,18 @@ Claudette updates itself from this repository's releases. See [how auto-updates 
 
 ## ✦ Features
 
-### A coding agent for your server
+### A coding agent for your projects
 
 Ask in plain words. The agent explores your base, plans, edits the files and reports what changed in the **Results** panel. Every edit gets a checkpoint you can roll back.
 
 - **Plan mode**: the agent proposes a step list first, you run it in one click.
+- **A reading-first interface**: warm dark theme, real Markdown, highlighted code blocks with copy and fold, and line-numbered diffs for every edit.
 - **`/` commands** for everything (model, permissions, web, FiveM mode, panels) and **`@` mentions** to attach any file of your base.
 - **Long sessions** keep their memory: old messages are summarised, not dropped.
 
 <p align="center"><img src="docs/images/code-home.png" alt="Code space home with suggestions" width="100%"></p>
 
-### FiveM modes
+### Optimised for FiveM
 
 One click switches the agent into a specialised mode, each with its own tools and instructions.
 

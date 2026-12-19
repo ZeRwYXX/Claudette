@@ -6,6 +6,7 @@
         content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
   <title>Paramètres — Claudette</title>
   <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/theme.css" />
 </head>
 <body class="settings">
 <div class="settings-layout">
@@ -45,12 +46,13 @@
           <select class="select" data-key="agent.permission">
             <option value="chat">Chat seul : répond sans agir</option>
             <option value="readonly">Lecture seule : explore les fichiers, ne modifie rien</option>
+            <option value="plan">Plan : explore puis propose un plan, que tu exécutes d'un clic</option>
             <option value="ask">Demander : chaque modification ou commande est validée par toi</option>
             <option value="auto">Auto : modifie l'espace de travail sans demander, commandes critiques toujours validées</option>
           </select>
           <div class="help">Modifiable à tout moment dans le pied du composer. Écriture uniquement dans l'espace de travail (copie .bak automatique) ; lecture aussi dans Téléchargements, Bureau, Documents, Images.</div></div>
         <div class="field"><label>Fenêtre de contexte maximum (jetons, 0 = auto)</label><input class="input" type="number" step="4096" min="0" data-key="ollama.contextWindow" data-type="number" />
-          <div class="help">Auto = fenêtre native du modèle (163 840 pour deepseek-coder-v2), comme Claude Code. num_ctx n'est agrandi qu'au besoin ; au-delà du plafond, les plus anciens messages sont retirés. Mets par ex. 32768 si la VRAM sature sur les très longues sessions.</div></div>
+          <div class="help">Auto = fenêtre native du modèle (262 144 pour qwen3.6). num_ctx n'est agrandi qu'au besoin ; au-delà du plafond, les plus anciens messages sont résumés par un petit modèle, pas oubliés. Mets par ex. 32768 si la VRAM sature sur les très longues sessions.</div></div>
       </section>
 
       <section data-sec="fivem">

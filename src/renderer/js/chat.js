@@ -425,7 +425,7 @@ App.chat = (() => {
     const card = el('div', { class: `confirm-card${danger ? ' danger' : ''}${decided ? ' done' : ''}` });
     const body = [];
     if (p.diff) {
-      body.push(el('pre', {}, [el('div', { class: 'diff-old' }, p.diff.old.split('\n').map((l) => `- ${l}`).join('\n')), el('div', { class: 'diff-new' }, p.diff.new.split('\n').map((l) => `+ ${l}`).join('\n'))]));
+      body.push(diffView(p.diff.old, p.diff.new, p.diff.file || p.title));
     } else if (p.body) body.push(el('pre', {}, p.body));
     if (p.reasons?.length) body.push(el('ul', {}, p.reasons.map((r) => el('li', {}, r))));
     if (p.level !== 'critical' || p.tool !== 'run_powershell') body.push(el('div', { class: 'cc-note' }, [App.ic('history'), 'Sauvegarde automatique avant modification : restauration possible en un clic.']));
@@ -444,7 +444,8 @@ App.chat = (() => {
     };
     // action déjà décidée : une ligne compacte (« Écrire main.lua +42 −0 ») qu'on déplie au clic, comme dans Claude Code
     const lines = (t) => (t ? String(t).split('\n').length : 0);
-    const stats = p.diff ? [lines(p.diff.new), lines(p.diff.old)] : p.body && p.tool !== 'run_powershell' ? [lines(p.body), 0] : null;
+    const dv = body.find((b) => b.classList?.contains('diff'));
+    const stats = dv ? [Number(dv.dataset.add), Number(dv.dataset.del)] : p.diff ? [lines(p.diff.new), lines(p.diff.old)] : p.body && p.tool !== 'run_powershell' ? [lines(p.body), 0] : null;
     const titleRow = el('div', { class: 'cc-title', onclick: () => { if (card.classList.contains('done')) card.classList.toggle('collapsed'); } }, [
       App.ic(danger ? 'alert' : p.decided === false ? 'x' : p.decided === true ? 'check' : 'shield'),
       el('span', { class: 'cc-name' }, p.decided === true ? title : p.decided === false ? `Refusé — ${title}` : `Attention : ${title}`),
@@ -462,6 +463,49 @@ App.chat = (() => {
       ])
     );
     return card;
+  }
+
+  /** Diff unifié (lignes communes / retirées / ajoutées) avec numéros de ligne, comme dans Claude Code. */
+  function diffView(oldText, newText, file) {
+    const a = String(oldText ?? '').split('\n');
+    const b = String(newText ?? '').split('\n');
+    if (a.length === 1 && a[0] === '') a.length = 0;
+    // plus longue sous-suite commune (fichiers d'une modification : quelques centaines de lignes au plus)
+    const n = a.length, m = b.length;
+    const ops = [];
+    if (n * m <= 400000) {
+      const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+      for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+      let i = 0, j = 0;
+      while (i < n && j < m) {
+        if (a[i] === b[j]) { ops.push(['=', a[i], i + 1, j + 1]); i++; j++; }
+        else if (L[i + 1][j] >= L[i][j + 1]) { ops.push(['-', a[i], i + 1, null]); i++; }
+        else { ops.push(['+', b[j], null, j + 1]); j++; }
+      }
+      while (i < n) { ops.push(['-', a[i], i + 1, null]); i++; }
+      while (j < m) { ops.push(['+', b[j], null, j + 1]); j++; }
+    } else {
+      a.forEach((l, i) => ops.push(['-', l, i + 1, null]));
+      b.forEach((l, j) => ops.push(['+', l, null, j + 1]));
+    }
+    // on ne garde que 3 lignes de contexte autour des changements
+    const keep = ops.map((o, k) => o[0] !== '=' || ops.slice(Math.max(0, k - 3), k + 4).some((x) => x[0] !== '='));
+    const rows = [];
+    let skipped = 0;
+    const flush = () => { if (skipped) { rows.push(el('div', { class: 'dl gap' }, [el('span', { class: 'n' }), el('span', { class: 'n' }), el('span', { class: 's' }, '⋯'), el('span', { class: 'c' }, `${skipped} ligne${skipped > 1 ? 's' : ''} inchangée${skipped > 1 ? 's' : ''}`)])); skipped = 0; } };
+    ops.forEach((o, k) => {
+      if (!keep[k]) { skipped++; return; }
+      flush();
+      const cls = o[0] === '+' ? 'add' : o[0] === '-' ? 'del' : '';
+      rows.push(el('div', { class: `dl ${cls}` }, [el('span', { class: 'n' }, o[2] ?? ''), el('span', { class: 'n' }, o[3] ?? ''), el('span', { class: 's' }, o[0] === '=' ? ' ' : o[0]), el('span', { class: 'c' }, o[1] || ' ')]));
+    });
+    flush();
+    const add = ops.filter((o) => o[0] === '+').length, del = ops.filter((o) => o[0] === '-').length;
+    const name = String(file || '').replace(/^(Modifier|Écrire|Créer)\s+/i, '');
+    return el('div', { class: 'diff', 'data-add': add, 'data-del': del }, [
+      el('div', { class: 'diff-head' }, [App.ic('file-code'), el('span', { class: 'f' }, name || 'modification'), el('span', { class: 'add' }, `+${add}`), el('span', { class: 'del' }, `−${del}`)]),
+      el('div', { class: 'diff-body' }, rows)
+    ]);
   }
 
   /** Mode Plan → exécution : permission choisie, puis l'agent réalise le plan qu'il vient de présenter. */
@@ -526,7 +570,8 @@ App.chat = (() => {
 
     const parts = m.parts || [{ type: 'text', raw: m.content || '' }];
     // mode « chat seul » sans aucune action : le code est la réponse, on le garde
-    const showCode = !!session?.assistant || userAskedCode(m) || (App.state.permission === 'chat' && !parts.some((p) => p.type === 'tools'));
+    // le code s'affiche toujours (comme Claude Code) ; les longs blocs sont repliés par markdown.js
+    const showCode = true;
     const seenText = new Set(); // phrase d'étape répétée à l'identique entre deux outils : affichée une seule fois
     for (const [i, p] of parts.entries()) {
       if (p.type === 'text') {
@@ -534,7 +579,7 @@ App.chat = (() => {
         if (key && key.length < 400 && i < parts.length - 1) { if (seenText.has(key)) continue; seenText.add(key); }
         const split = App.md.splitThink(cleanText(p.raw));
         const thinking = split.thinking;
-        let answer = showCode ? split.answer : stripCode(split.answer, live);
+        let answer = showCode ? split.answer.replace(/^[ \t]*\([^()\n]{2,60}\)[ \t]*$/gm, '').trim() : stripCode(split.answer, live);
         // assistant « réponse à copier » (traduction) : toujours dans un bloc copiable, même si le modèle l'oublie
         const asg = session?.assistant && App.assist ? App.assist.get(session.assistant) : null;
         // formules LaTeX simples écrites malgré la consigne ($8\,\Omega$) → texte lisible (8 Ω)
@@ -1201,7 +1246,7 @@ App.chat = (() => {
       const live = !!run && run.msg === m;
       const parts = [];
       const all = m.parts || [{ type: 'text', raw: m.content || '' }];
-      const showCode = !!s.assistant || (App.state.permission === 'chat' && !all.some((p) => p.type === 'tools'));
+      const showCode = true;
       for (const p of all) {
         if (p.type === 'text') {
           let t = App.md.splitThink(cleanText(p.raw, !live)).answer;

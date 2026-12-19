@@ -152,7 +152,7 @@
           num('temperature', 'Température', '0.05'), num('top_p', 'top_p', '0.05'), num('num_ctx', 'num_ctx (contexte)', '1024'),
           num('num_predict', 'num_predict (max tokens)', '256'), num('repeat_penalty', 'repeat_penalty', '0.01')
         ]),
-        el('label', { class: 'check' }, [el('input', { type: 'checkbox', 'data-key': k('think'), 'data-type': 'bool' }), 'Thinking natif Ollama (deepseek-r1, qwen3… — pas deepseek-coder-v2)']),
+        el('label', { class: 'check' }, [el('input', { type: 'checkbox', 'data-key': k('think'), 'data-type': 'bool' }), 'Réflexion native Ollama (qwen3, qwen3.6, deepseek-r1…)']),
         el('div', { class: 'field' }, [el('label', {}, 'Prompt système du mode'), el('textarea', { class: 'input', 'data-key': k('system') })])
       ]));
     }

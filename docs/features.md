@@ -41,6 +41,24 @@ The **Code** space (`</>` in the title bar) is where the agent works on your ser
 5. While it works, you can queue another message, steer it or stop it (`Esc`).
 6. Once an action is decided, its card folds into a single line with its `+added −removed` count. Click it to see the diff again.
 
+<img src="images/conversation.png" alt="A finished run: grouped tool calls, folded edits and a formatted answer" width="100%">
+
+### Reading answers
+
+Answers are laid out for reading, not just dumped as text:
+
+- **Markdown**: clear headings, spaced lists, light tables, quotes and `inline code` in a warm accent.
+- **Code blocks** are always shown, with their language, a **Copy** button (it says *Copied*), **Save** and, for PowerShell, **Run**. Blocks longer than 16 lines fold behind a fade with *Show the N lines*.
+- **Tool calls** sit on a thin timeline (*Read 2 files, listed 1 folder ›*): open it to see each call, its target and its output.
+
+<img src="images/code-blocks.png" alt="Table, highlighted Lua block, quote and checklist" width="100%">
+
+### Reviewing a change
+
+Every edit shows as a real unified diff: line numbers on both sides, added lines in green, removed lines in red, and unchanged lines folded to three lines of context. The header gives the file and the exact `+added −removed` count. You approve, refuse or *always allow* from the card.
+
+<img src="images/diff-review.png" alt="Edit card with a line-numbered diff, waiting for approval" width="100%">
+
 ### Plan mode
 
 Pick **Plan** in the permission menu (or type `/plan`) when you want to see the approach before anything changes. The agent explores in read-only, posts its step list and a short summary of the files it will touch, then stops. A bar under the answer lets you:

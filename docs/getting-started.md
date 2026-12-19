@@ -33,7 +33,7 @@ The first-run wizard (**Installation des modèles d'IA**) reads your RAM, GPU an
 
 Click **Install the selection** (*Installer la sélection*). If Ollama is missing, Claudette installs it first. You can reopen it later from **Settings → Ollama**.
 
-## 3. Connect your FiveM base
+## 3. Connect your FiveM base (optional)
 
 The welcome guide asks for your **base folder**: the one that contains `server.cfg` and `resources`.
 

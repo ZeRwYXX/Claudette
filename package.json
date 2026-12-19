@@ -1,8 +1,8 @@
 {
   "name": "claudette",
   "productName": "Claudette",
-  "version": "1.0.26",
-  "description": "Assistant de développement RP (Ollama) + centre de contrôle local Windows. Build ZOX, dev by zerwyx.",
+  "version": "1.0.27",
+  "description": "Agent IA local de développement (Ollama) + centre de contrôle Windows, optimisé pour FiveM. Build ZOX, dev by zerwyx.",
   "main": "src/main/main.js",
   "author": "zerwyx",
   "homepage": "https://github.com/ZeRwYXX/Claudette",

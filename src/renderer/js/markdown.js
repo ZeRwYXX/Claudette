@@ -36,7 +36,13 @@ App.md = (() => {
 
       const btn = (icon, label, title, onclick, cls = '') => el('button', { class: cls, title, onclick }, [App.ic(icon), label ? el('span', {}, label) : null]);
       const head = el('div', { class: 'cb-head' }, [el('span', { class: 'lang' }, lang || 'code')]);
-      head.append(btn('copy', 'Copier', 'Copier', () => copy(raw)));
+      const copyBtn = btn('copy', 'Copier', 'Copier le code', () => {
+        copy(raw);
+        copyBtn.classList.add('done');
+        copyBtn.querySelector('span').textContent = 'Copié';
+        setTimeout(() => { copyBtn.classList.remove('done'); copyBtn.querySelector('span').textContent = 'Copier'; }, 1600);
+      });
+      head.append(copyBtn);
       // pas de bouton « Exécuter » sur un appel d'outil de l'agent recopié dans un bloc (ex. fivem_create_prop {…})
       const looksLikeTool = /^\s*[a-z]+_[a-z_]+\s*[{(]/i.test(raw);
       if (RUNNABLE.has(lang) && !looksLikeTool && App.state?.settings?.security?.allowAgentRun !== false) {
@@ -62,19 +68,19 @@ App.md = (() => {
         } catch (e) { App.util.toast(e.message, 'err', 6000); }
       }));
 
-      // Code en arrière-plan : les longs blocs sont repliés, affichés seulement à la demande
-      const lines = raw.split('\n').length;
-      // code en arrière-plan : tout bloc de plus de 3 lignes est replié (« Afficher le code » pour le voir)
-      const collapsed = !opts.expanded && lines > 3; // assistants (traduction, annonces) : le bloc EST la réponse, jamais replié
+      // Code toujours visible ; un long bloc est replié avec un fondu et « Afficher les N lignes » (comme Claude Code)
+      const lines = raw.replace(/\n+$/, '').split('\n').length;
+      const collapsed = !opts.expanded && !streaming && lines > 16; // assistants : le bloc EST la réponse, jamais replié
       const wrap = el('div', { class: `codeblock${collapsed ? ' collapsed' : ''}` });
       if (collapsed) {
         const langEl = head.querySelector('.lang');
         langEl.textContent = `${lang || 'code'} · ${lines} lignes`;
-        const toggle = btn('chevron-down', 'Afficher le code', 'Afficher / masquer le code', () => {
-          const open = wrap.classList.toggle('collapsed') === false;
-          toggle.querySelector('span').textContent = open ? 'Masquer' : 'Afficher le code';
-        });
-        head.insertBefore(toggle, langEl.nextSibling);
+        const fold = btn('chevron-down', '', 'Replier le code', () => { wrap.classList.add('collapsed'); fold.classList.add('hidden'); });
+        fold.classList.add('hidden');
+        head.insertBefore(fold, langEl.nextSibling);
+        const more = el('button', { class: 'cb-more', onclick: () => { wrap.classList.remove('collapsed'); fold.classList.remove('hidden'); } },
+          [App.ic('chevron-down'), el('span', {}, `Afficher les ${lines} lignes`)]);
+        wrap.append(more);
       }
       // assistants : texte à copier → retour à la ligne + nombre RÉEL de caractères (limite Discord 2000)
       if (opts.expanded) {
@@ -85,7 +91,7 @@ App.md = (() => {
         wrap.classList.add('wrap');
       }
       pre.replaceWith(wrap);
-      wrap.append(head, pre);
+      wrap.prepend(head, pre);
     }
     for (const a of root.querySelectorAll('a[href]')) a.setAttribute('target', '_blank');
   }
