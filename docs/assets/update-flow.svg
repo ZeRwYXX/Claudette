@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="230" viewBox="0 0 1200 230" font-family="'Segoe UI', -apple-system, Roboto, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d97757"/></marker>
+    <style>
+      .b{fill:#242321;stroke:#3a3936;stroke-width:1.5}
+      .n{fill:#d97757;font-size:13px;font-weight:700}
+      .t{fill:#f0eee9;font-size:16px;font-weight:600}
+      .s{fill:#a29e95;font-size:13px}
+      .l{stroke:#d97757;stroke-width:2;fill:none}
+    </style>
+  </defs>
+  <rect width="1200" height="230" rx="18" fill="#1a1918"/>
+  <g transform="translate(30 40)">
+    <rect class="b" width="200" height="140" rx="14"/><text class="n" x="18" y="30">1</text>
+    <text class="t" x="18" y="58">Splash screen</text><text class="s" x="18" y="82">Asks GitHub for the</text><text class="s" x="18" y="100">latest release</text><text class="s" x="18" y="118">(5 s timeout)</text>
+  </g>
+  <g transform="translate(262 40)">
+    <rect class="b" width="200" height="140" rx="14"/><text class="n" x="18" y="30">2</text>
+    <text class="t" x="18" y="58">Newer tag?</text><text class="s" x="18" y="82">Stable or beta channel</text><text class="s" x="18" y="100">picks the asset for your</text><text class="s" x="18" y="118">install: Setup, MSI, Portable</text>
+  </g>
+  <g transform="translate(494 40)">
+    <rect class="b" width="200" height="140" rx="14"/><text class="n" x="18" y="30">3</text>
+    <text class="t" x="18" y="58">Download</text><text class="s" x="18" y="82">Resumes if the line drops</text><text class="s" x="18" y="100">SHA-256 checked against</text><text class="s" x="18" y="118">GitHub's digest</text>
+  </g>
+  <g transform="translate(726 40)">
+    <rect class="b" width="200" height="140" rx="14"/><text class="n" x="18" y="30">4</text>
+    <text class="t" x="18" y="58">Silent install</text><text class="s" x="18" y="82">Backs up the current</text><text class="s" x="18" y="100">version first, then</text><text class="s" x="18" y="118">installs and relaunches</text>
+  </g>
+  <g transform="translate(958 40)">
+    <rect class="b" width="212" height="140" rx="14" style="stroke:#d97757"/><text class="n" x="18" y="30">5</text>
+    <text class="t" x="18" y="58">Boot check</text><text class="s" x="18" y="82">New version must start.</text><text class="s" x="18" y="100">If not: automatic rollback,</text><text class="s" x="18" y="118">that version is skipped</text>
+  </g>
+  <path class="l" d="M230 110H258" marker-end="url(#a)"/>
+  <path class="l" d="M462 110H490" marker-end="url(#a)"/>
+  <path class="l" d="M694 110H722" marker-end="url(#a)"/>
+  <path class="l" d="M926 110H954" marker-end="url(#a)"/>
+  <text x="600" y="212" text-anchor="middle" class="s">Offline or GitHub unreachable: Claudette starts normally, without waiting.</text>
+</svg>

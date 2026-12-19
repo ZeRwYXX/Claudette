@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" font-family="'Segoe UI', -apple-system, Roboto, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#8a867e"/>
+    </marker>
+    <style>
+      .box{fill:#242321;stroke:#3a3936;stroke-width:1.5}
+      .hot{fill:#2b211d;stroke:#d97757;stroke-width:1.5}
+      .t{fill:#f0eee9;font-size:17px;font-weight:600}
+      .s{fill:#a29e95;font-size:13.5px}
+      .lab{fill:#6e6b64;font-size:12.5px;letter-spacing:1.5px}
+      .ln{stroke:#8a867e;stroke-width:1.6;fill:none}
+      .dash{stroke:#8a867e;stroke-width:1.6;fill:none;stroke-dasharray:6 5}
+      .chip{fill:#1d1c1a;stroke:#33322f}
+      .ct{fill:#d6d2ca;font-size:13px}
+    </style>
+  </defs>
+  <rect width="1200" height="640" rx="18" fill="#1a1918"/>
+
+  <!-- columns labels -->
+  <text class="lab" x="40" y="44">INTERFACE</text>
+  <text class="lab" x="330" y="44">CLAUDETTE (ELECTRON MAIN PROCESS)</text>
+  <text class="lab" x="900" y="44">ON YOUR PC / OUTSIDE</text>
+
+  <!-- UI -->
+  <rect class="box" x="40" y="64" width="240" height="250" rx="14"/>
+  <text class="t" x="60" y="96">Desktop app</text>
+  <text class="s" x="60" y="120">Chat &amp; Code spaces</text>
+  <g transform="translate(60 138)">
+    <rect class="chip" width="200" height="30" rx="8"/><text class="ct" x="12" y="20">Conversations &amp; agent runs</text>
+    <rect class="chip" y="38" width="200" height="30" rx="8"/><text class="ct" x="12" y="58">Atelier (live diagrams)</text>
+    <rect class="chip" y="76" width="200" height="30" rx="8"/><text class="ct" x="12" y="96">Terminal · Files · Tools</text>
+    <rect class="chip" y="114" width="200" height="30" rx="8"/><text class="ct" x="12" y="134">Settings</text>
+  </g>
+
+  <rect class="box" x="40" y="350" width="240" height="120" rx="14"/>
+  <text class="t" x="60" y="382">Phone (PWA)</text>
+  <text class="s" x="60" y="406">QR pairing + PIN</text>
+  <text class="s" x="60" y="428">Chats, approvals, screen</text>
+  <text class="s" x="60" y="450">through your own relay</text>
+
+  <!-- main -->
+  <rect class="hot" x="330" y="64" width="520" height="406" rx="14"/>
+  <text class="t" x="352" y="96">Agent loop</text>
+  <text class="s" x="352" y="118">plans, calls tools, checks the result, retries</text>
+  <g transform="translate(352 136)">
+    <rect class="chip" width="152" height="54" rx="10"/><text class="ct" x="12" y="22">Files &amp; search</text><text class="s" x="12" y="42">read · edit · write</text>
+    <rect class="chip" x="164" width="152" height="54" rx="10"/><text class="ct" x="176" y="22">PowerShell</text><text class="s" x="176" y="42">behind the guard</text>
+    <rect class="chip" x="328" width="148" height="54" rx="10"/><text class="ct" x="340" y="22">Web &amp; Chrome</text><text class="s" x="340" y="42">search · fetch · test</text>
+    <rect class="chip" y="66" width="152" height="54" rx="10"/><text class="ct" x="12" y="88">FiveM toolkit</text><text class="s" x="12" y="108">scripts · props · MLO</text>
+    <rect class="chip" x="164" y="66" width="152" height="54" rx="10"/><text class="ct" x="176" y="88">Vehicles</text><text class="s" x="176" y="108">import · de-badge</text>
+    <rect class="chip" x="328" y="66" width="148" height="54" rx="10"/><text class="ct" x="340" y="88">PC control</text><text class="s" x="340" y="108">screens · mouse · keys</text>
+    <rect class="chip" y="132" width="152" height="54" rx="10"/><text class="ct" x="12" y="154">Assistants</text><text class="s" x="12" y="174">translate · Discord…</text>
+    <rect class="chip" x="164" y="132" width="152" height="54" rx="10"/><text class="ct" x="176" y="154">Images &amp; 3D</text><text class="s" x="176" y="174">SD · Hunyuan3D</text>
+    <rect class="chip" x="328" y="132" width="148" height="54" rx="10"/><text class="ct" x="340" y="154">Checkpoints</text><text class="s" x="340" y="174">undo any change</text>
+  </g>
+  <rect class="box" x="352" y="342" width="476" height="106" rx="12"/>
+  <text class="t" x="372" y="372">Guard &amp; permissions</text>
+  <text class="s" x="372" y="396">Read-only · Ask · Auto. Critical commands always need your OK.</text>
+  <text class="s" x="372" y="418">Blocked patterns: System32, HKLM, Defender, disk formatting…</text>
+  <text class="s" x="372" y="438">Every edited file gets a checkpoint you can restore.</text>
+
+  <!-- right -->
+  <rect class="box" x="900" y="64" width="260" height="96" rx="14"/>
+  <text class="t" x="920" y="96">Ollama + llama.cpp</text>
+  <text class="s" x="920" y="120">Qwen, GLM, MoE models</text>
+  <text class="s" x="920" y="140">run on your own GPU</text>
+
+  <rect class="box" x="900" y="180" width="260" height="96" rx="14"/>
+  <text class="t" x="920" y="212">Your FiveM base</text>
+  <text class="s" x="920" y="236">server.cfg · resources</text>
+  <text class="s" x="920" y="256">FXServer · txAdmin · MariaDB</text>
+
+  <rect class="box" x="900" y="296" width="260" height="76" rx="14"/>
+  <text class="t" x="920" y="328">Blender + Sollumz</text>
+  <text class="s" x="920" y="352">props, shells, MLO export</text>
+
+  <rect class="box" x="900" y="392" width="260" height="78" rx="14"/>
+  <text class="t" x="920" y="424">GitHub Releases</text>
+  <text class="s" x="920" y="448">auto-updates (SHA-256)</text>
+
+  <!-- arrows -->
+  <path class="ln" d="M280 190H326" marker-end="url(#a)" marker-start="url(#a)"/>
+  <path class="dash" d="M280 410H326" marker-end="url(#a)" marker-start="url(#a)"/>
+  <path class="ln" d="M850 112H896" marker-end="url(#a)" marker-start="url(#a)"/>
+  <path class="ln" d="M850 228H896" marker-end="url(#a)" marker-start="url(#a)"/>
+  <path class="ln" d="M850 334H896" marker-end="url(#a)"/>
+  <path class="ln" d="M896 431H850" marker-end="url(#a)"/>
+
+  <!-- footer -->
+  <rect x="40" y="510" width="1120" height="94" rx="14" fill="#211f1d" stroke="#33322f"/>
+  <circle cx="72" cy="557" r="9" fill="#d97757"/>
+  <text class="t" x="94" y="550">Your code and your chats stay on your PC.</text>
+  <text class="s" x="94" y="574">Local models do the thinking. The network is used to download models and tools, for web search, update checks and the optional relay.</text>
+</svg>

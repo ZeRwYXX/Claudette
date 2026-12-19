@@ -7,7 +7,7 @@
   "author": "zerwyx",
   "homepage": "https://github.com/ZeRwYXX/Claudette",
   "repository": { "type": "git", "url": "https://github.com/ZeRwYXX/Claudette.git" },
-  "license": "UNLICENSED",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "start": "electron .",
@@ -39,7 +39,7 @@
   "build": {
     "appId": "fr.zox.devstudio",
     "productName": "Claudette",
-    "copyright": "Build ZOX · dev by zerwyx",
+    "copyright": "Copyright © 2026 zerwyx · MIT License · built on the ZOX library",
     "directories": { "output": "dist", "buildResources": "build" },
     "files": ["src/**/*", "package.json"],
     "asarUnpack": ["node_modules/onnxruntime-web/**"],
