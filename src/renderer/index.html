@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-src atelier:;" />
+  <title>Claudette</title>
+  <link rel="stylesheet" href="../../node_modules/@highlightjs/cdn-assets/styles/github-dark-dimmed.min.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/atelier.css" />
+</head>
+<body>
+<div id="app" class="show-right">
+
+  <!-- ===================== Barre de titre ===================== -->
+  <header class="titlebar">
+    <div class="tb-left">
+      <button class="tb-btn" id="tbSidebar" title="Afficher / masquer la barre latérale (Ctrl+B)"><i data-ic="panel-left"></i></button>
+      <div class="space-switch" id="spaceSwitch">
+        <button data-space="chat" title="Chat : tes assistants (traduction, annonces…)"><i data-ic="message"></i></button>
+        <button data-space="code" title="Code : l'agent de développement de ton serveur"><i data-ic="code"></i></button>
+      </div>
+      <span class="brand"><span class="brand-mark"></span><b>Claudette</b></span>
+    </div>
+    <div class="tb-center">
+      <button class="session-title" id="sessionTitleBtn" title="Session">
+        <span id="chatTitle">Nouvelle session</span><i data-ic="chevron-down"></i>
+      </button>
+    </div>
+    <div class="tb-right">
+      <button class="tb-btn" data-panel="overview" title="Aperçu (environnement, contexte, résultats)"><i data-ic="list-checks"></i></button>
+      <button class="tb-btn" id="tbTerminal" title="Terminal (Ctrl+`)"><i data-ic="terminal"></i></button>
+      <button class="tb-btn" id="tbConsole" title="Console système"><i data-ic="logs"></i><span class="dot-badge hidden" id="errBadge"></span></button>
+      <button class="tb-btn" data-panel="atelier" title="Atelier : le travail de l'IA en direct, schémas et images"><i data-ic="network"></i></button>
+      <button class="tb-btn" data-panel="preview" title="Navigateur / aperçu des pages"><i data-ic="eye"></i></button>
+      <button class="tb-btn" data-panel="web" title="Web & Chrome"><i data-ic="globe"></i></button>
+      <button class="tb-btn" data-panel="files" title="Fichiers du projet"><i data-ic="folder"></i></button>
+      <button class="tb-btn" data-panel="tools" title="Outils, lecteur, processus, réseau"><i data-ic="wrench"></i></button>
+      <button class="tb-btn" id="tbSettings" title="Paramètres (Ctrl+,)"><i data-ic="settings"></i></button>
+      <div class="win-ctrls"><button class="wc" data-wc="min" aria-label="Réduire"><svg viewBox="0 0 10 10"><path d="M1 5h8"/></svg></button><button class="wc" data-wc="max" aria-label="Agrandir"><svg class="i-max" viewBox="0 0 10 10"><rect x="1.2" y="1.2" width="7.6" height="7.6" rx="1.4"/></svg><svg class="i-restore" viewBox="0 0 10 10"><rect x="1.2" y="3" width="5.8" height="5.8" rx="1.2"/><path d="M3.2 3V2.4c0-.7.5-1.2 1.2-1.2h3.2c.7 0 1.2.5 1.2 1.2v3.2c0 .7-.5 1.2-1.2 1.2H7"/></svg></button><button class="wc wc-close" data-wc="close" aria-label="Fermer la fenêtre"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button></div>
+    </div>
+  </header>
+
+  <!-- ===================== Barre latérale gauche ===================== -->
+  <aside class="sidebar" id="sidebar">
+    <nav class="nav">
+      <button class="nav-item" id="navNew"><i data-ic="plus"></i><span>Nouvelle session</span><kbd>Ctrl N</kbd></button>
+      <button class="nav-item" id="navSearch"><i data-ic="search"></i><span>Rechercher</span></button>
+      <button class="nav-item code-only" data-panel="snippets"><i data-ic="blocks"></i><span>Snippets RP</span></button>
+      <button class="nav-item code-only" data-panel="tools"><i data-ic="wrench"></i><span>Outils</span></button>
+      <button class="nav-item code-only" id="navDocs"><i data-ic="book"></i><span>Documentation de la base</span></button>
+    </nav>
+
+    <div class="search-wrap hidden" id="sessionSearchWrap">
+      <i data-ic="search"></i><input id="sessionSearch" placeholder="Rechercher une session…" />
+    </div>
+
+    <div class="chat-only">
+      <div class="side-label">Assistants <button class="side-add" id="assistantNew" title="Créer un assistant"><i data-ic="plus"></i></button></div>
+      <ul class="assistant-list" id="assistantList"></ul>
+    </div>
+
+    <div class="side-label">Sessions</div>
+    <div class="session-tags" id="sessionTags"></div>
+    <ul class="session-list" id="sessionList"></ul>
+
+    <div class="side-foot">
+      <div class="avatar">Z</div>
+      <div class="who">
+        <b>Claudette</b>
+        <span id="footStatus"><i class="sdot"></i>Connexion…</span>
+      </div>
+      <button class="tb-btn" id="footSettings" title="Paramètres"><i data-ic="settings"></i></button>
+    </div>
+  </aside>
+
+  <!-- ===================== Zone centrale ===================== -->
+  <main class="main">
+    <section class="pane active" data-pane="chat" id="chatPane">
+      <div class="messages" id="messages"></div>
+
+      <div class="composer-wrap">
+        <div class="composer">
+          <div class="queue" id="queue"></div>
+          <div class="attachments" id="attachments"></div>
+          <textarea id="input" rows="1" placeholder="Demande une modification, un script, un débogage… l'agent agit directement sur ton serveur"></textarea>
+          <div class="composer-bar">
+            <button class="c-btn" id="btnAttach" title="Joindre un fichier ou une image"><i data-ic="plus"></i></button>
+            <button class="c-pill" id="btnWebMode" title="Recherche web : Off / Auto / On"><i data-ic="globe"></i><span>Auto</span></button>
+            <label class="c-pill chat-only profile-pill" id="profilePill" title="Prendre en compte la fiche de l'assistant (ton matériel, tes préférences)"><input type="checkbox" id="profileCheck" checked /><i data-ic="check"></i><span id="profileLabel">Mon matériel</span></label>
+            <button class="c-pill code-only" id="btnFivem" title="Fonctions FiveM : scripts, props, mapping, shell"><i data-ic="gamepad"></i><span>FiveM</span></button>
+            <div class="seg hidden" id="fivemModes">
+              <button data-fm="scripts" title="Scripts : ressources ZOX / ESX"><i data-ic="file-code"></i><span>Scripts</span></button>
+              <button data-fm="props" title="Props : modèle 3D (.skp, .obj, .fbx, .stl…) vers props FiveM"><i data-ic="blocks"></i><span>Props</span></button>
+              <button data-fm="mapping" title="Mapping : ouvrir un bâtiment GTA et créer son intérieur"><i data-ic="compass"></i><span>Mapping</span></button>
+              <button data-fm="vehicules" title="Véhicules : import add-on / DLC solo / remplacement, retrait des vraies marques"><i data-ic="download"></i><span>Véhicules</span></button>
+              <button data-fm="shell" title="Shell : intérieur sur mesure sous la map, accès par TP"><i data-ic="layers"></i><span>Shell</span></button>
+            </div>
+            <button class="c-pill code-only" id="btn3d" title="3D IA : texte → modèle 3D, ou image → l'objet principal modélisé en 3D (.glb texturé)"><i data-ic="blocks"></i><span>3D IA</span></button>
+            <div class="spacer"></div>
+            <span class="c-hint" id="composerHint"></span>
+            <button class="send" id="btnSend" title="Envoyer (Entrée)"><i data-ic="arrow-up"></i></button>
+            <button class="send stop hidden" id="btnStop" title="Arrêter (Échap)"><i data-ic="stop"></i></button>
+          </div>
+        </div>
+        <div class="composer-foot">
+          <label class="foot-select" title="Modèle"><i data-ic="cpu"></i><select id="modelSelect"></select></label>
+          <label class="foot-select" title="Niveau de réflexion"><i data-ic="gauge"></i><select id="modeSelect"></select></label>
+          <label class="foot-select code-only" title="Permissions de l'agent"><i data-ic="shield"></i>
+            <select id="permSelect">
+              <option value="chat" data-desc="Répond sans agir sur tes fichiers">Chat seul</option>
+              <option value="readonly" data-desc="Explore et lit, ne modifie rien">Lecture seule</option>
+              <option value="ask" data-desc="Chaque modification est validée par toi">Demander</option>
+              <option value="auto" data-desc="Modifie sans demander, commandes critiques validées">Auto</option>
+            </select>
+          </label>
+          <div class="spacer"></div>
+          <span class="busy hidden" id="busy"><span class="spin"></span><span id="busyText">Réflexion en cours</span></span>
+          <button class="foot-btn hidden" id="prereqBtn" title="Outils installés automatiquement (Blender, Sollumz, images IA)"><i data-ic="download"></i><span id="prereqText"></span></button>
+          <button class="foot-btn dd-anchor" id="usageBtn" title="Activité du jour"><i data-ic="activity"></i><span>Aujourd'hui</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane" data-pane="viewer" id="viewerPane">
+      <div class="viewer-bar">
+        <button class="tb-btn" id="viewerClose" title="Retour au chat"><i data-ic="arrow-left"></i></button>
+        <i data-ic="file-code"></i>
+        <span class="v-title" id="viewerTitle"></span>
+        <span class="path" id="viewerPath"></span>
+        <div class="spacer"></div>
+        <button class="btn sm ghost" id="vEdit"><i data-ic="pencil"></i><span>Éditer</span></button>
+        <button class="btn sm ghost hidden" id="vSave"><i data-ic="save"></i><span>Enregistrer</span></button>
+        <button class="btn sm ghost" id="vAttach"><i data-ic="paperclip"></i><span>Au contexte</span></button>
+        <button class="btn sm ghost" id="vAsk"><i data-ic="search"></i><span>Analyser</span></button>
+        <button class="btn sm ghost" id="vExternal"><i data-ic="external-link"></i></button>
+      </div>
+      <pre class="viewer-code"><code id="viewerCode"></code></pre>
+      <textarea class="viewer-edit hidden" id="viewerEdit" spellcheck="false"></textarea>
+    </section>
+
+    <!-- Panneau bas : terminal / console -->
+    <div class="resizer hidden" id="bottomResizer"></div>
+    <section class="bottom hidden" id="bottom">
+      <div class="bottom-tabs">
+        <button class="btab active" data-btab="terminal"><i data-ic="terminal"></i>Terminal</button>
+        <button class="btab" data-btab="console"><i data-ic="logs"></i>Console système</button>
+        <div class="spacer"></div>
+        <div class="btab-tools" data-for="terminal">
+          <button class="btn sm ghost" id="tToChat" title="Envoyer la dernière sortie au chat"><i data-ic="message"></i><span>Vers le chat</span></button>
+          <button class="btn sm ghost" id="tKill" title="Interrompre (Ctrl+C)"><i data-ic="stop"></i></button>
+          <button class="btn sm ghost" id="tClear" title="Effacer"><i data-ic="trash"></i></button>
+        </div>
+        <div class="btab-tools hidden" data-for="console">
+          <select class="select sm" id="cLevel">
+            <option value="debug">Tout</option><option value="info" selected>Info+</option>
+            <option value="warn">Avertissements+</option><option value="error">Erreurs</option>
+          </select>
+          <input class="input sm" id="cFilter" placeholder="Filtrer" />
+          <button class="btn sm ghost" id="cClear" title="Effacer"><i data-ic="trash"></i></button>
+          <button class="btn sm" id="cReport"><i data-ic="activity"></i><span>Envoyer le journal</span></button>
+        </div>
+        <button class="btn sm ghost" id="bottomClose" title="Fermer"><i data-ic="x"></i></button>
+      </div>
+      <div class="bpane active" data-bpane="terminal">
+        <div class="term-out" id="termOut"></div>
+        <div class="term-in"><span class="prompt" id="termPrompt">PS&gt;</span><input id="termInput" spellcheck="false" autocomplete="off" /></div>
+      </div>
+      <div class="bpane" data-bpane="console"><div class="console-out" id="consoleOut"></div></div>
+    </section>
+  </main>
+
+  <!-- ===================== Panneau droit ===================== -->
+  <aside class="rpanel" id="rpanel">
+    <!-- Aperçu -->
+    <section class="rview active" data-rview="overview">
+      <div class="r-section">
+        <div class="r-title">Environnement</div>
+        <div class="r-row"><i data-ic="laptop"></i><span id="envHost">Cet ordinateur</span><span class="r-meta" id="envAdmin"></span></div>
+        <div class="r-row clickable" id="envDrive"><i data-ic="hard-drive"></i><span id="envDriveLabel">Lecteur P:</span><span class="r-meta" id="envDriveState"></span></div>
+        <div class="r-row clickable" id="envOllama"><i data-ic="cpu"></i><span id="envOllamaLabel">Ollama</span><span class="r-meta" id="envOllamaState"></span></div>
+      </div>
+      <div class="r-section">
+        <div class="r-title">Contexte <span class="r-meta" id="ctxPct">0 %</span></div>
+        <div class="meter"><span id="ctxBar"></span></div>
+        <div class="r-sub" id="ctxDetail">Aucune requête pour l'instant.</div>
+      </div>
+      <div class="r-section">
+        <div class="r-title">Connecteurs</div>
+        <label class="r-row switch-row" id="swWeb"><i data-ic="globe"></i><span>Recherche web</span><input type="checkbox" /><span class="switch"></span></label>
+        <label class="r-row switch-row" id="swChrome"><i data-ic="compass"></i><span>Contrôle de Chrome</span><input type="checkbox" /><span class="switch"></span></label>
+        <label class="r-row switch-row" id="swPc" title="L'agent peut voir tes écrans, bouger la souris et taper au clavier (Ctrl+Alt+Échap pour arrêter)"><i data-ic="mouse-pointer"></i><span>Contrôle du PC</span><span class="r-meta" id="pcMeta"></span><input type="checkbox" /><span class="switch"></span></label>
+        <div class="r-sub pc-sub hidden" id="pcSub">Écrans, souris et clavier · Ctrl+Alt+Échap pour arrêter · <a href="#" id="pcTest">tester l'indicateur</a></div>
+        <div class="r-row clickable" id="kbRow"><i data-ic="book"></i><span>Documentation de la base</span><span class="r-meta" id="kbState"></span></div>
+      </div>
+      <div class="r-section grow">
+        <div class="r-title">Résultats <span class="r-meta" id="resultsCount"></span></div>
+        <ul class="results" id="results"><li class="r-empty">Les fichiers créés ou modifiés par l'agent apparaîtront ici.</li></ul>
+      </div>
+    </section>
+
+    <!-- Atelier : blocs animés du travail de l'IA, schémas, images -->
+    <section class="rview at" data-rview="atelier">
+      <div class="at-bar">
+        <span class="at-title"><i data-ic="network"></i>Atelier</span>
+        <span class="at-hint">glisser pour déplacer · molette pour zoomer · double-clic pour tout voir</span>
+        <button class="tb-btn sm active" id="atFollow" title="Suivre le travail en direct"><i data-ic="eye"></i></button>
+        <button class="tb-btn sm" id="atFit" title="Tout voir"><i data-ic="layers"></i></button>
+        <button class="tb-btn sm" id="atExport" title="Exporter en image (PNG, copier, Discord)"><i data-ic="image"></i></button>
+        <button class="tb-btn sm" id="atClear" title="Vider l'Atelier de cette session"><i data-ic="trash"></i></button>
+      </div>
+      <div class="at-host" id="atHost">
+        <div class="at-world" id="atWorld"><svg class="at-links" id="atLinks" width="1" height="1"></svg></div>
+        <div class="at-empty" id="atEmpty"><div class="at-orb"><i></i></div><b>Atelier</b><span>Pendant que l'IA travaille, chaque action apparaît ici en direct : fichiers ouverts, modifications, vérifications, images, schémas. Demande-lui aussi « fais-moi un schéma de… ».</span></div>
+      </div>
+    </section>
+
+    <!-- Navigateur intégré (aperçu des pages, NUI, sites) -->
+    <section class="rview pv" data-rview="preview">
+      <div class="pv-bar">
+        <button class="tb-btn sm" id="pvBack" title="Précédent"><i data-ic="arrow-left"></i></button>
+        <button class="tb-btn sm" id="pvForward" title="Suivant"><i data-ic="arrow-left" class="flip"></i></button>
+        <button class="tb-btn sm" id="pvReload" title="Recharger"><i data-ic="refresh"></i></button>
+        <input class="input sm" id="pvUrl" placeholder="Saisis une URL ou un chemin de fichier" spellcheck="false" />
+        <button class="tb-btn sm" id="pvExternal" title="Ouvrir dans le navigateur / l'explorateur"><i data-ic="external-link"></i></button>
+        <button class="tb-btn sm" id="pvDevtools" title="Outils de développement"><i data-ic="terminal"></i></button>
+      </div>
+      <div class="pv-host" id="pvHost">
+        <div class="pv-empty"><i data-ic="globe"></i><b>Navigateur intégré</b><span>Saisis une URL, ou demande à l'agent « affiche le rendu » après avoir créé une page ou une UI.</span></div>
+      </div>
+    </section>
+
+    <!-- Fichiers -->
+    <section class="rview" data-rview="files">
+      <div class="r-head"><span>Fichiers</span><button class="tb-btn" id="btnFilesRefresh" title="Rafraîchir"><i data-ic="refresh"></i></button></div>
+      <select class="select full" id="rootSelect"></select>
+      <div class="tree" id="fileTree"></div>
+    </section>
+
+    <!-- Web & Chrome -->
+    <section class="rview" data-rview="web">
+      <div class="r-head"><span>Web & Chrome</span><span class="r-meta" id="browserState"></span></div>
+      <div class="notice hidden" id="webDisabled"><i data-ic="lock"></i>Web et Chrome sont désactivés (Aperçu, Connecteurs).</div>
+      <div class="r-title">Recherche</div>
+      <div class="inline"><input class="input" id="webQuery" placeholder="esx legacy addAccountMoney" /><button class="btn sm" id="webGo"><i data-ic="search"></i></button></div>
+      <div id="webResults"></div>
+      <div class="r-title">Navigateur</div>
+      <div class="inline"><input class="input" id="browserUrl" placeholder="https://docs.fivem.net/natives/" /><button class="btn sm" id="browserGo"><i data-ic="arrow-up" class="rot90"></i></button></div>
+      <div class="btn-grid">
+        <button class="btn sm ghost" id="browserAttach"><i data-ic="paperclip"></i><span>Page au chat</span></button>
+        <button class="btn sm ghost" id="browserShot"><i data-ic="camera"></i><span>Capture</span></button>
+        <button class="btn sm ghost" id="browserClose"><i data-ic="power"></i><span>Fermer Chrome</span></button>
+        <button class="btn sm ghost" id="browserSettings"><i data-ic="settings"></i><span>Réglages</span></button>
+      </div>
+      <div id="browserPreview"></div>
+      <div class="r-title">GitHub</div>
+      <input class="input" id="ghUrl" placeholder="https://github.com/overextended/ox_lib" />
+      <div class="btn-grid">
+        <button class="btn sm ghost" id="ghInspect"><i data-ic="github"></i><span>Inspecter</span></button>
+        <button class="btn sm ghost" id="ghZip"><i data-ic="download"></i><span>ZIP vers dossier</span></button>
+      </div>
+      <div class="r-title">Scénario de test (JSON)</div>
+      <textarea class="input code-area" id="stepsJson" spellcheck="false"></textarea>
+      <button class="btn sm" id="stepsRun"><i data-ic="play"></i><span>Lancer le scénario</span></button>
+      <div id="stepsResult"></div>
+    </section>
+
+    <!-- Outils -->
+    <section class="rview" data-rview="tools">
+      <div class="r-head"><span>Outils</span></div>
+      <div class="card" id="driveCard"></div>
+      <div class="r-title">Processus gérés</div>
+      <div id="procList"></div>
+      <div class="r-title">Services réseau <button class="tb-btn sm" id="btnNetRefresh" title="Rafraîchir"><i data-ic="refresh"></i></button></div>
+      <div id="netInfo"></div>
+      <div class="r-title">Actions rapides</div>
+      <div class="btn-grid">
+        <button class="btn sm ghost" id="actOpenProject"><i data-ic="folder"></i><span>Ouvrir le projet</span></button>
+        <button class="btn sm ghost" id="actLogs"><i data-ic="logs"></i><span>Dossier des logs</span></button>
+        <button class="btn sm ghost" id="actDiag"><i data-ic="activity"></i><span>Diagnostic</span></button>
+        <button class="btn sm ghost" id="actAdmin"><i data-ic="shield"></i><span>Relancer en admin</span></button>
+      </div>
+    </section>
+
+    <!-- Snippets -->
+    <section class="rview" data-rview="snippets">
+      <div class="r-head"><span>Snippets RP</span><button class="tb-btn" id="btnNewSnippet" title="Nouveau snippet"><i data-ic="plus"></i></button></div>
+      <input class="input" id="snippetSearch" placeholder="Filtrer…" />
+      <div id="snippetList"></div>
+    </section>
+  </aside>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toasts"></div>
+
+<script src="../../node_modules/marked/lib/marked.umd.js"></script>
+<script src="../../node_modules/dompurify/dist/purify.min.js"></script>
+<script src="../../node_modules/@highlightjs/cdn-assets/highlight.min.js"></script>
+<script src="../../node_modules/@highlightjs/cdn-assets/languages/powershell.min.js"></script>
+<script src="../../node_modules/@highlightjs/cdn-assets/languages/dos.min.js"></script>
+<script src="../../node_modules/three/build/three.min.js"></script>
+<script src="../../node_modules/three/examples/js/loaders/GLTFLoader.js"></script>
+<script src="../../node_modules/three/examples/js/controls/OrbitControls.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/util.js"></script>
+<script src="js/markdown.js"></script>
+<script src="js/modal.js"></script>
+<script src="js/console.js"></script>
+<script src="js/terminal.js"></script>
+<script src="js/status.js"></script>
+<script src="js/atelier.js"></script>
+<script src="js/prereq.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/chat.js"></script>
+<script src="js/viewer.js"></script>
+<script src="js/sidebar.js"></script>
+<script src="js/web.js"></script>
+<script src="js/assist.js"></script>
+  <script src="js/setup.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

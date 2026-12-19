@@ -1,0 +1,62 @@
+{
+  "name": "claudette",
+  "productName": "Claudette",
+  "version": "1.0.25",
+  "description": "Assistant de développement RP (Ollama) + centre de contrôle local Windows. Build ZOX, dev by zerwyx.",
+  "main": "src/main/main.js",
+  "author": "zerwyx",
+  "homepage": "https://github.com/ZeRwYXX/Claudette",
+  "repository": { "type": "git", "url": "https://github.com/ZeRwYXX/Claudette.git" },
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64 --publish never"
+  },
+  "dependencies": {
+    "@babel/parser": "^8.1.2",
+    "@highlightjs/cdn-assets": "^11.12.0",
+    "@puppeteer/browsers": "^3.2.7",
+    "css-tree": "^3.2.1",
+    "dompurify": "^3.4.17",
+    "fast-xml-parser": "^5.12.1",
+    "luaparse": "^0.3.1",
+    "marked": "^18.2.0",
+    "node-sql-parser": "^5.4.0",
+    "onnxruntime-web": "^1.31.1",
+    "parse5": "^8.1.1",
+    "puppeteer-core": "^25.17.0",
+    "qrcode": "^1.5.4",
+    "three": "^0.147.0",
+    "web-push": "^4.0.0",
+    "ws": "^8.23.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "electron": "45.3.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "fr.zox.devstudio",
+    "productName": "Claudette",
+    "copyright": "Build ZOX · dev by zerwyx",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["src/**/*", "package.json"],
+    "asarUnpack": ["node_modules/onnxruntime-web/**"],
+    "extraResources": [
+      { "from": "resources/defaults", "to": "defaults" },
+      { "from": "build/icon.png", "to": "icon.png" }
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": ["nsis", "msi", "portable"]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Claudette-Setup-${version}.${ext}"
+    },
+    "msi": { "artifactName": "Claudette-Installateur-${version}.${ext}" },
+    "portable": { "artifactName": "Claudette-Portable-${version}.${ext}" }
+  }
+}

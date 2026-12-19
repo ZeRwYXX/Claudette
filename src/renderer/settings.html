@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+  <title>Paramètres — Claudette</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="settings">
+<div class="settings-layout">
+  <header class="titlebar">
+    <div class="tb-left"><span class="brand"><span class="brand-mark"></span>Paramètres</span></div>
+    <div class="tb-center"></div>
+    <div class="tb-right"><div class="win-ctrls"><button class="wc" data-wc="min" aria-label="Réduire"><svg viewBox="0 0 10 10"><path d="M1 5h8"/></svg></button><button class="wc" data-wc="max" aria-label="Agrandir"><svg class="i-max" viewBox="0 0 10 10"><rect x="1.2" y="1.2" width="7.6" height="7.6" rx="1.4"/></svg><svg class="i-restore" viewBox="0 0 10 10"><rect x="1.2" y="3" width="5.8" height="5.8" rx="1.2"/><path d="M3.2 3V2.4c0-.7.5-1.2 1.2-1.2h3.2c.7 0 1.2.5 1.2 1.2v3.2c0 .7-.5 1.2-1.2 1.2H7"/></svg></button><button class="wc wc-close" data-wc="close" aria-label="Fermer la fenêtre"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button></div></div>
+  </header>
+  <nav class="settings-nav" id="nav">
+    <a data-sec="agent"><i data-ic="zap"></i>Agent</a>
+    <a data-sec="fivem"><i data-ic="gamepad"></i>FiveM</a>
+    <a data-sec="knowledge"><i data-ic="book"></i>Connaissances</a>
+    <a data-sec="ollama"><i data-ic="cpu"></i>Ollama</a>
+    <a data-sec="remote"><i data-ic="globe"></i>Accès web (téléphone)</a>
+    <a data-sec="modes"><i data-ic="gauge"></i>Niveaux de réflexion</a>
+    <a data-sec="chain"><i data-ic="layers"></i>Chaînage de modèles</a>
+    <a data-sec="prompt"><i data-ic="file-text"></i>Prompt système</a>
+    <a data-sec="web"><i data-ic="globe"></i>Recherche web</a>
+    <a data-sec="browser"><i data-ic="compass"></i>Chrome / automation</a>
+    <a data-sec="drive"><i data-ic="hard-drive"></i>Lecteur virtuel</a>
+    <a data-sec="workspace"><i data-ic="folder"></i>Espace de travail</a>
+    <a data-sec="terminal"><i data-ic="terminal"></i>Terminal</a>
+    <a data-sec="security"><i data-ic="shield"></i>Sécurité</a>
+    <a data-sec="processes"><i data-ic="server"></i>Processus</a>
+    <a data-sec="network"><i data-ic="network"></i>Réseau</a>
+    <a data-sec="startup"><i data-ic="power"></i>Démarrage & admin</a>
+    <div class="help" style="padding:14px 12px 4px;opacity:.7">Claudette · build ZOX · dev by zerwyx</div>
+  </nav>
+
+  <div class="settings-main">
+    <div class="settings-scroll">
+
+      <section data-sec="agent">
+        <h3>Agent</h3>
+        <p class="desc">L'agent lit, cherche et modifie tes fichiers, redimensionne des images et lance des commandes lui-même, comme Claude Code. Le garde-fou reste actif dans tous les modes : System32, registre HKLM, disques, Defender… restent interdits.</p>
+        <div class="field"><label>Permissions par défaut</label>
+          <select class="select" data-key="agent.permission">
+            <option value="chat">Chat seul : répond sans agir</option>
+            <option value="readonly">Lecture seule : explore les fichiers, ne modifie rien</option>
+            <option value="ask">Demander : chaque modification ou commande est validée par toi</option>
+            <option value="auto">Auto : modifie l'espace de travail sans demander, commandes critiques toujours validées</option>
+          </select>
+          <div class="help">Modifiable à tout moment dans le pied du composer. Écriture uniquement dans l'espace de travail (copie .bak automatique) ; lecture aussi dans Téléchargements, Bureau, Documents, Images.</div></div>
+        <div class="field"><label>Fenêtre de contexte maximum (jetons, 0 = auto)</label><input class="input" type="number" step="4096" min="0" data-key="ollama.contextWindow" data-type="number" />
+          <div class="help">Auto = fenêtre native du modèle (163 840 pour deepseek-coder-v2), comme Claude Code. num_ctx n'est agrandi qu'au besoin ; au-delà du plafond, les plus anciens messages sont retirés. Mets par ex. 32768 si la VRAM sature sur les très longues sessions.</div></div>
+      </section>
+
+      <section data-sec="fivem">
+        <h3>FiveM</h3>
+        <p class="desc">Fonctions Scripts, Props, Mapping et Shell de l'agent. Blender + l'extension Sollumz génèrent les modèles en arrière-plan ; le résultat est intégré dans ta base (zox_props, zox_shells, server.cfg) avec sauvegarde automatique.</p>
+        <div class="field"><label>Dossier de la base (contient server.cfg et resources)</label>
+          <div class="inline"><input class="input" data-key="fivem.base" /><button class="btn" data-pick="fivem.base">Parcourir…</button></div></div>
+        <div class="field"><label>Dossier des ressources ZOX (dans resources)</label><input class="input" data-key="fivem.folder" /></div>
+        <div class="field"><label>Chemin de blender.exe (vide = détection automatique)</label><input class="input" data-key="fivem.blender" /></div>
+        <div class="guard-result" id="fivemInfo">…</div>
+      </section>
+
+      <section data-sec="knowledge">
+        <h3>Connaissances du projet</h3>
+        <p class="desc">Documentation Markdown lue en direct à chaque requête (l'équivalent d'un CLAUDE.md). Le sommaire est injecté dans le contexte ; l'agent lit les sections complètes avec l'outil <code>read_docs</code>. Mets la doc à jour dans ta base : l'app la relit toute seule.</p>
+        <div class="field"><label>Fichiers de documentation (un par ligne)</label><textarea class="input" data-key="knowledge.files" data-type="lines"></textarea></div>
+        <button class="btn" id="kbAdd"><i data-ic="plus"></i><span>Ajouter un fichier</span></button>
+        <div class="guard-result safe" id="kbInfo" style="margin-top:12px"></div>
+      </section>
+
+
+      <section data-sec="remote">
+        <h3>Accès à distance (téléphone)</h3>
+        <p class="desc">Pilote Claudette depuis ton téléphone, de n'importe où (4G, autre Wi-Fi) : conversations, agent, assistants, validations et écran du PC.
+          Tout passe par le relais sécurisé (HTTPS) : rien n'est ouvert sur ta box ni sur ton réseau. Protégé par le QR code + ton code PIN.</p>
+        <label class="check"><input type="checkbox" data-key="remote.enabled" data-type="bool" /> Activer l'accès à distance</label>
+        <div id="remoteInfo" class="remote-info"></div>
+        <details class="adv" style="margin-top:22px">
+          <summary class="help" style="cursor:pointer">Réglages avancés</summary>
+          <div class="field" style="margin-top:10px"><label>Adresse du relais</label><input class="input" data-key="remote.relay.url" placeholder="mon-relais.exemple.fr:30000" spellcheck="false" />
+            <div class="help">Adresse de ton propre relais (serveur Claudette Relay). Vide = pas d'accès hors de chez toi.</div></div>
+          <div class="field"><label>Port local</label><input class="input" type="number" min="1024" max="65535" data-key="remote.port" data-type="number" />
+            <div class="help">Utilisé seulement sur ce PC (127.0.0.1), entre Claudette et le relais. Par défaut 8787.</div></div>
+        </details>
+      </section>
+
+      <section data-sec="ollama">
+        <h3>Ollama</h3>
+        <p class="desc">Connexion à l'API locale. L'app vérifie l'état toutes les 10 s.</p>
+        <button class="btn" id="openModels" style="margin-bottom:14px"><i data-ic="download"></i><span>Gérer les modèles d'IA (installer, recommandations pour ce PC)</span></button>
+        <div class="field"><label>Adresse de l'API</label><input class="input" data-key="ollama.host" /></div>
+        <div class="field"><label>Modèle par défaut</label><input class="input" data-key="ollama.defaultModel" list="modelList" />
+          <div class="help">Laisse « Auto » dans la liste des modèles du chat : le meilleur modèle installé est choisi tout seul. Recommandé : <code>qwen3.6:35b-a3b-coding</code> (32 Go de RAM) ou <code>qwen3:14b</code> (16 Go).</div></div>
+        <div class="field"><label>keep_alive (durée de maintien en mémoire)</label><input class="input" data-key="ollama.keepAlive" />
+          <div class="help">ex : 10m, 1h, -1 (toujours), 0 (décharger immédiatement)</div></div>
+        <label class="check"><input type="checkbox" data-key="ollama.autoStart" data-type="bool" /> Lancer automatiquement <code>ollama serve</code> en arrière-plan (caché) s'il ne tourne pas</label>
+        <div class="field"><label>Chemin de ollama.exe (vide = détection auto)</label><input class="input" data-key="ollama.exePath" /></div>
+        <button class="btn" id="testOllama">Tester la connexion</button>
+        <div id="ollamaResult" class="guard-result hidden"></div>
+      </section>
+
+      <section data-sec="modes">
+        <h3>Niveaux de réflexion</h3>
+        <p class="desc">Chaque mode injecte son propre prompt système et ses paramètres Ollama. Laisse « Modèle » vide pour utiliser le modèle par défaut.</p>
+        <div id="modesBox"></div>
+      </section>
+
+      <section data-sec="chain">
+        <h3>Chaînage de modèles</h3>
+        <p class="desc">Un modèle léger pré-analyse la demande (objectif, fichiers, pièges, plan) ; le résultat est injecté dans le contexte du modèle lourd qui produit la réponse.</p>
+        <label class="check"><input type="checkbox" data-key="chain.enabled" data-type="bool" /> Activer le chaînage</label>
+        <div class="field"><label>Modèle léger (pré-analyse)</label><input class="input" data-key="chain.draftModel" list="modelList" />
+          <div class="help">ex : qwen2.5-coder:1.5b, llama3.2:3b, deepseek-coder:1.3b</div></div>
+      </section>
+
+      <section data-sec="prompt">
+        <h3>Prompt système de base</h3>
+        <p class="desc">Toujours injecté en premier, avant le prompt du mode.</p>
+        <div class="field"><textarea class="input tall" data-key="baseSystemPrompt"></textarea></div>
+      </section>
+
+      <section data-sec="web">
+        <h3>Recherche web (RAG)</h3>
+        <p class="desc">Recherche sans clé API. Les pages trouvées sont nettoyées et injectées dans le contexte du modèle, avec leurs sources. Chaque requête apparaît dans la console système (scope <code>web</code>).</p>
+        <label class="check"><input type="checkbox" data-key="web.enabled" data-type="bool" /> Autoriser la recherche web (Aperçu, Connecteurs)</label>
+        <div class="field-row">
+          <div class="field"><label>Moteur</label>
+            <select class="select" data-key="web.engine">
+              <option value="duckduckgo">DuckDuckGo (sans clé)</option>
+              <option value="searxng">SearXNG (instance perso)</option>
+            </select></div>
+          <div class="field"><label>Mode par défaut du bouton Web du composer</label>
+            <select class="select" data-key="web.chatMode">
+              <option value="off">Off — jamais</option>
+              <option value="auto">Auto — le modèle décide</option>
+              <option value="on">On — toujours chercher</option>
+            </select></div>
+          <div class="field"><label>Région DuckDuckGo</label><input class="input" data-key="web.region" /></div>
+        </div>
+        <div class="field"><label>URL SearXNG</label><input class="input" data-key="web.searxngUrl" placeholder="http://127.0.0.1:8888" />
+          <div class="help">L'instance doit avoir le format JSON activé (search.formats: [html, json]).</div></div>
+        <div class="field-row">
+          <div class="field"><label>Résultats par requête</label><input class="input" type="number" min="1" max="15" data-key="web.maxResults" data-type="number" /></div>
+          <div class="field"><label>Pages lues par réponse</label><input class="input" type="number" min="0" max="8" data-key="web.maxPages" data-type="number" /></div>
+          <div class="field"><label>Caractères max par page</label><input class="input" type="number" step="500" data-key="web.maxCharsPerPage" data-type="number" /></div>
+          <div class="field"><label>Timeout HTTP (ms)</label><input class="input" type="number" step="1000" data-key="web.timeoutMs" data-type="number" /></div>
+        </div>
+        <div class="help">Astuce : le planificateur (« faut-il chercher ? ») utilise le modèle léger du chaînage s'il est installé, sinon le modèle principal.</div>
+      </section>
+
+      <section data-sec="browser">
+        <h3>Chrome / automation</h3>
+        <p class="desc">Pilotage d'un navigateur Chromium via puppeteer-core : lecture de pages dynamiques, captures, scénarios de test. Profil dédié, téléchargements bloqués, actions journalisées (scope <code>chrome</code>).</p>
+        <label class="check"><input type="checkbox" data-key="browser.enabled" data-type="bool" /> Autoriser le contrôle de Chrome (Aperçu, Connecteurs)</label>
+        <label class="check"><input type="checkbox" data-key="browser.headless" data-type="bool" /> Mode headless (invisible) — décoche pour voir le navigateur agir à l'écran</label>
+        <div class="field"><label>Navigateur</label>
+          <select class="select" data-key="browser.source">
+            <option value="local">Chrome / Edge installé sur le PC</option>
+            <option value="embedded">Chromium embarqué (Chrome for Testing, téléchargé dans l'app)</option>
+          </select></div>
+        <div class="field"><label>Chemin de chrome.exe (vide = détection auto)</label>
+          <div class="inline"><input class="input" data-key="browser.executablePath" id="chromePath" /><button class="btn" id="pickChrome">Parcourir…</button></div>
+          <div class="help" id="chromeDetected"></div></div>
+        <div class="field"><label>Dossier de profil (vide = profil dédié de l'app)</label>
+          <div class="inline"><input class="input" data-key="browser.profileDir" /><button class="btn" data-pick="browser.profileDir">Parcourir…</button></div>
+          <div class="help">Pointer vers ton profil Chrome personnel ne marche que si Chrome est fermé, et expose tes sessions connectées à l'automation.</div></div>
+        <div class="field-row">
+          <div class="field"><label>Timeout navigation (ms)</label><input class="input" type="number" step="1000" data-key="browser.navTimeoutMs" data-type="number" /></div>
+        </div>
+        <label class="check"><input type="checkbox" data-key="browser.blockDownloads" data-type="bool" /> Bloquer les téléchargements déclenchés par les pages</label>
+        <div class="card" style="margin-top:12px">
+          <div class="title">Chromium embarqué</div>
+          <div class="muted" id="embeddedState">…</div>
+          <div style="margin-top:8px"><button class="btn" id="installEmbedded">Télécharger Chrome for Testing (~170 Mo)</button></div>
+        </div>
+      </section>
+
+      <section data-sec="drive">
+        <h3>Lecteur virtuel</h3>
+        <p class="desc">Monte un dossier local (<code>subst</code>) ou un partage réseau (<code>net use</code>) sous une lettre de lecteur. Un disque déjà présent sous cette lettre n'est jamais démonté par l'app.</p>
+        <div class="field-row">
+          <div class="field"><label>Lettre</label><input class="input" data-key="drive.letter" maxlength="1" /></div>
+          <div class="field"><label>Mode</label>
+            <select class="select" data-key="drive.mode">
+              <option value="subst">subst — dossier local</option>
+              <option value="netuse">net use — partage réseau UNC</option>
+            </select></div>
+        </div>
+        <div class="field"><label>Source</label>
+          <div class="inline"><input class="input" data-key="drive.source" placeholder="C:\RP\serveur  ou  \\NAS\rp" /><button class="btn" id="pickDriveSource">Parcourir…</button></div></div>
+        <label class="check"><input type="checkbox" data-key="drive.autoMount" data-type="bool" /> Monter automatiquement au lancement</label>
+        <div class="help">Les lecteurs <code>subst</code> / <code>net use</code> sont propres à la session : un lecteur monté en mode admin n'est pas visible en mode standard (et inversement).</div>
+      </section>
+
+      <section data-sec="workspace">
+        <h3>Espace de travail</h3>
+        <p class="desc">L'explorateur et l'éditeur intégrés n'accèdent qu'à ces dossiers (System32, Program Files… restent interdits).</p>
+        <div class="field"><label>Racine du projet</label>
+          <div class="inline"><input class="input" data-key="workspace.projectRoot" /><button class="btn" data-pick="workspace.projectRoot">Parcourir…</button></div></div>
+        <div class="field"><label>Racines autorisées (une par ligne)</label><textarea class="input" data-key="workspace.roots" data-type="lines"></textarea></div>
+      </section>
+
+      <section data-sec="terminal">
+        <h3>Terminal</h3>
+        <div class="field"><label>Shell</label>
+          <select class="select" data-key="terminal.shell">
+            <option value="powershell.exe">Windows PowerShell 5.1 (powershell.exe)</option>
+            <option value="pwsh.exe">PowerShell 7 (pwsh.exe)</option>
+          </select></div>
+        <div class="field"><label>Dossier de départ</label>
+          <div class="inline"><input class="input" data-key="terminal.startDir" /><button class="btn" data-pick="terminal.startDir">Parcourir…</button></div></div>
+        <div class="field"><label>Taille de police de l'interface (px)</label><input class="input" type="number" min="11" max="20" data-key="ui.fontSize" data-type="number" /></div>
+      </section>
+
+      <section data-sec="security">
+        <h3>Sécurité & garde-fou</h3>
+        <p class="desc">Les règles « bloquées » (System32, registre HKLM, disques, Defender, pare-feu, comptes, commandes encodées, <code>iwr | iex</code>…) sont codées en dur et ne peuvent pas être désactivées.</p>
+        <label class="check"><input type="checkbox" data-key="security.confirmCritical" data-type="bool" /> Demander confirmation pour les commandes critiques (suppression, arrêt de processus, services, réseau…)</label>
+        <label class="check"><input type="checkbox" data-key="security.allowAgentRun" data-type="bool" /> Afficher le bouton « Exécuter » sur les blocs PowerShell de l'IA</label>
+        <div class="field"><label>Motifs interdits supplémentaires (regex, un par ligne)</label><textarea class="input" data-key="security.extraBlockedPatterns" data-type="lines" placeholder="ex : \bmysql\b.*DROP"></textarea></div>
+        <div class="field"><label>Tester une commande</label>
+          <div class="inline"><input class="input" id="guardTest" placeholder="Remove-Item C:\Windows\System32\drivers -Recurse" /><button class="btn" id="guardTestBtn">Analyser</button></div>
+          <div id="guardResult" class="guard-result hidden"></div></div>
+      </section>
+
+      <section data-sec="processes">
+        <h3>Processus gérés</h3>
+        <p class="desc">Profils lancés depuis Outils. Champs : <code>id</code>, <code>name</code>, <code>type</code> (<code>exe</code> | <code>powershell</code>), <code>command</code>, <code>args</code>, <code>cwd</code>, <code>autoStart</code>, <code>autoRestart</code>, <code>stopOnExit</code>, <code>showWindow</code>.</p>
+        <div class="field"><textarea class="input tall" data-key="processes" data-type="json"></textarea></div>
+      </section>
+
+      <section data-sec="network">
+        <h3>Services surveillés</h3>
+        <p class="desc">Ports TCP testés dans la vue Réseau.</p>
+        <div class="field"><textarea class="input tall" data-key="network.services" data-type="json"></textarea></div>
+      </section>
+
+      <section data-sec="startup">
+        <h3>Démarrage & administrateur</h3>
+        <p class="desc">Certaines actions (net use vers certains partages, services Windows, ports &lt; 1024) nécessitent l'élévation.</p>
+        <label class="check"><input type="checkbox" data-key="runAsAdmin" data-type="bool" /> Exécuter l'application en tant qu'administrateur au démarrage (demande UAC)</label>
+        <div class="help">Alternative : <code>npm run build:admin</code> produit un .exe dont le manifeste exige toujours l'élévation (requireAdministrator).</div>
+        <h3 style="margin-top:22px">Mises à jour</h3>
+        <label class="check"><input type="checkbox" data-key="updates.auto" data-type="bool" /> Installer automatiquement les mises à jour au démarrage</label>
+        <div class="field"><label>Canal</label>
+          <select class="select" data-key="updates.channel">
+            <option value="stable">Stable (recommandé)</option>
+            <option value="beta">Bêta : les nouvelles versions en avant-première (pour tester avant tout le monde)</option>
+          </select>
+          <div class="help">Si une mise à jour ne démarre pas, Claudette revient toute seule à la version précédente.</div></div>
+        <h3 style="margin-top:22px">Discord</h3>
+        <div class="field"><label>Webhook Discord (pour envoyer un schéma ou un plan de l'Atelier dans un salon)</label><input class="input" data-key="discord.webhook" placeholder="https://discord.com/api/webhooks/…" spellcheck="false" />
+          <div class="help">Salon Discord → Modifier le salon → Intégrations → Webhooks → Nouveau webhook → Copier l'URL.</div></div>
+        <div class="card" style="margin-top:14px" id="sysInfo"></div>
+        <div style="margin-top:10px"><button class="btn" id="relaunchAdmin">Relancer maintenant en admin</button></div>
+      </section>
+    </div>
+
+    <div class="settings-foot">
+      <span id="saveState" class="help"></span>
+      <div class="spacer"></div>
+      <button class="btn ghost" id="resetAll">Réinitialiser tout</button>
+      <button class="btn" id="cancel">Fermer</button>
+      <button class="btn primary" id="save">Enregistrer</button>
+    </div>
+  </div>
+</div>
+<datalist id="modelList"></datalist>
+<div id="modalRoot"></div>
+<div id="toasts"></div>
+<script src="js/icons.js"></script>
+<script src="js/util.js"></script>
+<script src="js/settings.js"></script>
+</body>
+</html>
