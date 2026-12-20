@@ -26,35 +26,35 @@ App.composer = (() => {
   // Commandes
   // ---------------------------------------------------------------------------
   const COMMANDS = [
-    { name: 'new', icon: 'plus', desc: 'Nouvelle session', run: () => App.chat.newSession() },
-    { name: 'clear', icon: 'trash', desc: 'Repartir d\'une session vide', run: () => App.chat.newSession() },
-    { name: 'plan', icon: 'list-checks', desc: 'Mode Plan : l\'agent prépare un plan sans rien modifier', code: true, run: () => setSelect('#permSelect', 'plan') && toast('Mode Plan : l\'agent prépare, tu valides.', 'ok') },
-    { name: 'perm', icon: 'shield', desc: 'Permissions de l\'agent', code: true, args: () => optionsOf('#permSelect'), run: (v) => setSelect('#permSelect', v) },
-    { name: 'model', icon: 'cpu', desc: 'Choisir le modèle', args: () => optionsOf('#modelSelect'), run: (v) => setSelect('#modelSelect', v) },
-    { name: 'mode', icon: 'gauge', desc: 'Niveau de réflexion', args: () => optionsOf('#modeSelect'), run: (v) => setSelect('#modeSelect', v) },
-    { name: 'web', icon: 'globe', desc: 'Recherche web : off, auto ou on', args: () => [{ value: 'off', label: 'Off' }, { value: 'auto', label: 'Auto' }, { value: 'on', label: 'On' }], run: (v) => App.web?.setWebMode?.(v) },
-    { name: 'fivem', icon: 'gamepad', desc: 'Mode FiveM', code: true, args: () => [['scripts', 'Scripts'], ['props', 'Props'], ['mapping', 'Mapping'], ['vehicules', 'Véhicules'], ['shell', 'Shell'], ['', 'Désactiver']].map(([value, label]) => ({ value, label })), run: (v) => App.chat.setFivem(v) },
-    { name: '3d', icon: 'blocks', desc: '3D IA : texte ou image → modèle 3D', code: true, run: () => App.chat.setFivem('3d') },
-    { name: 'pause', icon: 'hourglass', desc: 'Mettre en pause / reprendre le travail en cours', run: () => App.chat.togglePause() },
-    { name: 'terminal', icon: 'terminal', desc: 'Afficher le terminal', run: () => $('#tbTerminal')?.click() },
-    { name: 'atelier', icon: 'network', desc: 'Ouvrir l\'Atelier', run: () => App.panel.show('atelier', true) },
-    { name: 'files', icon: 'folder', desc: 'Fichiers du projet', run: () => App.panel.show('files', true) },
-    { name: 'tools', icon: 'wrench', desc: 'Outils, lecteur, processus, réseau', run: () => App.panel.show('tools', true) },
-    { name: 'models', icon: 'download', desc: 'Installer ou gérer les modèles d\'IA', run: () => App.setup.open() },
-    { name: 'settings', icon: 'settings', desc: 'Paramètres', run: () => window.api.settings.open() },
-    { name: 'report', icon: 'logs', desc: 'Envoyer le journal (relais configuré)', run: () => App.extras.sendReport?.() },
-    { name: 'help', icon: 'book', desc: 'Liste des commandes', run: () => help() }
+    { name: 'new', icon: 'more', desc: 'New session', run: () => App.chat.newSession() },
+    { name: 'clear', icon: 'trash', desc: 'Start over from an empty session', run: () => App.chat.newSession() },
+    { name: 'plan', icon: 'list-checks', desc: 'Plan mode: the agent prepares a plan without changing anything', code: true, run: () => setSelect('#permSelect', 'plan') && toast('Plan mode: the agent prepares, you approve.', 'ok') },
+    { name: 'perm', icon: 'shield', desc: 'Agent permissions', code: true, args: () => optionsOf('#permSelect'), run: (v) => setSelect('#permSelect', v) },
+    { name: 'model', icon: 'cpu', desc: 'Choose the model', args: () => optionsOf('#modelSelect'), run: (v) => setSelect('#modelSelect', v) },
+    { name: 'mode', icon: 'gauge', desc: 'Reasoning level', args: () => optionsOf('#modeSelect'), run: (v) => setSelect('#modeSelect', v) },
+    { name: 'web', icon: 'globe', desc: 'Web search: off, auto or on', args: () => [{ value: 'off', label: 'Off' }, { value: 'auto', label: 'Auto' }, { value: 'on', label: 'On' }], run: (v) => App.web?.setWebMode?.(v) },
+    { name: 'fivem', icon: 'gamepad', desc: 'FiveM mode', code: true, args: () => [['scripts', 'Scripts'], ['props', 'Props'], ['mapping', 'Mapping'], ['vehicules', 'Vehicles'], ['shell', 'Shell'], ['', 'Turn off']].map(([value, label]) => ({ value, label })), run: (v) => App.chat.setFivem(v) },
+    { name: '3d', icon: 'blocks', desc: 'AI 3D: text or image → 3D model', code: true, run: () => App.chat.setFivem('3d') },
+    { name: 'pause', icon: 'hourglass', desc: 'Pause / resume the current work', run: () => App.chat.togglePause() },
+    { name: 'terminal', icon: 'terminal', desc: 'Show the terminal', run: () => $('#tbTerminal')?.click() },
+    { name: 'atelier', icon: 'network', desc: 'Open the Atelier', run: () => App.panel.show('atelier', true) },
+    { name: 'files', icon: 'folder', desc: 'Project files', run: () => App.panel.show('files', true) },
+    { name: 'tools', icon: 'wrench', desc: 'Tools, drive, processes, network', run: () => App.panel.show('tools', true) },
+    { name: 'models', icon: 'download', desc: 'Install or manage AI models', run: () => App.setup.open() },
+    { name: 'settings', icon: 'settings', desc: 'Settings', run: () => window.api.settings.open() },
+    { name: 'report', icon: 'logs', desc: 'Send the log (configured relay)', run: () => App.extras.sendReport?.() },
+    { name: 'help', icon: 'book', desc: 'Command list', run: () => help() }
   ];
 
   function help() {
     const rows = COMMANDS.filter(available).map((c) => el('div', { class: 'cmd-help-row' }, [App.ic(c.icon), el('code', {}, `/${c.name}`), el('span', {}, c.desc)]));
     App.modal.open({
-      title: 'Commandes', icon: 'book',
+      title: 'Commands', icon: 'book',
       body: el('div', { class: 'cmd-help' }, [
-        el('p', { class: 'help' }, ['Tape ', el('code', {}, '/'), ' en début de message pour une commande, ', el('code', {}, '@'), ' pour joindre un fichier de ta base.']),
+        el('p', { class: 'help' }, ['Tape ', el('code', {}, '/'), ' at the start of a message for a command, ', el('code', {}, '@'), ' to attach a file from your base.']),
         ...rows
       ]),
-      buttons: [{ label: 'Fermer', class: 'primary', value: true }]
+      buttons: [{ label: 'Close', class: 'primary', value: true }]
     });
   }
 
@@ -79,7 +79,7 @@ App.composer = (() => {
       class: `cmd-item${i === active ? ' active' : ''}`, role: 'option',
       onmousedown: (e) => { e.preventDefault(); active = i; choose(); },
       onmousemove: () => { if (active !== i) { active = i; highlight(); } }
-    }, [App.ic(it.icon || 'sparkle'), el('b', {}, it.label), it.hint ? el('span', { class: 'cmd-hint' }, it.hint) : null])) : [el('div', { class: 'cmd-empty' }, empty || 'Aucun résultat')]));
+    }, [App.ic(it.icon || 'sparkle'), el('b', {}, it.label), it.hint ? el('span', { class: 'cmd-hint' }, it.hint) : null])) : [el('div', { class: 'cmd-empty' }, empty || 'No results')]));
     highlight();
   }
   function highlight() {
@@ -109,18 +109,18 @@ App.composer = (() => {
       if (ctx.arg !== undefined && cmd?.args) {
         const q = ctx.arg.toLowerCase();
         const opts = cmd.args().filter((o) => !q || o.value.toLowerCase().includes(q) || o.label.toLowerCase().includes(q));
-        return render(opts.map((o) => ({ icon: cmd.icon, label: o.label, hint: o.value && o.value !== o.label ? o.value : '', cmd, value: o.value })), 'Aucune option');
+        return render(opts.map((o) => ({ icon: cmd.icon, label: o.label, hint: o.value && o.value !== o.label ? o.value : '', cmd, value: o.value })), 'No options');
       }
       const list = COMMANDS.filter(available).filter((c) => c.name.startsWith(ctx.cmd) || (ctx.cmd.length > 1 && c.desc.toLowerCase().includes(ctx.cmd)));
-      return render(list.map((c) => ({ icon: c.icon, label: `/${c.name}`, hint: c.desc, cmd: c })), 'Aucune commande');
+      return render(list.map((c) => ({ icon: c.icon, label: `/${c.name}`, hint: c.desc, cmd: c })), 'No commands');
     }
     // mention : recherche dans la base (index en arrière-plan côté système)
     const my = ++seq;
-    if (!menu) render([], 'Recherche…');
+    if (!menu) render([], 'Searching…');
     let found = [];
     try { found = await window.api.files.find(ctx.query); } catch { found = []; }
     if (my !== seq || !ctx || ctx.kind !== 'mention') return;
-    render(found.map((f) => ({ icon: f.dir ? 'folder' : 'file-text', label: f.name, hint: f.rel, file: f })), ctx.query ? 'Aucun fichier' : 'Aucun fichier dans la base');
+    render(found.map((f) => ({ icon: f.dir ? 'folder' : 'file-text', label: f.name, hint: f.rel, file: f })), ctx.query ? 'No files' : 'No files in the base');
   }
 
   async function choose() {
@@ -150,7 +150,7 @@ App.composer = (() => {
     inp.dispatchEvent(new Event('input'));
     close();
     if (f.dir) {
-      App.chat.addAttachment({ name: f.name, icon: 'folder', content: `### Dossier mentionné par l'utilisateur\nChemin : ${f.path}\n(Explore-le avec list_dir / read_file si besoin.)` });
+      App.chat.addAttachment({ name: f.name, icon: 'folder', content: `### Folder mentioned by the user\nPath: ${f.path}\n(Explore it with list_dir / read_file if needed.)` });
       return;
     }
     try {

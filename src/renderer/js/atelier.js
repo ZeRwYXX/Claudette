@@ -95,15 +95,15 @@ App.atelier = (() => {
   // Rendu des blocs
   // ---------------------------------------------------------------------------
   function statusPill(st, text) {
-    if (st === 'run') return el('span', { class: 'at-pill run' }, [el('i', { class: 'at-spin' }), el('span', {}, text || 'en cours')]);
-    if (st === 'err') return el('span', { class: 'at-pill err' }, [App.ic('alert'), el('span', {}, text || 'échec')]);
+    if (st === 'run') return el('span', { class: 'at-pill run' }, [el('i', { class: 'at-spin' }), el('span', {}, text || 'in progress')]);
+    if (st === 'err') return el('span', { class: 'at-pill err' }, [App.ic('alert'), el('span', {}, text || 'failed')]);
     if (st === 'ok') return el('span', { class: 'at-pill ok' }, [App.ic('check'), el('span', {}, text || 'ok')]);
     return null;
   }
   /** Visionneuse .glb (three.js) : rotation lente, souris pour tourner / zoomer. Rendu arrêté hors écran. */
   function model3dView(file) {
     const box = el('div', { class: 'at-m3d' });
-    if (!window.THREE || !THREE.GLTFLoader) { box.textContent = 'Visionneuse 3D indisponible'; return box; }
+    if (!window.THREE || !THREE.GLTFLoader) { box.textContent = '3D viewer unavailable'; return box; }
     setTimeout(() => {
       const w = box.clientWidth || 420, h = 300;
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -125,7 +125,7 @@ App.atelier = (() => {
         scene.add(obj);
         cam.position.set(size * 0.9, size * 0.5, size * 0.9);
         ctl.update();
-      }, undefined, () => { box.textContent = 'Impossible de lire le modèle 3D'; });
+      }, undefined, () => { box.textContent = 'Can\'t read the 3D model'; });
       let visible = true;
       new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(box);
       (function loop() {
@@ -146,16 +146,16 @@ App.atelier = (() => {
   }
   function body(blk, fresh) {
     switch (blk.kind) {
-      case 'request': return [header('message', 'Demande', null, null), el('div', { class: 'at-text' }, blk.text)];
-      case 'steer': return [header('zap', 'Indication en cours de route', null, null), el('div', { class: 'at-text' }, blk.text)];
+      case 'request': return [header('message', 'Request', null, null), el('div', { class: 'at-text' }, blk.text)];
+      case 'steer': return [header('zap', 'Hint added mid-task', null, null), el('div', { class: 'at-text' }, blk.text)];
       case 'tool': {
         const kids = [header(TOOL_IC[blk.name] || 'zap', blk.label || blk.name, blk.target ? base(blk.target) === blk.target ? blk.target : `${base(blk.target)} — ${dirOf(blk.target)}` : '', statusPill(blk.status, blk.status === 'run' ? blk.stage : blk.summary))];
         if (blk.status === 'run') kids.push(el('div', { class: 'at-scan' }));
-        if (blk.output && blk.status !== 'run') kids.push(el('details', { class: 'at-out' }, [el('summary', {}, 'Détails'), el('pre', {}, blk.output.slice(0, 1800))]));
+        if (blk.output && blk.status !== 'run') kids.push(el('details', { class: 'at-out' }, [el('summary', {}, 'Details'), el('pre', {}, blk.output.slice(0, 1800))]));
         return kids;
       }
       case 'files': return [
-        header('folder', `Fichiers (${blk.files.length})`, blk.lines ? null : 'modifiés', blk.lines ? el('span', { class: 'at-lines' }, [el('span', { class: 'add' }, `+${blk.lines.add}`), el('span', { class: 'del' }, `−${blk.lines.del}`)]) : null),
+        header('folder', `Files (${blk.files.length})`, blk.lines ? null : 'changed', blk.lines ? el('span', { class: 'at-lines' }, [el('span', { class: 'add' }, `+${blk.lines.add}`), el('span', { class: 'del' }, `−${blk.lines.del}`)]) : null),
         el('div', { class: `at-files${fresh ? '' : ' open'}` }, blk.files.map((f, i) => el('div', { class: 'at-file', style: `--i:${i}`, title: f, onclick: () => App.viewer?.open?.(f) }, [
           App.ic(/\.(png|jpe?g|webp|dds|gif)$/i.test(f) ? 'image' : /\.(lua|js|ts|html|css|json|sql|py)$/i.test(f) ? 'file-code' : 'file'),
           el('span', { class: 'n' }, base(f)), el('span', { class: 'd' }, dirOf(f))
@@ -165,7 +165,7 @@ App.atelier = (() => {
         header('pencil', 'Modification', base(blk.file), null),
         el('div', { class: `at-diff${fresh ? ' animate' : ''}` }, [
           el('pre', { class: 'old' }, blk.old.split('\n').slice(0, 14).join('\n')),
-          el('pre', { class: 'new' }, blk.new.split('\n').slice(0, 14).join('\n') || '(supprimé)')
+          el('pre', { class: 'new' }, blk.new.split('\n').slice(0, 14).join('\n') || '(deleted)')
         ])
       ];
       case 'check': {
@@ -173,7 +173,7 @@ App.atelier = (() => {
         const warns = blk.issues.length - errs.length;
         const ok = !errs.length;
         return [
-          header(ok ? 'shield-check' : 'alert', ok ? 'Vérification' : `${errs.length} erreur(s) détectée(s)`, `${blk.files} fichier(s)${warns ? ` · ${warns} avertissement(s)` : ''}`, el('span', { class: `at-pill ${ok ? 'ok' : 'err'}` }, [App.ic(ok ? 'check' : 'x'), el('span', {}, blk.resolved ? 'corrigé' : ok ? 'aucune erreur' : 'à corriger')])),
+          header(ok ? 'shield-check' : 'alert', ok ? 'Checking' : `${errs.length} error(s) found`, `${blk.files} file(s)${warns ? ` · ${warns} warning(s)` : ''}`, el('span', { class: `at-pill ${ok ? 'ok' : 'err'}` }, [App.ic(ok ? 'check' : 'x'), el('span', {}, blk.resolved ? 'fixed' : ok ? 'no errors' : 'to fix')])),
           blk.issues.length ? el('div', { class: 'at-issues' }, blk.issues.slice(0, 8).map((i, k) => el('div', { class: `at-issue ${i.level}`, style: `--i:${k}` }, [
             el('span', { class: 'loc' }, `${base(i.file)}${i.line ? `:${i.line}` : ''}`), el('span', { class: 'm' }, i.msg)
           ]))) : null
@@ -187,15 +187,15 @@ App.atelier = (() => {
         ])))
       ];
       case 'model3d': return [
-        header('blocks', 'Modèle 3D', blk.sub || base(blk.file), null),
+        header('blocks', '3D model', blk.sub || base(blk.file), null),
         model3dView(blk.file),
         el('div', { class: 'at-m3d-actions' }, [
-          el('button', { class: 'btn sm', onclick: () => window.api.files.openExternal(blk.file) }, 'Ouvrir'),
-          el('button', { class: 'btn sm ghost', onclick: () => window.api.files.reveal(blk.file) }, 'Dossier')
+          el('button', { class: 'btn sm', onclick: () => window.api.files.openExternal(blk.file) }, 'Open'),
+          el('button', { class: 'btn sm ghost', onclick: () => window.api.files.reveal(blk.file) }, 'Folder')
         ])
       ];
       case 'sub': return [
-        header('git-branch', blk.title, 'sous-session', statusPill(blk.status, blk.status === 'run' ? 'en cours' : blk.summary ? 'terminée' : null)),
+        header('git-branch', blk.title, 'sub-session', statusPill(blk.status, blk.status === 'run' ? 'in progress' : blk.summary ? 'done' : null)),
         el('div', { class: 'at-subrows' }, (blk.rows || []).slice(-8).map((r) => el('div', { class: `at-subrow ${r.ok === false ? 'err' : r.ok ? 'ok' : 'run'}` }, [App.ic(TOOL_IC[r.name] || 'zap'), el('span', {}, r.label), el('span', { class: 't' }, base(r.target || ''))])))
       ];
       case 'plan': return [
@@ -203,12 +203,12 @@ App.atelier = (() => {
         el('div', { class: 'at-steps' }, blk.items.map((it, i) => el('div', { class: `at-step ${it.status}`, style: `--i:${i}` }, [el('span', { class: 'dot' }, it.status === 'completed' ? App.ic('check') : String(i + 1)), el('span', {}, it.content)])))
       ];
       case 'steps': return [
-        header('list-checks', blk.title || 'Étapes', null, null),
+        header('list-checks', blk.title || 'Steps', null, null),
         el('div', { class: 'at-steps numbered' }, blk.items.map((it, i) => el('div', { class: 'at-step', style: `--i:${i}` }, [el('span', { class: 'dot' }, String(i + 1)), el('div', {}, [el('b', {}, it.title || it), it.detail ? el('span', { class: 'det' }, it.detail) : null])])))
       ];
       case 'note': return [header('sparkle', blk.title || 'Note', null, null), el('div', { class: 'at-md md', html: App.md.render(blk.text || '') })];
-      case 'diagram': return [header('network', blk.title || 'Schéma', blk.subtitle || null, null), diagram(blk, fresh)];
-      case 'visual': return [header('sparkle', blk.title || 'Schéma', blk.subtitle || null, null), visual(blk)];
+      case 'diagram': return [header('network', blk.title || 'Diagram', blk.subtitle || null, null), diagram(blk, fresh)];
+      case 'visual': return [header('sparkle', blk.title || 'Diagram', blk.subtitle || null, null), visual(blk)];
       default: return [header('zap', blk.title || blk.kind, null, null)];
     }
   }
@@ -340,7 +340,7 @@ App.atelier = (() => {
     let d = '';
     try { d = b64url(json); } catch { d = ''; }
     const w = Math.max(320, Math.min(956, Number(blk.width) || 820));
-    const frame = el('iframe', { class: 'at-vis', sandbox: 'allow-scripts', src: `atelier://v/?d=${d}`, style: `width:${w}px;height:${Number(blk.h) || 260}px`, title: blk.title || 'Schéma' });
+    const frame = el('iframe', { class: 'at-vis', sandbox: 'allow-scripts', src: `atelier://v/?d=${d}`, style: `width:${w}px;height:${Number(blk.h) || 260}px`, title: blk.title || 'Diagram' });
     frame.dataset.id = blk.id;
     return el('div', { class: 'at-vis-wrap' }, frame);
   }

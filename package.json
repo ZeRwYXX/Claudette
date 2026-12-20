@@ -1,12 +1,15 @@
 {
   "name": "claudette",
   "productName": "Claudette",
-  "version": "1.0.28",
-  "description": "Agent IA local de développement (Ollama) + centre de contrôle Windows, optimisé pour FiveM. Build ZOX, dev by zerwyx.",
+  "version": "1.0.29",
+  "description": "Local AI coding agent (Ollama) and Windows control centre, optimised for FiveM. Built on ZOX, dev by zerwyx.",
   "main": "src/main/main.js",
   "author": "zerwyx",
   "homepage": "https://github.com/ZeRwYXX/Claudette",
-  "repository": { "type": "git", "url": "https://github.com/ZeRwYXX/Claudette.git" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ZeRwYXX/Claudette.git"
+  },
   "license": "MIT",
   "private": true,
   "scripts": {
@@ -40,23 +43,47 @@
     "appId": "fr.zox.devstudio",
     "productName": "Claudette",
     "copyright": "Copyright © 2026 zerwyx · MIT License · built on the ZOX library",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["src/**/*", "package.json"],
-    "asarUnpack": ["node_modules/onnxruntime-web/**"],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/onnxruntime-web/**"
+    ],
     "extraResources": [
-      { "from": "resources/defaults", "to": "defaults" },
-      { "from": "build/icon.png", "to": "icon.png" }
+      {
+        "from": "resources/defaults",
+        "to": "defaults"
+      },
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      }
     ],
     "win": {
       "icon": "build/icon.png",
-      "target": ["nsis", "msi", "portable"]
+      "target": [
+        "nsis",
+        "msi",
+        "portable"
+      ]
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
+      "multiLanguageInstaller": false,
+      "language": "1033",
       "artifactName": "Claudette-Setup-${version}.${ext}"
     },
-    "msi": { "artifactName": "Claudette-Installateur-${version}.${ext}" },
-    "portable": { "artifactName": "Claudette-Portable-${version}.${ext}" }
+    "msi": {
+      "artifactName": "Claudette-Installateur-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Claudette-Portable-${version}.${ext}"
+    }
   }
 }

@@ -4,8 +4,8 @@ App.sidebar = (() => {
   const { $, el, fmtAgo } = App.util;
 
   // étiquettes automatiques : mode FiveM (espace Code) ou assistant (espace Chat)
-  const FM_LABEL = { scripts: 'Scripts', props: 'Props', mapping: 'Mapping', shell: 'Shell', vehicules: 'Véhicules', '3d': '3D IA', '': 'Général' };
-  const tagOf = (s) => ((s.space || 'code') === 'chat' ? (App.assist?.get?.(s.assistant)?.name || 'Assistant') : FM_LABEL[s.fivem || ''] || 'Général');
+  const FM_LABEL = { scripts: 'Scripts', props: 'Props', mapping: 'Mapping', shell: 'Shell', vehicules: 'Vehicles', '3d': 'AI 3D', '': 'General' };
+  const tagOf = (s) => ((s.space || 'code') === 'chat' ? (App.assist?.get?.(s.assistant)?.name || 'Assistant') : FM_LABEL[s.fivem || ''] || 'General');
   async function renderSessions() {
     const list = await window.api.sessions.list();
     const q = $('#sessionSearch').value.trim().toLowerCase();
@@ -23,7 +23,7 @@ App.sidebar = (() => {
       chips.replaceChildren(...(counts.size > 1 ? [['', inSpace.length], ...[...counts].sort((a, b) => b[1] - a[1])] : []).map(([t, n]) => el('button', {
         class: `stag${t === tag ? ' on' : ''}`,
         onclick: () => { localStorage.setItem(`sessTag:${space}`, t === tag ? '' : t); renderSessions(); }
-      }, [el('span', {}, t || 'Tout'), el('i', {}, String(n))])));
+      }, [el('span', {}, t || 'All'), el('i', {}, String(n))])));
     }
     const filtered = list.filter((s) => (s.space || 'code') === space
       && (!tag || s.parentId || tagOf(s) === tag)
@@ -42,12 +42,12 @@ App.sidebar = (() => {
       el('li', { class: `${s.id === cur ? 'active' : ''}${s.child ? ' child' : ''}`, onclick: () => App.chat.load(s.id), title: `${s.title}\n${fmtAgo(s.updatedAt)}` }, [
         s.child ? App.ic('git-branch', 'branch') : s.assistant && App.assist ? App.ic(App.assist.iconOf(s.assistant), 'branch') : null,
         el('span', { class: 't' }, s.title),
-        App.chat.isLive(s.id) ? el('span', { class: 'live', title: 'Génération en cours' }) : null,
+        App.chat.isLive(s.id) ? el('span', { class: 'live', title: 'Generating' }) : null,
         el('button', {
-          class: 'del', title: 'Supprimer',
+          class: 'del', title: 'Delete',
           onclick: async (e) => {
             e.stopPropagation();
-            if (!(await App.modal.confirm({ title: 'Supprimer la session ?', icon: 'trash', body: el('p', {}, `« ${s.title} » sera supprimée définitivement.`), ok: 'Supprimer' }))) return;
+            if (!(await App.modal.confirm({ title: 'Delete the session?', icon: 'trash', body: el('p', {}, `“${s.title}” will be permanently deleted.`), ok: 'Delete' }))) return;
             App.chat.stopSession(s.id);
             await window.api.sessions.remove(s.id);
             if (s.id === cur) App.chat.newSession(); else renderSessions();
@@ -55,7 +55,7 @@ App.sidebar = (() => {
         }, App.ic('trash'))
       ])
     ));
-    if (!items.length) $('#sessionList').append(el('li', { class: 'muted', style: 'cursor:default' }, q ? 'Aucun résultat' : 'Aucune session'));
+    if (!items.length) $('#sessionList').append(el('li', { class: 'muted', style: 'cursor:default' }, q ? 'No results' : 'No sessions'));
   }
 
   function setLive() {
@@ -73,7 +73,7 @@ App.sidebar = (() => {
     });
     $('#sessionSearch').addEventListener('input', renderSessions);
     $('#navDocs').addEventListener('click', () => {
-      $('#input').value = 'Résume-moi la documentation de ma base : modules, touches, et ce que je peux te demander de faire.';
+      $('#input').value = 'Summarise my base\'s documentation: modules, keys, and what I can ask you to do.';
       $('#input').focus();
     });
     renderSessions();
@@ -159,19 +159,19 @@ App.panel = (() => {
     const pct = Math.min(100, Math.max(used ? 1 : 0, Math.round((used / total) * 100)));
     $('#ctxPct').textContent = `${pct} %`;
     $('#ctxBar').style.width = `${pct}%`;
-    $('#ctxDetail').textContent = `${fmtK(used)} / ${fmtK(total)} jetons · ${fmtK(Math.max(0, total - used))} restants`;
+    $('#ctxDetail').textContent = `${fmtK(used)} / ${fmtK(total)} tokens · ${fmtK(Math.max(0, total - used))} left`;
   }
 
   function resetContext() {
     $('#ctxPct').textContent = '0 %';
     $('#ctxBar').style.width = '0%';
-    $('#ctxDetail').textContent = 'Aucune requête dans cette session.';
+    $('#ctxDetail').textContent = 'No requests in this session.';
   }
 
   function renderResults(list) {
     const ul = $('#results');
     $('#resultsCount').textContent = list?.length ? String(list.length) : '';
-    if (!list?.length) return ul.replaceChildren(el('li', { class: 'r-empty' }, 'Les fichiers créés ou modifiés par l\'agent apparaîtront ici.'));
+    if (!list?.length) return ul.replaceChildren(el('li', { class: 'r-empty' }, 'Files created or changed by the agent will show up here.'));
     ul.replaceChildren(...list.slice().reverse().map((f) => el('li', { title: f, onclick: () => openResult(f) }, [
       App.ic(/\.(png|jpe?g|gif|webp)$/i.test(f) ? 'image' : 'file-code'), el('span', {}, f.split(/[\\/]/).pop())
     ])));
@@ -189,7 +189,7 @@ App.panel = (() => {
     const prev = sel.value;
     sel.replaceChildren(...roots.map((r) => el('option', { value: r }, r)));
     if (!roots.length) {
-      $('#fileTree').replaceChildren(el('div', { class: 'empty' }, 'Aucune racine accessible : monte le lecteur ou configure l\'espace de travail.'));
+      $('#fileTree').replaceChildren(el('div', { class: 'empty' }, 'No accessible root: mount the drive or set up the workspace.'));
       return;
     }
     sel.value = roots.includes(prev) ? prev : roots[0];
@@ -208,7 +208,7 @@ App.panel = (() => {
       container.append(el('div', { class: 'empty' }, cleanErr(e)));
       return;
     }
-    if (!items.length) container.append(el('div', { class: 'empty' }, 'Vide'));
+    if (!items.length) container.append(el('div', { class: 'empty' }, 'Empty'));
     for (const it of items) {
       const node = el('div', { class: 'node', title: it.dir ? it.path : `${it.path} — ${fmtBytes(it.size)}` }, [
         it.dir ? App.ic('chevron-right', 'caret') : el('span', { class: 'nocaret' }),
@@ -264,36 +264,36 @@ App.panel = (() => {
     const lang = hljs.getLanguage(s.lang) ? s.lang : 'plaintext';
     const body = el('div', {}, [el('pre', {}, el('code', { class: 'hljs', html: hljs.highlight(s.code, { language: lang, ignoreIllegals: true }).value }))]);
     const buttons = [];
-    if (!s.builtin) buttons.push({ label: 'Supprimer', class: 'danger', icon: 'trash', value: 'delete' });
-    buttons.push({ label: 'Copier', class: 'ghost', icon: 'copy', value: 'copy' });
-    buttons.push({ label: 'Joindre au chat', class: 'ghost', icon: 'paperclip', value: 'attach' });
-    buttons.push({ label: 'Enregistrer', class: 'ghost', icon: 'save', value: 'save' });
+    if (!s.builtin) buttons.push({ label: 'Delete', class: 'danger', icon: 'trash', value: 'delete' });
+    buttons.push({ label: 'Copy', class: 'ghost', icon: 'copy', value: 'copy' });
+    buttons.push({ label: 'Attach to the chat', class: 'ghost', icon: 'paperclip', value: 'attach' });
+    buttons.push({ label: 'Save', class: 'ghost', icon: 'save', value: 'save' });
     if (s.lang === 'powershell') buttons.push({ label: 'Terminal', class: 'ghost', icon: 'terminal', value: 'term' });
-    buttons.push({ label: 'Fermer', class: 'primary', value: null });
+    buttons.push({ label: 'Close', class: 'primary', value: null });
     App.modal.open({ title: s.title, icon: 'blocks', body, buttons }).then(async (action) => {
       if (action === 'copy') copy(s.code);
-      if (action === 'attach') App.chat.addAttachment({ name: s.title, icon: 'blocks', content: `### Snippet de référence : ${s.title}\n\`\`\`${s.lang}\n${s.code}\n\`\`\`` });
+      if (action === 'attach') App.chat.addAttachment({ name: s.title, icon: 'blocks', content: `### Reference snippet: ${s.title}\n\`\`\`${s.lang}\n${s.code}\n\`\`\`` });
       if (action === 'term') App.terminal.prefill(s.code);
       if (action === 'save') {
         const first = s.code.split('\n')[0].match(/[\w\-./]+\.\w+/);
         const r = await window.api.files.saveAs(s.code, first ? first[0].split('/').pop() : `snippet.${s.lang === 'powershell' ? 'ps1' : s.lang}`).catch((e) => toast(cleanErr(e), 'err'));
-        if (r?.ok) toast(`Enregistré : ${r.path}`, 'ok');
+        if (r?.ok) toast(`Saved: ${r.path}`, 'ok');
       }
       if (action === 'delete') { snippetsCache = await window.api.snippets.remove(s.id); renderSnippets(false); }
     });
   }
 
   async function newSnippet() {
-    const title = el('input', { class: 'input', placeholder: 'Titre' });
-    const category = el('input', { class: 'input', value: 'Perso' });
+    const title = el('input', { class: 'input', placeholder: 'Title' });
+    const category = el('input', { class: 'input', value: 'Custom' });
     const lang = el('input', { class: 'input', value: 'lua' });
     const code = el('textarea', { class: 'input', placeholder: 'Code…', spellcheck: 'false' });
-    const body = el('div', {}, [el('label', {}, 'Titre'), title, el('label', {}, 'Catégorie'), category, el('label', {}, 'Langage'), lang, el('label', {}, 'Code'), code]);
-    const ok = await App.modal.open({ title: 'Nouveau snippet', icon: 'plus', body, buttons: [{ label: 'Annuler', class: 'ghost', value: false }, { label: 'Enregistrer', class: 'primary', icon: 'check', value: true }] });
+    const body = el('div', {}, [el('label', {}, 'Title'), title, el('label', {}, 'Category'), category, el('label', {}, 'Language'), lang, el('label', {}, 'Code'), code]);
+    const ok = await App.modal.open({ title: 'New snippet', icon: 'more', body, buttons: [{ label: 'Cancel', class: 'ghost', value: false }, { label: 'Save', class: 'primary', icon: 'check', value: true }] });
     if (!ok || !code.value.trim()) return;
     snippetsCache = await window.api.snippets.save({ title: title.value, category: category.value, lang: lang.value, code: code.value });
     renderSnippets(false);
-    toast('Snippet enregistré', 'ok');
+    toast('Snippet saved', 'ok');
   }
 
   // ---------- Outils : lecteur ----------
@@ -302,15 +302,15 @@ App.panel = (() => {
     const s = App.state.settings;
     const card = $('#driveCard');
     if (!d || !card) return;
-    const typeLabel = { subst: 'subst (dossier local)', netuse: 'net use (réseau)', foreign: 'disque existant', none: 'non monté', error: 'erreur' }[d.type];
+    const typeLabel = { subst: 'subst (local folder)', netuse: 'net use (network)', foreign: 'existing disk', none: 'not mounted', error: 'error' }[d.type];
     card.replaceChildren(
-      el('div', { class: 'row' }, [el('span', { class: `led ${d.mounted ? 'on' : 'off'}` }), el('span', { class: 'title' }, `Lecteur ${d.letter}:\\`), el('span', { class: 'spacer' }), el('span', { class: 'muted' }, typeLabel)]),
-      el('div', { class: 'muted', style: 'margin:6px 0 8px' }, d.target ? d.target : s.drive.source ? `Source : ${s.drive.source}` : 'Aucune source configurée'),
+      el('div', { class: 'row' }, [el('span', { class: `led ${d.mounted ? 'on' : 'off'}` }), el('span', { class: 'title' }, `Drive ${d.letter}:\\`), el('span', { class: 'spacer' }), el('span', { class: 'muted' }, typeLabel)]),
+      el('div', { class: 'muted', style: 'margin:6px 0 8px' }, d.target ? d.target : s.drive.source ? `Source: ${s.drive.source}` : 'No source set'),
       el('div', { class: 'row' }, [
-        bt('hard-drive', 'Monter', () => driveAction('mount'), 'btn sm success'),
-        bt('power', 'Démonter', () => driveAction('unmount'), 'btn sm danger'),
+        bt('hard-drive', 'Mount', () => driveAction('mount'), 'btn sm success'),
+        bt('power', 'Unmount', () => driveAction('unmount'), 'btn sm danger'),
         el('span', { class: 'spacer' }),
-        App.util.ib('settings', 'Réglages du lecteur', () => window.api.settings.open('drive'))
+        App.util.ib('settings', 'Drive settings', () => window.api.settings.open('drive'))
       ])
     );
     const [mountBtn, unmountBtn] = card.querySelectorAll('.btn');
@@ -322,16 +322,16 @@ App.panel = (() => {
     if (kind === 'unmount') {
       const d = App.state.drive;
       const ok = await App.modal.confirm({
-        title: `Démonter ${d.letter}:\\ ?`, icon: 'hard-drive',
-        body: el('p', {}, `${d.letter}: → ${d.target || '?'} sera déconnecté. FXServer, txAdmin ou tout programme qui utilise ce lecteur perdra l'accès aux fichiers.`),
-        ok: 'Démonter'
+        title: `Unmount ${d.letter}:\\ ?`, icon: 'hard-drive',
+        body: el('p', {}, `${d.letter}: → ${d.target || '?'} will be disconnected. FXServer, txAdmin or any program using this drive will lose access to the files.`),
+        ok: 'Unmount'
       });
       if (!ok) return;
     }
     try {
       App.state.drive = await window.api.drive[kind]();
       App.status.renderDrive();
-      toast(kind === 'mount' ? 'Lecteur monté' : 'Lecteur démonté', 'ok');
+      toast(kind === 'mount' ? 'Drive mounted' : 'Drive unmounted', 'ok');
       renderRoots();
     } catch (e) { toast(cleanErr(e), 'err', 7000); }
   }
@@ -340,13 +340,13 @@ App.panel = (() => {
   async function renderProcs() {
     const list = await window.api.procs.list();
     const box = $('#procList');
-    if (!list.length) return box.replaceChildren(el('div', { class: 'muted' }, 'Aucun profil (Paramètres, Processus).'));
+    if (!list.length) return box.replaceChildren(el('div', { class: 'muted' }, 'No profiles (Settings, Processes).'));
     box.replaceChildren(...list.map((p) => el('div', { class: 'proc' }, [
       el('span', { class: `led ${p.running ? 'on' : ''}` }),
       el('div', { class: 'name' }, [el('b', {}, p.name), el('small', {}, p.running ? `PID ${p.pid} · ${fmtAgo(p.startedAt)}` : p.type === 'powershell' ? 'script PowerShell' : p.command)]),
       p.running
-        ? App.util.ib('stop', 'Arrêter', () => procAction('stop', p.id))
-        : App.util.ib('play', 'Démarrer', () => procAction('start', p.id))
+        ? App.util.ib('stop', 'Stop', () => procAction('stop', p.id))
+        : App.util.ib('play', 'Start', () => procAction('start', p.id))
     ])));
   }
 
@@ -357,12 +357,12 @@ App.panel = (() => {
 
   async function renderNetwork() {
     const box = $('#netInfo');
-    box.replaceChildren(el('div', { class: 'muted' }, 'Analyse…'));
+    box.replaceChildren(el('div', { class: 'muted' }, 'Analysing…'));
     const info = await window.api.net.info();
     box.replaceChildren(
       ...info.services.map((s) => el('div', { class: 'proc' }, [
         el('span', { class: `led ${s.up ? 'on' : 'off'}` }),
-        el('div', { class: 'name' }, [el('b', {}, s.name), el('small', {}, `${s.host}:${s.port}${s.up ? ` · ${s.ms} ms` : ' · fermé'}`)])
+        el('div', { class: 'name' }, [el('b', {}, s.name), el('small', {}, `${s.host}:${s.port}${s.up ? ` · ${s.ms} ms` : ' · closed'}`)])
       ])),
       el('div', { class: 'muted', style: 'margin-top:4px' }, `${info.hostname} · ${info.interfaces.map((i) => i.address).join(', ')}`)
     );
@@ -382,7 +382,7 @@ App.panel = (() => {
       if (s) App.terminal.runCommand(s.code, { source: 'user' });
     });
     $('#actAdmin').addEventListener('click', async () => {
-      if (await App.modal.confirm({ title: 'Relancer en administrateur ?', icon: 'shield', body: el('p', {}, 'L\'application va se fermer et se relancer avec une demande UAC. Les processus gérés seront arrêtés.'), ok: 'Relancer', okClass: 'primary' })) {
+      if (await App.modal.confirm({ title: 'Restart as administrator?', icon: 'shield', body: el('p', {}, 'The app will close and restart with a UAC prompt. Managed processes will be stopped.'), ok: 'Restart', okClass: 'primary' })) {
         window.api.system.relaunchAdmin();
       }
     });

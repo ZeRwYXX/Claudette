@@ -38,7 +38,7 @@ async function load() {
     if (cur.lines.join('').trim()) sections.push(cur);
   }
   cache = { key, sections: sections.map((s) => ({ ...s, text: s.lines.join('\n').trim() })) };
-  log.info(`Base de connaissances chargée : ${cache.sections.length} section(s) depuis ${srcs.length} fichier(s).`);
+  log.info(`Knowledge base loaded: ${cache.sections.length} section(s) from ${srcs.length} file(s).`);
   return cache.sections;
 }
 
@@ -49,9 +49,9 @@ async function summary() {
   const intro = sections[0].text.slice(0, 1800);
   const toc = sections.filter((s) => s.level <= 3).map((s) => `${'  '.repeat(s.level - 1)}- ${s.title}`).join('\n');
   return [
-    '## Connaissances du projet (documentation de la base, toujours à jour)',
+    '## Project knowledge (the base\'s documentation, always up to date)',
     intro,
-    '### Sommaire (lire une section complète avec l\'outil read_docs {query})',
+    '### Contents (read a full section with the read_docs {query} tool)',
     toc
   ].join('\n');
 }
@@ -61,9 +61,9 @@ const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 /** Sections les plus pertinentes pour une requête (score par mots-clés). */
 async function query(q) {
   const sections = await load();
-  if (!sections.length) return { text: 'Aucune documentation configurée (Paramètres → Connaissances).', summary: 'aucune doc' };
+  if (!sections.length) return { text: 'No documentation set up (Settings → Knowledge).', summary: 'no docs' };
   const words = norm(q).split(/[^a-z0-9_.:]+/).filter((w) => w.length > 2);
-  if (!words.length) return { text: sections.map((s) => `${'#'.repeat(s.level)} ${s.title}`).join('\n'), summary: 'sommaire' };
+  if (!words.length) return { text: sections.map((s) => `${'#'.repeat(s.level)} ${s.title}`).join('\n'), summary: 'contents' };
   const scored = sections.map((s) => {
     const t = norm(s.title);
     const b = norm(s.text);
@@ -83,7 +83,7 @@ async function query(q) {
     size += s.text.length;
     if (picked.length >= 4) break;
   }
-  if (!picked.length) return { text: `Rien trouvé pour « ${q} ». Sommaire :\n` + sections.map((s) => `- ${s.title}`).join('\n'), summary: '0 section' };
+  if (!picked.length) return { text: `Nothing found for “${q}”. Contents:\n` + sections.map((s) => `- ${s.title}`).join('\n'), summary: '0 section' };
   return { text: picked.map((s) => `[${s.doc}]\n${s.text}`).join('\n\n---\n\n'), summary: picked.map((s) => s.title).join(', ').slice(0, 80) };
 }
 

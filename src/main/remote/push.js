@@ -27,12 +27,12 @@ const publicKey = () => load().publicKey;
 
 /** Abonnement d'un téléphone (lié à son jeton de connexion : retirer l'appareil coupe ses notifications). */
 function subscribe(sub, tokenId) {
-  if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) throw new Error('abonnement invalide');
+  if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) throw new Error('invalid subscription');
   const d = load();
   d.subs = d.subs.filter((s) => s.endpoint !== sub.endpoint);
   d.subs.push({ endpoint: sub.endpoint, keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) }, tok: tokenId || '', at: Date.now() });
   save();
-  log.info('Téléphone abonné aux notifications');
+  log.info('Phone subscribed to notifications');
   return true;
 }
 function unsubscribe(endpoint) {

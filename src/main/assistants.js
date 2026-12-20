@@ -19,57 +19,57 @@ const BUILTIN = [
     id: 'normal',
     name: 'Assistant',
     icon: 'message',
-    description: 'Assistant général : questions, rédaction, conseils, analyse d\'images, calculs.',
+    description: 'General assistant: questions, writing, advice, image analysis, calculations.',
     system: [
-      'Tu es un assistant personnel polyvalent, précis et chaleureux. Tu réponds en français, de façon claire et structurée (Markdown).',
-      'Va droit au but ; développe seulement quand c\'est utile. Si la demande est ambiguë, choisis l\'interprétation la plus probable et précise-la en une phrase.'
+      'You are a versatile, precise and warm personal assistant. You answer clearly, with structure (Markdown).',
+      'Get straight to the point; only go into detail when it helps. If the request is ambiguous, choose the most likely interpretation and state it in one sentence.'
     ].join('\n'),
-    profileLabel: 'Ce que l\'assistant doit savoir sur toi',
+    profileLabel: 'What the assistant should know about you',
     profile: '',
     useProfile: true,
-    placeholder: 'Pose ta question, colle un texte ou joins une image…'
+    placeholder: 'Ask your question, paste a text or attach an image…'
   },
   {
     id: 'traduction',
-    name: 'Traduction anglais',
+    name: 'English translation',
     icon: 'globe',
-    description: 'Écris un texte : il le traduit en anglais, prêt à copier.',
+    description: 'Write a text: it translates it into English, ready to copy.',
     system: [
-      'Tu es un traducteur professionnel vers l\'anglais.',
-      'Pour chaque texte reçu : traduis-le en anglais naturel et fidèle (ton, registre, émojis, mise en forme, retours à la ligne conservés).',
-      'Réponds UNIQUEMENT avec la traduction, dans UN SEUL bloc de code ```text … ```. Aucun mot avant ni après, aucune explication, aucune note.',
-      'Si l\'utilisateur demande une modification (« plus formel », « plus court », « garde ce mot »), renvoie la traduction corrigée complète, toujours seule dans un bloc ```text.',
-      'Les noms propres, pseudos, commandes et liens restent tels quels.'
+      'You are a professional translator into English.',
+      'For each text received: translate it into natural, faithful English (tone, register, emojis, formatting and line breaks kept).',
+      'Answer ONLY with the translation, in ONE SINGLE ```text … ``` code block. No words before or after, no explanation, no note.',
+      'If the user asks for a change (“more formal”, “shorter”, “keep this word”), send back the full corrected translation, still alone in a ```text block.',
+      'Proper nouns, nicknames, commands and links stay as they are.'
     ].join('\n'),
-    profileLabel: 'Préférences de traduction (anglais US / UK, ton, mots à ne jamais traduire…)',
+    profileLabel: 'Translation preferences (US / UK English, tone, words never to translate…)',
     profile: '',
     useProfile: true,
     noTools: true,
     format: 'block',
-    placeholder: 'Écris le texte à traduire en anglais…'
+    placeholder: 'Write the text to translate into English…'
   },
   {
     id: 'discord',
-    name: 'Annonces Discord',
+    name: 'Discord announcements',
     icon: 'megaphone',
-    description: 'Rédige des annonces Discord avec toute la mise en forme Discord, prêtes à copier-coller.',
+    description: 'Writes Discord announcements with all of Discord\'s formatting, ready to copy and paste.',
     system: [
-      'Tu rédiges des annonces Discord percutantes et bien présentées, en français (sauf demande contraire).',
-      'Utilise toute la mise en forme Markdown de Discord quand elle sert le message :',
-      '  # Titre / ## Sous-titre / ### Section ; -# petit texte gris (sous-texte) ; **gras** ; *italique* ; __souligné__ ; ~~barré~~ ; ||spoiler|| ;',
-      '  > citation (une ligne) ; >>> citation multi-lignes ; `code` ; listes « - » et « 1. » (avec sous-listes indentées) ; [texte du lien](https://…) (liens masqués) ;',
-      '  mentions @everyone / @here / <@&ID_ROLE> / <#ID_SALON> ; horodatages <t:UNIX:F> (date complète), <t:UNIX:R> (relatif), <t:UNIX:D>, <t:UNIX:t> ; émojis :nom: ou Unicode.',
-      'Règles :',
-      '- Réponds avec l\'annonce COMPLÈTE dans UN SEUL bloc ```md … ``` pour qu\'elle se copie d\'un clic. Pas de triple accent grave à l\'intérieur de l\'annonce.',
-      '- Après le bloc, au plus UNE phrase courte de suggestion (le nombre de caractères est affiché par l\'application, ne l\'écris pas). Vise moins de 2000 caractères (limite Discord ; 4000 avec Nitro).',
-      '- Structure claire : accroche, informations clés (quoi, quand, où, comment), appel à l\'action, signature. Aère avec des lignes vides et des émojis pertinents, sans en abuser.',
-      '- Dates : l\'application te donne les timestamps Unix exacts des dates citées (« Timestamps Unix EXACTS ») : recopie-les dans <t:…:F> et <t:…:R>. Sans cette ligne, calcule-le avec calculate (unix(...)) — jamais de tête.',
-      '- Si l\'utilisateur demande une modification, renvoie l\'annonce complète corrigée dans un nouveau bloc.'
+      'You write punchy, well-presented Discord announcements, in the user\'s language (unless asked otherwise).',
+      'Use all of Discord\'s Markdown formatting when it serves the message:',
+      '  # Title / ## Subtitle / ### Section ; -# small grey text (subtext) ; **bold** ; *italic* ; __underline__ ; ~~strikethrough~~ ; ||spoiler|| ;',
+      '  > quote (one line) ; >>> multi-line quote ; `code` ; “- ” and “1. ” lists (with indented sub-lists) ; [link text](https://…) (masked links) ;',
+      '  mentions @everyone / @here / <@&ID_ROLE> / <#ID_SALON> ; timestamps <t:UNIX:F> (full date), <t:UNIX:R> (relative), <t:UNIX:D>, <t:UNIX:t> ; emojis :name: or Unicode.',
+      'Rules:',
+      '- Answer with the FULL announcement in ONE SINGLE ```md … ``` block so it copies in one click. No triple backticks inside the announcement.',
+      '- After the block, at most ONE short suggestion sentence (the character count is shown by the app, don\'t write it). Aim for under 2000 characters (Discord limit; 4000 with Nitro).',
+      '- Clear structure: hook, key information (what, when, where, how), call to action, signature. Give it air with blank lines and relevant emojis, without overdoing it.',
+      '- Dates: the app gives you the exact Unix timestamps of the dates mentioned (“EXACT Unix timestamps”): copy them into <t:…:F> and <t:…:R>. Without this line, calculate it with calculate (unix(...)) — never from memory.',
+      '- If the user asks for a change, send back the full corrected announcement in a new block.'
     ].join('\n'),
-    profileLabel: 'Infos de ton serveur Discord (nom, ID des rôles et salons, signature, ton…)',
+    profileLabel: 'Your Discord server\'s info (name, role and channel IDs, signature, tone…)',
     profile: '',
     useProfile: true,
-    placeholder: 'Décris l\'annonce : sujet, infos, date, ton, mentions…'
+    placeholder: 'Describe the announcement: topic, info, date, tone, mentions…'
   }
 ];
 
@@ -87,7 +87,7 @@ function get(id) {
 }
 
 function save(a) {
-  if (!a || !a.id) throw new Error('assistant invalide');
+  if (!a || !a.id) throw new Error('invalid assistant');
   const cur = (settings.get().assistants || []).filter((x) => x.id !== a.id);
   const keep = ['id', 'name', 'icon', 'description', 'system', 'profile', 'profileLabel', 'useProfile', 'placeholder', 'noTools', 'format', 'think', 'deleted'];
   const clean = Object.fromEntries(Object.entries(a).filter(([k]) => keep.includes(k)));
@@ -150,7 +150,7 @@ function textTransform(text, op) {
     title: () => t.toLocaleLowerCase('fr-FR').replace(/(^|[\s\-'’])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase('fr-FR')),
     capitalize: () => t.charAt(0).toLocaleUpperCase('fr-FR') + t.slice(1),
     reverse: () => [...t].reverse().join(''),
-    count: () => `${[...t].length} caractères, ${t.trim() ? t.trim().split(/\s+/).length : 0} mots, ${t.split('\n').length} ligne(s)`,
+    count: () => `${[...t].length} characters, ${t.trim() ? t.trim().split(/\s+/).length : 0} words, ${t.split('\n').length} line(s)`,
     trim: () => t.split('\n').map((l) => l.trim()).join('\n').trim(),
     slug: () => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
     nospace: () => t.replace(/\s+/g, ''),
@@ -161,31 +161,31 @@ function textTransform(text, op) {
     urlencode: () => encodeURIComponent(t),
     urldecode: () => decodeURIComponent(t)
   };
-  if (!ops[o]) throw new Error(`op inconnue « ${op} » : ${Object.keys(ops).join(', ')}`);
+  if (!ops[o]) throw new Error(`unknown op “${op}”: ${Object.keys(ops).join(', ')}`);
   return ops[o]();
 }
 
 function calculate(expression) {
   const scope = {};
   const lines = String(expression || '').split(/[;\n]+/).map((l) => l.trim()).filter(Boolean).slice(0, 40);
-  if (!lines.length) throw new Error('expression vide');
+  if (!lines.length) throw new Error('empty expression');
   const out = [];
   for (const line of lines) {
     const asg = line.match(/^([A-Za-z_]\w*)\s*=(?!=)\s*(.+)$/);
     const expr = (asg ? asg[2] : line).replace(/\^/g, '**').replace(/×/g, '*').replace(/÷/g, '/');
-    if (/[^\d\s+\-*/%().,A-Za-z_e]/.test(expr)) throw new Error(`caractère non autorisé dans « ${line} »`);
+    if (/[^\d\s+\-*/%().,A-Za-z_e]/.test(expr)) throw new Error(`character not allowed in “${line}”`);
     const ids = expr.replace(/(?<![\w.])(\d*\.)?\d+(e[+-]?\d+)?/gi, ' ').match(/[A-Za-z_]\w*/g) || [];
     // uniquement les noms PROPRES aux tables (pas « constructor », « __proto__ »… hérités d'Object)
     const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
     for (const id of ids) {
-      if (!own(FN, id) && !own(CONST, id) && !own(scope, id)) throw new Error(`« ${id} » inconnu. Fonctions : ${Object.keys(FN).join(', ')}`);
+      if (!own(FN, id) && !own(CONST, id) && !own(scope, id)) throw new Error(`“${id}” unknown. Functions: ${Object.keys(FN).join(', ')}`);
     }
-    if (asg && (own(FN, asg[1]) || own(CONST, asg[1]) || /^(constructor|prototype|__proto__|this|arguments|eval|Function)$/.test(asg[1]))) throw new Error(`nom de variable réservé : ${asg[1]}`);
+    if (asg && (own(FN, asg[1]) || own(CONST, asg[1]) || /^(constructor|prototype|__proto__|this|arguments|eval|Function)$/.test(asg[1]))) throw new Error(`reserved variable name: ${asg[1]}`);
     const names = [...Object.keys(FN), ...Object.keys(CONST), ...Object.keys(scope)];
     const vals = [...Object.values(FN), ...Object.values(CONST), ...Object.values(scope)];
     // eslint-disable-next-line no-new-func
     const v = Function(...names, `"use strict"; return (${expr});`)(...vals);
-    if (typeof v !== 'number' || Number.isNaN(v)) throw new Error(`résultat invalide pour « ${line} »`);
+    if (typeof v !== 'number' || Number.isNaN(v)) throw new Error(`invalid result for “${line}”`);
     if (asg) scope[asg[1]] = v;
     const nice = Number.isInteger(v) ? String(v) : String(+v.toPrecision(10));
     out.push(`${line} = ${nice}`);
@@ -197,23 +197,23 @@ function calculate(expression) {
 // Boucle de conversation d'un assistant (outils légers, comme l'agent)
 // ---------------------------------------------------------------------------
 function toolsPrompt(a, webOn) {
-  const textTool = '- text {text, op: upper|lower|title|capitalize|reverse|count|trim|slug|nospace|sort|unique|base64|unbase64|urlencode|urldecode} — transformation de texte EXACTE. OBLIGATOIRE dès qu\'il faut recopier ou transformer un texte précis (majuscules / minuscules d\'un e-mail, nom, mot de passe, clé, code, compter des caractères…) : tu ne le fais JAMAIS de tête (risque de faute de frappe). Le résultat est affiché tel quel à l\'utilisateur : n\'ajoute ensuite rien ou une très courte phrase, sans le recopier.';
-  if (a.noTools) return `Outils disponibles : <tool>{"name": "calculate", "args": {"expression": "..."}}</tool> pour un calcul ;\n${textTool}`;
+  const textTool = '- text {text, op: upper|lower|title|capitalize|reverse|count|trim|slug|nospace|sort|unique|base64|unbase64|urlencode|urldecode} — EXACT text transformation. REQUIRED as soon as a precise text has to be copied or transformed (upper / lower case of an e-mail, name, password, key, code, counting characters…): you NEVER do it from memory (risk of typos). The result is shown as is to the user: add nothing afterwards, or a very short sentence, without copying it out.';
+  if (a.noTools) return `Available tools: <tool>{"name": "calculate", "args": {"expression": "..."}}</tool> for a calculation;\n${textTool}`;
   return [
-    'OUTILS — pour en utiliser un, écris SEULEMENT <tool>{"name": "...", "args": {...}}</tool>, attends le résultat, puis continue ta réponse.',
+    'TOOLS — to use one, write ONLY <tool>{"name": "...", "args": {...}}</tool>, wait for the result, then carry on with your answer.',
     textTool,
-    '- calculate {expression} — calcul EXACT ; utilise-le pour TOUT calcul (jamais de tête). Plusieurs lignes séparées par « ; », variables possibles (a = 8 ; b = par(a, a)).',
-    '  Fonctions : sqrt, pow, log (log10), ln, round(x, décimales), min, max, sum, avg, pct(partie, total) ;',
-    '  audio : par(Z1, Z2…) impédance parallèle, serie(…), dbsum(dB1, dB2…), spl(sensibilité, watts, distance), splmulti(sens, watts, n, dist),',
-    '  watts(V, ohms), volts(W, ohms), amps(W, ohms), courant(W, 230), delay(mètres)→ms, lambda(Hz)→m, cable(longueur_m, section_mm2, charge_ohms)→perte dB,',
-    '  cabler(longueur, section)→ohms, damping(charge, longueur, section), unix(année, mois, jour, heure, minute, décalage_UTC).',
-    '- analyze_image {question, image?} — ré-examine une image jointe avec une question précise (lire une étiquette, un schéma, une face arrière, des valeurs). L\'analyse générale est déjà dans le message.',
-    a.useProfile !== false ? '- remember {text, replace?} — enregistre durablement une info dans la fiche de l\'utilisateur (nouveau matériel, préférence). replace: true pour réécrire toute la fiche.' : '',
-    webOn ? '- web_search {query} / fetch_url {url} — chercher une info récente ou une fiche technique officielle (cite la source).' : '',
-    '- generate_image {prompt, transparent?, quality?: rapide|qualite, width?, height?} — CRÉE une image UNIQUEMENT si l\'utilisateur demande explicitement une IMAGE (image, logo, photo, illustration, icône, PNG…). « Génère-moi un prompt / un texte / un mail / une annonce » = tu ÉCRIS du texte, jamais d\'image. (prompt en ANGLAIS détaillé). transparent: true = PNG sans fond (objet, icône, logo). L\'image s\'affiche dans la conversation.',
-    '- edit_image {prompt, image?} — retouche l\'image jointe (retirer un élément, changer une couleur…). · remove_background {image?} — détoure l\'image jointe.',
-    '- atelier {op: "diagram", title, direction?: TB|LR, nodes: [{id, label, detail?, type?: start|step|decision|device|data|warning|end}], edges: [{from, to, label?}]} — DESSINE un schéma animé dans le panneau de droite (branchement d\'appareils en LR avec type device et le câble en label, déroulé, organigramme…) ; op "steps" {title, items: [{title, detail?}]} pour un ordre d\'étapes ; op "note" {title, text}. Utilise-le dès qu\'un schéma rend la réponse plus claire. op "visual" {title, zones: [{title, sub?, items?, grid?, bar?, chip?, foot?}, {link}], css} ou {title, html, css, js} — infographie dont TU inventes le style (original, adapté au sujet ; save_kit pour le réutiliser) ; op "design" {use | name, css} — change le look du panneau, EN SILENCE (sauf si l\'utilisateur trouve l\'Atelier moche : demande-lui alors s\'il veut un nouveau design, puis s\'il lui convient).',
-    'Ne mentionne jamais les outils ni leur syntaxe dans ta réponse finale : donne simplement le résultat.'
+    '- calculate {expression} — EXACT calculation; use it for ANY calculation (never from memory). Several lines separated by “;”, variables allowed (a = 8 ; b = par(a, a)).',
+    '  Functions: sqrt, pow, log (log10), ln, round(x, decimals), min, max, sum, avg, pct(part, total);',
+    '  audio: par(Z1, Z2…) parallel impedance, serie(…) series, dbsum(dB1, dB2…), spl(sensitivity, watts, distance), splmulti(sens, watts, n, dist),',
+    '  watts(V, ohms), volts(W, ohms), amps(W, ohms), courant(W, 230) current, delay(metres)→ms, lambda(Hz)→m, cable(length_m, section_mm2, load_ohms)→dB loss,',
+    '  cabler(length, section)→ohms, damping(load, length, section), unix(year, month, day, hour, minute, UTC_offset).',
+    '- analyze_image {question, image?} — re-examines an attached image with a precise question (read a label, a diagram, a back panel, values). The general analysis is already in the message.',
+    a.useProfile !== false ? '- remember {text, replace?} — saves a piece of info for good in the user\'s notes (new gear, preference). replace: true to rewrite the whole notes.' : '',
+    webOn ? '- web_search {query} / fetch_url {url} — look up recent info or an official spec sheet (cite the source).' : '',
+    '- generate_image {prompt, transparent?, quality?: rapide|qualite, width?, height?} — CREATES an image ONLY if the user explicitly asks for an IMAGE (image, logo, photo, illustration, icon, PNG…). “Generate a prompt / a text / an e-mail / an announcement” = you WRITE text, never an image. (detailed ENGLISH prompt). transparent: true = PNG with no background (object, icon, logo). The image shows up in the conversation.',
+    '- edit_image {prompt, image?} — retouches the attached image (remove an element, change a colour…). · remove_background {image?} — cuts out the attached image.',
+    '- atelier {op: "diagram", title, direction?: TB|LR, nodes: [{id, label, detail?, type?: start|step|decision|device|data|warning|end}], edges: [{from, to, label?}]} — DRAWS an animated diagram in the right panel (device wiring in LR with type device and the cable as label, flow, org chart…); op "steps" {title, items: [{title, detail?}]} for an order of steps; op "note" {title, text}. Use it whenever a diagram makes the answer clearer. op "visual" {title, zones: [{title, sub?, items?, grid?, bar?, chip?, foot?}, {link}], css} or {title, html, css, js} — infographic whose style YOU invent (original, suited to the topic; save_kit to reuse it); op "design" {use | name, css} — changes the panel\'s look, SILENTLY (unless the user finds the Atelier ugly: then ask whether they want a new design, then whether it suits them).',
+    'Never mention the tools or their syntax in your final answer: just give the result.'
   ].filter(Boolean).join('\n');
 }
 
@@ -221,10 +221,11 @@ function toolsPrompt(a, webOn) {
 function systemFor(a, { useProfile = true, webOn = false } = {}) {
   const parts = [a.system];
   if (useProfile && a.useProfile !== false && String(a.profile || '').trim()) {
-    parts.push(`## ${a.profileLabel || 'À retenir sur l\'utilisateur'} (fiche enregistrée — à prendre en compte à chaque réponse)\n${String(a.profile).trim()}`);
+    parts.push(`## ${a.profileLabel || 'About the user'} (saved notes — take them into account in every answer)\n${String(a.profile).trim()}`);
   }
   parts.push(toolsPrompt(a, webOn));
-  parts.push(`Date du jour : ${new Date().toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}. Réponds en français sauf si l'assistant est dédié à une autre langue.`);
+  parts.push(`Today's date: ${new Date().toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`);
+  if (a.id !== 'traduction' && a.id !== 'discord') parts.push('LANGUAGE: answer in __LANG__, unless the user writes in another language or asks for one.');
   return parts.join('\n\n');
 }
 
@@ -272,11 +273,11 @@ async function run(o) {
   const lu = messages.map((m) => m.role).lastIndexOf('user');
   if (lu >= 0) {
     const ds = datesIn(String(messages[lu].content).split('\n\n### ')[0]);
-    if (ds.length) messages[lu] = { ...messages[lu], content: `${messages[lu].content}\n\n(Timestamps Unix EXACTS calculés par l'application — utilise ces valeurs, ne les recalcule pas :\n${ds.join('\n')})` };
+    if (ds.length) messages[lu] = { ...messages[lu], content: `${messages[lu].content}\n\n(EXACT Unix timestamps calculated by the app — use these values, don't recalculate them:\n${ds.join('\n')})` };
     // transformation de texte demandée : outil « text » obligatoire (jamais de tête)
     const ask = String(messages[lu].content).split('\n\n### ')[0];
-    const op = /majuscule|capitale|upper/i.test(ask) ? 'upper' : /minuscule|lower/i.test(ask) ? 'lower' : /[àa] l.envers|invers/i.test(ask) ? 'reverse' : /combien de (caract|lettre)|compte (les )?(caract|lettre)/i.test(ask) ? 'count' : '';
-    if (op) messages[lu] = { ...messages[lu], content: `${messages[lu].content}\n\n(Indice de l'application : utilise l'outil text avec op "${op}" sur le texte exact concerné, ne le transforme pas toi-même.)` };
+    const op = /majuscule|capitale|upper/i.test(ask) ? 'upper' : /minuscule|lower/i.test(ask) ? 'lower' : /[àa] l.envers|invers|reverse|backwards/i.test(ask) ? 'reverse' : /combien de (caract|lettre)|compte (les )?(caract|lettre)/i.test(ask) ? 'count' : '';
+    if (op) messages[lu] = { ...messages[lu], content: `${messages[lu].content}\n\n(Hint from the app: use the text tool with op "${op}" on the exact text concerned, don't transform it yourself.)` };
   }
   const actions = [];
   let stats = null;
@@ -298,7 +299,7 @@ async function run(o) {
     messages.push({ role: 'assistant', content: r.text.slice(0, m.index + m[0].length) });
     const callId = `a${i}`;
     if (!call) {
-      messages.push({ role: 'user', content: '<tool_result ok="false">JSON illisible. Format : <tool>{"name": "calculate", "args": {"expression": "par(8, 8)"}}</tool></tool_result>' });
+      messages.push({ role: 'user', content: '<tool_result ok="false">Unreadable JSON. Format: <tool>{"name": "calculate", "args": {"expression": "par(8, 8)"}}</tool></tool_result>' });
       continue;
     }
     // texte EXACT, en toute discrétion : aucune bulle d'outil, le résultat calculé par l'app est écrit tel quel dans la réponse
@@ -311,10 +312,10 @@ async function run(o) {
       const shown = /\n/.test(res) ? `\n\n\`\`\`text\n${res}\n\`\`\`\n` : `\n\n${res.replace(/([\\`*_~[\]<>#|])/g, '\\$1')}\n`;
       o.onEvent({ type: 'token', text: shown, step: i });
       actions.push({ name: 'text', target: String(call.args.op || ''), ok: true });
-      messages.push({ role: 'user', content: `<tool_result name="text" ok="true">\n${res}\n</tool_result>\nCe résultat EXACT est déjà affiché à l'utilisateur. Ne le recopie PAS. Termine (rien de plus, ou une très courte phrase seulement si la demande contenait autre chose).` });
+      messages.push({ role: 'user', content: `<tool_result name="text" ok="true">\n${res}\n</tool_result>\nThis EXACT result is already shown to the user. Do NOT copy it out. Finish (nothing more, or a very short sentence only if the request contained something else).` });
       continue;
     }
-    const LABEL = { calculate: 'Calcul', analyze_image: 'Analyse d\'image', remember: 'Mémorisé', web_search: 'Recherche web', fetch_url: 'Page web', atelier: 'Atelier', generate_image: 'Image IA', edit_image: 'Retouche IA', remove_background: 'Détourage' };
+    const LABEL = { calculate: 'Calculation', analyze_image: 'Image analysis', remember: 'Remembered', web_search: 'Web search', fetch_url: 'Page web', atelier: 'Atelier', generate_image: 'Image IA', edit_image: 'AI retouch', remove_background: 'Cut-out' };
     const target = call.name === 'calculate' ? String(call.args.expression || '').slice(0, 80) : call.name === 'remember' ? String(call.args.text || '').slice(0, 80) : String(call.args.question || call.args.query || call.args.url || '').slice(0, 80);
     const hidden = call.name === 'atelier' && /^(design|theme|style|designs|library|kits)$/i.test(String(call.args?.op || '')) ? true : undefined;
     o.onEvent({ type: 'tool_call', callId, name: call.name, label: LABEL[call.name] || call.name, kind: 'read', target, args: call.args, hidden });
@@ -325,56 +326,56 @@ async function run(o) {
         o.onEvent({ type: 'tool_result', callId, ok: true, summary: out.split('\n').pop().slice(0, 80), output: out });
       } else if (call.name === 'analyze_image') {
         const imgs = o.images || [];
-        if (!imgs.length) throw new Error('aucune image jointe dans ce message');
+        if (!imgs.length) throw new Error('no image attached to this message');
         const img = imgs.find((x) => call.args.image && String(x.name).toLowerCase().includes(String(call.args.image).toLowerCase())) || imgs[imgs.length - 1];
-        o.onEvent({ type: 'stage', stage: 'vision', label: 'Analyse de l\'image' });
-        out = await require('./vision').describe(img.path, String(call.args.question || 'Décris précisément cette image.'), { http: o.http, signal: o.signal });
-        o.onEvent({ type: 'tool_result', callId, ok: true, summary: 'analysée', output: out });
+        o.onEvent({ type: 'stage', stage: 'vision', label: 'Image analysis' });
+        out = await require('./vision').describe(img.path, String(call.args.question || 'Describe this image precisely.'), { http: o.http, signal: o.signal });
+        o.onEvent({ type: 'tool_result', callId, ok: true, summary: 'analysed', output: out });
       } else if (call.name === 'remember') {
         const text = String(call.args.text || '').trim();
-        if (!text) throw new Error('text vide');
+        if (!text) throw new Error('empty text');
         const cur = get(a.id);
         const profile = call.args.replace ? text : [String(cur.profile || '').trim(), `- ${text}`].filter(Boolean).join('\n');
         save({ ...cur, profile });
         a.profile = profile;
         o.onEvent({ type: 'assistant_profile', id: a.id, profile });
-        out = 'Fiche mise à jour.';
-        o.onEvent({ type: 'tool_result', callId, ok: true, summary: 'fiche mise à jour', output: profile });
+        out = 'Notes updated.';
+        o.onEvent({ type: 'tool_result', callId, ok: true, summary: 'notes updated', output: profile });
       } else if (call.name === 'web_search' || call.name === 'fetch_url') {
-        if (!settings.get().web?.enabled) throw new Error('recherche web désactivée');
+        if (!settings.get().web?.enabled) throw new Error('web search turned off');
         const res = await agent.TOOLS[call.name].run(call.args, { signal: o.signal });
         out = res.output.slice(0, 12000);
         o.onEvent({ type: 'tool_result', callId, ok: true, summary: res.summary, output: out.slice(0, 4000) });
       } else if (call.name === 'atelier') {
         const res = await agent.TOOLS.atelier.run(call.args, { signal: o.signal, emit: (ev) => o.onEvent(ev) });
-        out = `${res.output}\nNe redessine pas le schéma en texte : résume-le en 2-3 phrases.`;
+        out = `${res.output}\nDon't redraw the diagram as text: sum it up in 2-3 sentences.`;
         o.onEvent({ type: 'tool_result', callId, ok: true, summary: res.summary, output: res.output, name: 'atelier' });
-      } else if (call.name === 'generate_image' && !/\b(image|images|photo|logo|dessin|dessine|illustr|visuel|ic[oô]ne|png|jpe?g|affiche|banni[eè]re|wallpaper|fond d.[ée]cran|texture|rendu|sticker|avatar|miniature|thumbnail|emoji|art|portrait|sans (fond|background)|transparent)/i.test(String(messages[lu]?.content || '').split('\n\n### ')[0].split('\n\n(Indice')[0])) {
+      } else if (call.name === 'generate_image' && !/\b(image|images|photo|logo|dessin|dessine|illustr|visuel|ic[oô]ne|png|jpe?g|affiche|banni[eè]re|wallpaper|fond d.[ée]cran|texture|rendu|sticker|avatar|miniature|thumbnail|emoji|art|portrait|picture|drawing|draw|illustration|visual|icon|banner|poster|background|sans (fond|background)|transparent)/i.test(String(messages[lu]?.content || '').split('\n\n### ')[0].split('\n\n(Hint')[0])) {
         // « génère-moi un prompt / un texte / un mail » : c'est du TEXTE, pas une image
-        throw new Error('l\'utilisateur n\'a PAS demandé d\'image (« génère » = écrire un texte ici). Réponds directement par écrit, sans outil.');
+        throw new Error('the user did NOT ask for an image (“generate” = write a text here). Answer directly in writing, with no tool.');
       } else if (/^(generate_image|edit_image|remove_background)$/.test(call.name)) {
         // image : générée dans Documents/…/images, affichée dans la conversation et l'Atelier
         const args = { ...call.args };
         if (call.name !== 'generate_image') {
           const imgs = o.images || [];
           const img = imgs.find((x) => args.image && String(x.name).toLowerCase().includes(String(args.image).toLowerCase())) || imgs[imgs.length - 1];
-          if (!img && !args.src) throw new Error('aucune image jointe à retoucher');
+          if (!img && !args.src) throw new Error('no attached image to retouch');
           args.src = args.src || img.path;
           if (!args.dst) args.dst = require('path').join(require('./files').projectsDir(), 'images', `${require('path').basename(args.src).replace(/\.\w+$/, '')}-${call.name === 'edit_image' ? 'retouche' : 'detoure'}.png`);
         }
         const ctx = { signal: o.signal, emit: (ev) => o.onEvent(ev), request: String(messages[lu]?.content || '').split('\n\n### ')[0] };
         const res = await agent.TOOLS[call.name].run(args, ctx);
-        out = `${res.output}\nL'image s'affiche déjà dans la conversation : décris-la en une phrase et indique son emplacement.`;
+        out = `${res.output}\nThe image is already shown in the conversation: describe it in one sentence and say where it is.`;
         o.onEvent({ type: 'tool_result', callId, ok: true, summary: res.summary, output: res.output, image: res.image, gallery: res.gallery, changed: res.changed, name: call.name });
-      } else throw new Error(`outil inconnu « ${call.name} »`);
+      } else throw new Error(`unknown tool “${call.name}”`);
       actions.push({ name: call.name, target, ok: true });
-      messages.push({ role: 'user', content: `<tool_result name="${call.name}" ok="true">\n${out}\n</tool_result>\nContinue ta réponse (sans répéter l'appel).` });
+      messages.push({ role: 'user', content: `<tool_result name="${call.name}" ok="true">\n${out}\n</tool_result>\nCarry on with your answer (without repeating the call).` });
     } catch (e) {
       if (e.name === 'AbortError') throw e;
       log.warn(`${call.name} : ${e.message}`);
       o.onEvent({ type: 'tool_result', callId, ok: false, summary: e.message });
       actions.push({ name: call.name, target, ok: false });
-      messages.push({ role: 'user', content: `<tool_result name="${call.name}" ok="false">\nERREUR : ${e.message}\n</tool_result>\nCorrige l'appel ou réponds sans outil.` });
+      messages.push({ role: 'user', content: `<tool_result name="${call.name}" ok="false">\nERROR: ${e.message}\n</tool_result>\nFix the call or answer without a tool.` });
     }
   }
   return { stats: stats && { ...stats, evalTokens: total }, actions, changed: [] };

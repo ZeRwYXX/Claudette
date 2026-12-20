@@ -62,7 +62,7 @@ function wrap(command) {
 function run({ id, command, cwd }, onData) {
   const shell = settings.get().terminal.shell || 'powershell.exe';
   let workDir = safeCwd(cwd);
-  log.info(`$ ${command.length > 200 ? command.slice(0, 200) + '…' : command}  (dans ${workDir})`);
+  log.info(`$ ${command.length > 200 ? command.slice(0, 200) + '…' : command}  (in ${workDir})`);
 
   return new Promise((resolve) => {
     const { file, args } = scriptArgs(wrap(command));
@@ -85,14 +85,14 @@ function run({ id, command, cwd }, onData) {
     child.stdout.on('data', (d) => { outBuf += d.toString('utf8'); flushOut(false); });
     child.stderr.on('data', (d) => onData({ stream: 'stderr', text: d.toString('utf8') }));
     child.on('error', (e) => {
-      log.error(`Impossible de lancer ${shell} : ${e.message}`);
+      log.error(`Can't start ${shell}: ${e.message}`);
       onData({ stream: 'stderr', text: e.message + '\n' });
     });
     child.on('close', (code) => {
       flushOut(true);
       running.delete(id);
       cleanup(file);
-      if (code) log.warn(`Commande terminée avec le code ${code}`);
+      if (code) log.warn(`Command finished with code ${code}`);
       resolve({ code: code ?? -1, cwd: workDir });
     });
   });
@@ -102,7 +102,7 @@ function kill(id) {
   const child = running.get(id);
   if (!child) return false;
   execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, () => {});
-  log.warn(`Commande ${id} interrompue (PID ${child.pid}).`);
+  log.warn(`Command ${id} interrupted (PID ${child.pid}).`);
   return true;
 }
 

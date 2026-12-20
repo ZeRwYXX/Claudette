@@ -12,7 +12,7 @@ const log = require('./logger').scope('sauvegarde');
 
 const root = () => path.join(app.getPath('userData'), 'checkpoints');
 const dirOf = (id) => {
-  if (!/^[a-z0-9-]{4,80}$/i.test(String(id))) throw new Error('Identifiant de sauvegarde invalide');
+  if (!/^[a-z0-9-]{4,80}$/i.test(String(id))) throw new Error('Invalid backup ID');
   return path.join(root(), id);
 };
 
@@ -56,18 +56,18 @@ function restore(id) {
       if (f.backup) {
         fs.mkdirSync(path.dirname(f.path), { recursive: true });
         fs.copyFileSync(path.join(dirOf(id), f.backup), f.path);
-        done.push({ path: f.path, action: 'restauré' });
+        done.push({ path: f.path, action: 'restored' });
       } else if (fs.existsSync(f.path)) {
         fs.rmSync(f.path, { force: true });
-        done.push({ path: f.path, action: 'supprimé (créé par l\'agent)' });
+        done.push({ path: f.path, action: 'deleted (created by the agent)' });
       }
     } catch (e) {
-      done.push({ path: f.path, action: `échec : ${e.message}` });
+      done.push({ path: f.path, action: `failed: ${e.message}` });
     }
   }
   idx.restoredAt = Date.now();
   writeIndex(id, idx);
-  log.warn(`Restauration ${id} : ${done.length} fichier(s) remis dans leur état d'origine.`);
+  log.warn(`Restore ${id}: ${done.length} file(s) put back in their original state.`);
   return { ok: true, files: done };
 }
 

@@ -16,11 +16,11 @@ const OPEN = 0x4e45504f;
 const BLOCK = 512;
 
 function list(buf, prefix = '') {
-  if (buf.length < 16 || buf.readUInt32LE(0) !== 0x52504637) throw new Error('pas une archive RPF7');
+  if (buf.length < 16 || buf.readUInt32LE(0) !== 0x52504637) throw new Error('not an RPF7 archive');
   const count = buf.readUInt32LE(4);
   const namesLen = buf.readUInt32LE(8);
   const enc = buf.readUInt32LE(12);
-  if (enc !== OPEN && enc !== 0) throw new Error(`archive RPF chiffrée (type 0x${enc.toString(16)}) : ouvre-la avec OpenIV / CodeWalker et exporte les fichiers`);
+  if (enc !== OPEN && enc !== 0) throw new Error(`encrypted RPF archive (type 0x${enc.toString(16)}): open it with OpenIV / CodeWalker and export the files`);
   const namesAt = 16 + count * 16;
   const name = (off) => {
     let end = namesAt + off;

@@ -97,8 +97,8 @@ async function download(url, dest, expected, onProgress) {
   for (let attempt = 0; ; attempt++) {
     try {
       const r = await net.fetch(url, { cache: 'no-store', headers: got ? { Range: `bytes=${got}-` } : {} });
-      if (got && r.status !== 206) throw new Error(`reprise refusée (${r.status})`);
-      if (!r.ok) throw Object.assign(new Error(`téléchargement : erreur ${r.status}`), { fatal: r.status === 404 });
+      if (got && r.status !== 206) throw new Error(`resume refused (${r.status})`);
+      if (!r.ok) throw Object.assign(new Error(`download: error ${r.status}`), { fatal: r.status === 404 });
       if (!got) total = Number(r.headers.get('content-length')) || total;
       const reader = r.body.getReader();
       for (;;) {
@@ -111,16 +111,16 @@ async function download(url, dest, expected, onProgress) {
         if (Date.now() - last > 120) { last = Date.now(); onProgress(total ? (got / total) * 100 : null, got, total); }
       }
       if (!total || got >= total) break;
-      throw new Error('connexion interrompue');
+      throw new Error('connection interrupted');
     } catch (e) {
       if (e.fatal || attempt >= 25) { out.destroy(); try { fs.unlinkSync(dest); } catch { /* */ } throw e; }
-      log.warn(`Téléchargement interrompu à ${(got / 1048576).toFixed(1)} Mo (${e.message}) : reprise…`);
+      log.warn(`Download interrupted at ${(got / 1048576).toFixed(1)} MB (${e.message}): resuming…`);
       await new Promise((r) => setTimeout(r, 800));
     }
   }
   await new Promise((res, rej) => out.end((e) => (e ? rej(e) : res())));
   const digest = hash.digest('hex');
-  if (expected.sha256 && digest !== expected.sha256) { try { fs.unlinkSync(dest); } catch { /* */ } throw new Error('fichier corrompu (empreinte différente) : mise à jour annulée'); }
+  if (expected.sha256 && digest !== expected.sha256) { try { fs.unlinkSync(dest); } catch { /* */ } throw new Error('corrupted file (different checksum): update cancelled'); }
 }
 
 /** Fichiers de suivi des mises à jour (partagés avec le script d'installation). */
@@ -145,6 +145,10 @@ const markBootOk = () => markBoot(true);
  */
 function installerScript({ kind: k, file, exe, target, pid, version, oldVersion, log: logFile }) {
   const s = (v) => `'${String(v ?? '').replace(/'/g, "''")}'`;
+  // textes de la fenêtre, dans la langue de l'interface ; {0}, {1}… deviennent des variables PowerShell
+  const T = require('./i18n').t;
+  const ps = (text, ...vars) => text.split(/\{(\d)\}/).map((part, i) => (i % 2 ? vars[Number(part)] : s(part))).filter((x) => x !== "''").join(' + ') || "''";
+  const xa = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   let files = 0;
   try {
     const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) walk(path.join(d, e.name)); else files++; } };
@@ -171,7 +175,7 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
           <Border CornerRadius="2" Background="#33322f"/>
           <Border x:Name="bar" CornerRadius="2" Background="#d97757" HorizontalAlignment="Left" Width="0"/>
         </Grid>
-        <TextBlock x:Name="st" Text="Installation de la mise à jour…" Foreground="#a29e95" FontSize="13" FontFamily="Segoe UI" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="360"/>
+        <TextBlock x:Name="st" Text="${xa(T('Installing the update…'))}" Foreground="#a29e95" FontSize="13" FontFamily="Segoe UI" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="360"/>
       </StackPanel>
       <TextBlock x:Name="ver" Text="" Foreground="#6e6b64" FontSize="11" FontFamily="Segoe UI" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12"/>
     </Grid>
@@ -193,7 +197,7 @@ $timer.Add_Tick({
       # 1) Claudette bien fermée (fichiers libérés)
       if (-not (Get-Process -Id $parent -ErrorAction SilentlyContinue) -or ((Get-Date) - $state.t0).TotalSeconds -gt 20) {
         Start-Sleep -Milliseconds 400
-        $st.Text = 'Sauvegarde de la version actuelle…'
+        $st.Text = ${ps(T('Backing up the current version…'))}
         if ($kind -ne 'portable') {
           $state.p = Start-Process robocopy.exe -ArgumentList @(('"' + $dir + '"'), ('"' + $backup + '"'), '/MIR', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP') -PassThru -WindowStyle Hidden
         } else {
@@ -217,8 +221,8 @@ $timer.Add_Tick({
     }
     'copy' {
       # exe portable : copié dès qu'il n'est plus verrouillé
-      try { Copy-Item -LiteralPath $file -Destination $target -Force -ErrorAction Stop; Set-Bar 100; $st.Text = 'Redémarrage de Claudette…'; $state.done = 'ok'; $state.step = 'end'; $state.t0 = Get-Date }
-      catch { $state.pct = [Math]::Min(90, $state.pct + 1); Set-Bar $state.pct; if (((Get-Date) - $state.t0).TotalSeconds -gt 90) { $st.Text = 'Mise à jour impossible : relance de la version actuelle'; $state.done = 'fail'; $state.step = 'end'; $state.t0 = Get-Date } }
+      try { Copy-Item -LiteralPath $file -Destination $target -Force -ErrorAction Stop; Set-Bar 100; $st.Text = ${ps(T('Restarting Claudette…'))}; $state.done = 'ok'; $state.step = 'end'; $state.t0 = Get-Date }
+      catch { $state.pct = [Math]::Min(90, $state.pct + 1); Set-Bar $state.pct; if (((Get-Date) - $state.t0).TotalSeconds -gt 90) { $st.Text = ${ps(T('Update failed: restarting the current version'))}; $state.done = 'fail'; $state.step = 'end'; $state.t0 = Get-Date } }
     }
     'install' {
       # progression : fichiers copiés d'après le journal de msiexec (lecture incrémentale)
@@ -236,11 +240,11 @@ $timer.Add_Tick({
       $tgt = [Math]::Min(96, 6 + 90 * $state.copied / $total)
       if ($tgt -gt $state.pct) { $state.pct = $tgt } elseif ($state.pct -lt $(if ($kind -eq 'setup') { 92 } else { 60 })) { $state.pct += $(if ($kind -eq 'setup') { 0.2 } else { 0.08 }) }
       Set-Bar $state.pct
-      $st.Text = 'Installation de la mise à jour… ' + [int]$state.pct + ' %'
+      $st.Text = ${ps(T('Installing the update… {0} %'), '[int]$state.pct')}
       if ($state.p.HasExited) {
         $code = $state.p.ExitCode
-        if ($code -eq 0 -or $code -eq 3010) { Set-Bar 100; $st.Text = 'Redémarrage de Claudette…'; $state.done = 'ok' }
-        else { $st.Text = 'Mise à jour impossible (code ' + $code + ') : relance de la version actuelle'; $state.done = 'fail' }
+        if ($code -eq 0 -or $code -eq 3010) { Set-Bar 100; $st.Text = ${ps(T('Restarting Claudette…'))}; $state.done = 'ok' }
+        else { $st.Text = ${ps(T('Update failed (code {0}): restarting the current version'), '$code')}; $state.done = 'fail' }
         $state.step = 'end'; $state.t0 = Get-Date
       }
     }
@@ -266,7 +270,7 @@ $timer.Add_Tick({
       if ($crashed -or $el -gt 150) {
         # 4) RETOUR À LA VERSION PRÉCÉDENTE
         $win.Opacity = 1; $win.ShowInTaskbar = $true; $win.Topmost = $true; $win.IsHitTestVisible = $true; Set-Bar 100
-        $st.Text = 'La version ' + $newVer + ' ne démarre pas correctement : retour automatique à la version ' + $oldVer + '…'
+        $st.Text = ${ps(T('Version {0} doesn\'t start properly: going back to version {1}…'), '$newVer', '$oldVer')}
         $state.step = 'rollback'; $state.t0 = Get-Date
       }
     }
@@ -281,7 +285,7 @@ $timer.Add_Tick({
       }
       # la version fautive ne sera plus réinstallée (jusqu'à une version plus récente)
       Set-Content -LiteralPath $skipFile -Value ('{"version":"' + $newVer + '","at":"' + (Get-Date -Format o) + '"}') -Encoding UTF8
-      $st.Text = 'Retour à la version ' + $oldVer + ' effectué. La mise à jour ' + $newVer + ' est ignorée.'
+      $st.Text = ${ps(T('Back on version {0}. Update {1} is skipped.'), '$oldVer', '$newVer')}
       Start-Process -FilePath $(if ($kind -ne 'portable') { $exe } else { $target })
       $state.step = 'done'; $state.t0 = Get-Date
     }
@@ -317,16 +321,16 @@ function installAndRestart(k, file, version) {
   const wscript = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'wscript.exe');
   const viaCmd = (why) => {
     // Windows Script Host absent / désactivé (rare) : ancien lancement (console possible, mais mise à jour assurée)
-    log.warn(`wscript indisponible (${why}) : lancement par cmd`);
+    log.warn(`wscript unavailable (${why}): starting through cmd`);
     spawn('cmd.exe', ['/d', '/s', '/c', `start "" /min ${cmd}`], { detached: true, windowsHide: true, stdio: 'ignore', windowsVerbatimArguments: true }).unref();
   };
-  if (!fs.existsSync(wscript)) viaCmd('wscript.exe introuvable');
+  if (!fs.existsSync(wscript)) viaCmd('wscript.exe not found');
   else {
     const p = spawn(wscript, ['//B', '//Nologo', vbs], { detached: true, windowsHide: true, stdio: 'ignore' });
     p.on('error', (e) => viaCmd(e.message));
     p.unref();
   }
-  log.info(`Installation de la mise à jour (${k}, sauvegarde + retour arrière automatique) : ${file}`);
+  log.info(`Installing the update (${k}, backup + automatic rollback): ${file}`);
   return path.join(dir, 'install.log.ready');
 }
 
@@ -338,35 +342,35 @@ function installAndRestart(k, file, version) {
 async function run(status) {
   const k = kind();
   if (!k || settings.get().updates?.auto === false) return 'ok';
-  status(null, 'Recherche de mises à jour…');
+  status(null, 'Checking for updates…');
   let latest = null;
   // canal bêta (Paramètres) : les pré-versions GitHub sont aussi proposées
-  try { latest = await latestRelease(settings.get().updates?.channel === 'beta'); } catch (e) { log.warn(`Vérification impossible : ${e.message}`); }
-  if (latest?.beta) log.info(`Canal bêta : version ${latest.version}`);
+  try { latest = await latestRelease(settings.get().updates?.channel === 'beta'); } catch (e) { log.warn(`Check failed: ${e.message}`); }
+  if (latest?.beta) log.info(`Beta channel: version ${latest.version}`);
   // version annulée automatiquement après un démarrage raté : plus jamais réinstallée
   try {
     const skip = JSON.parse(fs.readFileSync(SKIP_FILE(), 'utf8').replace(/^﻿/, ''));
-    if (latest?.version && skip.version === latest.version) { log.warn(`Version ${latest.version} ignorée (elle ne démarrait pas : retour arrière fait)`); return 'ok'; }
+    if (latest?.version && skip.version === latest.version) { log.warn(`Version ${latest.version} skipped (it didn't start: rolled back)`); return 'ok'; }
   } catch { /* aucune version ignorée */ }
   if (!latest || !latest.version || !newer(latest.version, app.getVersion())) {
-    if (latest?.version) log.info(`À jour (version ${app.getVersion()}, dernière publiée ${latest.version})`);
+    if (latest?.version) log.info(`Up to date (version ${app.getVersion()}, latest published ${latest.version})`);
     return 'ok';
   }
   const f = k === 'msi' ? latest.files?.msi2 : latest.files?.[k];
-  if (!f?.name) { log.warn(`Version ${latest.version} publiée sans fichier ${k}`); return 'ok'; }
-  log.info(`Mise à jour disponible : ${app.getVersion()} → ${latest.version} (${k})`);
+  if (!f?.name) { log.warn(`Version ${latest.version} published without a ${k} file`); return 'ok'; }
+  log.info(`Update available: ${app.getVersion()} → ${latest.version} (${k})`);
   const dest = path.join(os.tmpdir(), `claudette-${latest.version}-${f.name.replace(/[^\w.-]+/g, '_')}`);
   try {
     await download(f.url, dest, f, (pct, got, total) => {
-      status(pct, `Téléchargement de la version ${latest.version}… ${total ? `${(got / 1048576).toFixed(0)} / ${(total / 1048576).toFixed(0)} Mo` : ''}`);
+      status(pct, `Downloading version ${latest.version}… ${total ? `${(got / 1048576).toFixed(0)} / ${(total / 1048576).toFixed(0)} Mo` : ''}`);
     });
   } catch (e) {
-    log.warn(`Mise à jour : ${e.message}`);
-    status(null, `Mise à jour impossible : ${e.message}`);
+    log.warn(`Update: ${e.message}`);
+    status(null, `Update failed: ${e.message}`);
     await new Promise((r) => setTimeout(r, 1800));
     return 'ok';
   }
-  status(100, `Installation de la version ${latest.version}…`);
+  status(100, `Installing version ${latest.version}…`);
   const ready = installAndRestart(k, dest, latest.version);
   // l'écran d'installation met ~2 s à s'ouvrir : on garde celui-ci jusque-là (passage sans coupure)
   for (let i = 0; i < 40 && ready && !fs.existsSync(ready); i++) await new Promise((r) => setTimeout(r, 200));
@@ -393,10 +397,10 @@ function ensureDesktopShortcut() {
         target: process.execPath, cwd: path.dirname(process.execPath), icon: process.execPath, iconIndex: 0,
         description: 'Claudette', appUserModelId: 'fr.zox.devstudio'
       });
-      log.info(ok ? `Raccourci du Bureau créé : ${lnk}` : 'Raccourci du Bureau : création impossible');
+      log.info(ok ? `Desktop shortcut created: ${lnk}` : 'Desktop shortcut: couldn\'t create it');
     }
     settings.set({ desktopShortcut: { version: app.getVersion() } });
-  } catch (e) { log.warn(`Raccourci du Bureau : ${e.message}`); }
+  } catch (e) { log.warn(`Desktop shortcut: ${e.message}`); }
 }
 
 module.exports = { splash, run, newer, latestRelease, download, ensureDesktopShortcut, markBoot, markBootOk };

@@ -30,7 +30,7 @@ function assertReady(kind) {
   if (!r.engine || !(kind === 'qualite' ? r.quality : r.fast)) {
     const st = prereq.status().images;
     prereq.ensureImages();
-    throw new Error(`le moteur d'images n'est pas encore prêt (${st.text || 'téléchargement des modèles en arrière-plan'}). Réessaie quand le téléchargement est terminé (voir la barre d'état / Paramètres).`);
+    throw new Error(`the image engine isn't ready yet (${st.text || 'downloading the models in the background'}). Try again when the download is finished (see the status bar / Settings).`);
   }
 }
 
@@ -48,7 +48,7 @@ function serverExe() {
 }
 function stopServer() {
   clearTimeout(srv.idle);
-  if (srv.proc) { try { srv.proc.kill(); } catch { /* */ } log.info('Serveur d\'images arrêté (inactif)'); }
+  if (srv.proc) { try { srv.proc.kill(); } catch { /* */ } log.info('Image server stopped (idle)'); }
   srv.proc = null; srv.ready = null;
 }
 function touchServer() {
@@ -62,25 +62,25 @@ function ensureServer() {
   srv.port = 18000 + Math.floor(Math.random() * 1000);
   const M = (k) => prereq.modelPath(k);
   const args = ['--diffusion-model', M('zimage'), '--vae', M('zvae'), '--llm', M('qwen'), '--offload-to-cpu', '--listen-ip', '127.0.0.1', '--listen-port', String(srv.port)];
-  log.info('Démarrage du serveur d\'images (Z-Image Turbo gardé en mémoire)…');
+  log.info('Starting the image server (Z-Image Turbo kept in memory)…');
   const p = spawn(exe, args, { windowsHide: true, cwd: path.dirname(exe) });
   srv.proc = p;
   let tail = '';
   const feed = (d) => { tail = (tail + d.toString()).slice(-3000); };
   p.stdout.on('data', feed); p.stderr.on('data', feed);
-  p.on('close', (code) => { if (srv.proc === p) { srv.proc = null; srv.ready = null; } log.warn(`Serveur d'images fermé (code ${code})`); });
+  p.on('close', (code) => { if (srv.proc === p) { srv.proc = null; srv.ready = null; } log.warn(`Image server closed (code ${code})`); });
   srv.ready = (async () => {
     const t0 = Date.now();
     while (Date.now() - t0 < 180_000) {
-      if (!srv.proc) throw new Error(`serveur d'images arrêté : ${tail.split('\n').filter((l) => /error|fail/i.test(l)).slice(-1)[0] || 'erreur au démarrage'}`);
+      if (!srv.proc) throw new Error(`image server stopped: ${tail.split('\n').filter((l) => /error|fail/i.test(l)).slice(-1)[0] || 'startup error'}`);
       try {
         const r = await fetch(`http://127.0.0.1:${srv.port}/sdapi/v1/sd-models`, { signal: AbortSignal.timeout(2000) });
-        if (r.ok) { log.info(`Serveur d'images prêt en ${((Date.now() - t0) / 1000).toFixed(0)} s`); touchServer(); return true; }
+        if (r.ok) { log.info(`Image server ready in ${((Date.now() - t0) / 1000).toFixed(0)} s`); touchServer(); return true; }
       } catch { /* pas encore prêt */ }
       await new Promise((r) => setTimeout(r, 1000));
     }
     stopServer();
-    throw new Error('serveur d\'images trop long à démarrer');
+    throw new Error('image server too slow to start');
   })();
   srv.ready.catch(() => { srv.ready = null; });
   return srv.ready;
@@ -88,7 +88,7 @@ function ensureServer() {
 /** Image rapide via le serveur (null si indisponible → ligne de commande). */
 async function viaServer(o, onProgress, signal) {
   if (o.model === 'qualite' || o.circular || (o.refs || []).length || !serverExe()) return null;
-  try { await ensureServer(); } catch (e) { log.warn(`Serveur d'images indisponible (${e.message}) : ligne de commande`); return null; }
+  try { await ensureServer(); } catch (e) { log.warn(`Image server unavailable (${e.message}): command line`); return null; }
   touchServer();
   // progression (le serveur l'expose comme l'API WebUI)
   let done = false;
@@ -106,13 +106,13 @@ async function viaServer(o, onProgress, signal) {
     if (!r.ok) throw new Error(`HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
     const j = await r.json();
     const b64 = String(j.images?.[0] || '').replace(/^data:image\/\w+;base64,/, '');
-    if (!b64) throw new Error('aucune image renvoyée');
+    if (!b64) throw new Error('no image returned');
     fs.writeFileSync(o.out, Buffer.from(b64, 'base64'));
     touchServer();
     return o.out;
   } catch (e) {
     if (e.name === 'AbortError') throw e;
-    log.warn(`Serveur d'images : ${e.message} → ligne de commande`);
+    log.warn(`Image server: ${e.message} → command line`);
     return null;
   } finally { done = true; }
 }
@@ -151,7 +151,7 @@ function runSd(o, onProgress, signal) {
       signal?.removeEventListener('abort', onAbort);
       if (code === 0 && fs.existsSync(o.out)) return resolve(o.out);
       const oom = /out of (device )?memory|ErrorOutOfDeviceMemory|failed to allocate|vk::|VK_ERROR/i.test(tail);
-      reject(Object.assign(new Error(oom ? 'mémoire de la carte graphique insuffisante' : `moteur d'images : ${tail.split('\n').filter((l) => /error|fail/i.test(l)).slice(-2).join(' ').slice(0, 300) || `code ${code}`}`), { oom }));
+      reject(Object.assign(new Error(oom ? 'not enough graphics card memory' : `image engine: ${tail.split('\n').filter((l) => /error|fail/i.test(l)).slice(-2).join(' ').slice(0, 300) || `code ${code}`}`), { oom }));
     });
   });
 }
@@ -163,7 +163,7 @@ async function generateRaw(o, onProgress, signal) {
     if (!e.oom) throw e;
     // carte graphique pleine : on NE décharge PAS le modèle de chat ; on refait l'image en mode économe
     // (décodage par tuiles, taille réduite), le résultat est agrandi ensuite si besoin
-    log.warn('Mémoire de la carte graphique pleine : nouvel essai en mode économe');
+    log.warn('Graphics card memory full: retrying in low-memory mode');
     stopServer();
     const k = Math.min(1, 768 / Math.max(o.width, o.height));
     return runSd({ ...o, width: snap16(o.width * k), height: snap16(o.height * k), extra: ['--vae-tiling'] }, onProgress, signal);
@@ -175,7 +175,7 @@ async function generateRaw(o, onProgress, signal) {
 // ---------------------------------------------------------------------------
 function load(file) {
   const img = nativeImage.createFromPath(file);
-  if (img.isEmpty()) throw new Error(`image illisible : ${file}`);
+  if (img.isEmpty()) throw new Error(`unreadable image: ${file}`);
   const { width, height } = img.getSize();
   return { width, height, data: Buffer.from(img.toBitmap()) };
 }
@@ -332,13 +332,13 @@ function generate(o, onProgress, signal) {
       onProgress?.(null, null, 'detourage');
       const alpha = await subjectMask(bmp);
       bmp = applyMask(bmp, alpha, [255, 255, 255]);
-      if (bmp.empty) throw new Error('détourage : aucun sujet trouvé dans l\'image générée');
-      info += `, fond transparent (${bmp.width}x${bmp.height})`;
+      if (bmp.empty) throw new Error('cut-out: no subject found in the generated image');
+      info += `, transparent background (${bmp.width}x${bmp.height})`;
     }
     const out = o.out.replace(/\.(jpe?g|webp|bmp)$/i, '.png');
     save(out, bmp);
     try { fs.unlinkSync(raw); } catch { /* */ }
-    log.info(`Image générée : ${out} (${info})`);
+    log.info(`Image generated: ${out} (${info})`);
     return { path: out, info, width: bmp.width, height: bmp.height };
   });
 }
@@ -367,8 +367,8 @@ function texture(o, onProgress, signal) {
     }
     try { fs.unlinkSync(raw); } catch { /* */ }
     const seam = seamScore(bmp);
-    log.info(`Texture générée : ${out} (${S}x${S}, raccord ${seam.toFixed(1)})`);
-    return { path: out, files, size: S, seam, info: `${S}x${S} sans raccord${o.normal !== false ? ' + carte de normales' : ''}, ${((Date.now() - t0) / 1000).toFixed(0)} s` };
+    log.info(`Texture generated: ${out} (${S}x${S}, seam ${seam.toFixed(1)})`);
+    return { path: out, files, size: S, seam, info: `${S}x${S} seamless${o.normal !== false ? ' + normal map' : ''}, ${((Date.now() - t0) / 1000).toFixed(0)} s` };
   });
 }
 
@@ -394,7 +394,7 @@ function edit(o, onProgress, signal) {
 /** Détourage d'une image existante. */
 function cutout(o) {
   return queue(async () => {
-    if (!prereq.imagesReady().cutout) { prereq.ensureImages(); throw new Error('le modèle de détourage est encore en téléchargement'); }
+    if (!prereq.imagesReady().cutout) { prereq.ensureImages(); throw new Error('the cut-out model is still downloading'); }
     const bmp = load(o.src);
     const alpha = await subjectMask(bmp);
     // fond d'origine estimé sur les bords (pour retirer les liserés)
@@ -404,7 +404,7 @@ function cutout(o) {
     const res = applyMask(bmp, alpha, acc.map((v) => v / n), o.trim === false ? 0 : 0.04);
     const out = (o.out || o.src.replace(/(\.\w+)$/, '_detoure.png')).replace(/\.(jpe?g|webp|bmp)$/i, '.png');
     save(out, res);
-    return { path: out, info: `${res.width}x${res.height}, fond transparent` };
+    return { path: out, info: `${res.width}x${res.height}, transparent background` };
   });
 }
 

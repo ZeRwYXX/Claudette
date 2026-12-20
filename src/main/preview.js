@@ -33,7 +33,7 @@ function ensure() {
   const wc = view.webContents;
   const push = () => send('preview:state', state());
   for (const ev of ['did-navigate', 'did-navigate-in-page', 'page-title-updated', 'did-start-loading', 'did-stop-loading']) wc.on(ev, push);
-  wc.on('did-fail-load', (_e, code, desc, url) => { if (code !== -3) log.warn(`Échec du chargement ${url} : ${desc}`); push(); });
+  wc.on('did-fail-load', (_e, code, desc, url) => { if (code !== -3) log.warn(`Failed to load ${url}: ${desc}`); push(); });
   // Les liens « nouvelle fenêtre » s'ouvrent dans l'aperçu
   wc.setWindowOpenHandler(({ url }) => {
     if (/^(https?|file):/i.test(url)) wc.loadURL(url);
@@ -54,7 +54,7 @@ function toUrl(target) {
 function open(target) {
   const url = toUrl(target);
   ensure().webContents.loadURL(url).catch((e) => log.warn(`${url} : ${e.message}`));
-  log.info(`Aperçu : ${url}`);
+  log.info(`Preview: ${url}`);
   send('preview:show', { url });
   return { ok: true, url };
 }

@@ -7,17 +7,17 @@ App.assist = (() => {
 
   const SUGGEST = {
     normal: [
-      ['message', 'Rédiger', 'Aide-moi à rédiger un message clair et poli pour '],
-      ['calculator', 'Calculer', 'Calcule précisément : '],
-      ['image', 'Analyser une image', 'Analyse cette image en détail (je la joins avec le +).']
+      ['message', 'Write', 'Help me write a clear, polite message to '],
+      ['calculator', 'Calculate', 'Calculate precisely: '],
+      ['image', 'Analyse an image', 'Analyse this image in detail (I\'m attaching it with the +).']
     ],
     traduction: [
-      ['globe', 'Exemple', 'Bonjour à tous, le serveur rouvre ce soir à 21 h avec plein de nouveautés !']
+      ['globe', 'Example', 'Hi everyone, the server reopens tonight at 9 pm with loads of new features!']
     ],
     discord: [
-      ['megaphone', 'Ouverture / mise à jour', 'Annonce la mise à jour 2.0 du serveur ce samedi à 21 h : nouveaux métiers, nouvelle map, corrections. Mentionne @everyone.'],
-      ['sparkle', 'Événement', 'Annonce un événement course de voitures dimanche 18 h, inscriptions dans le salon #courses, récompenses pour le top 3.'],
-      ['shield', 'Règlement', 'Écris une annonce pour rappeler les règles principales du serveur (fair-play, pas de freekill, respect du staff).']
+      ['megaphone', 'Opening / update', 'Announce the server\'s 2.0 update this Saturday at 9 pm: new jobs, new map, fixes. Mention @everyone.'],
+      ['sparkle', 'Event', 'Announce a car race event on Sunday at 6 pm, sign-ups in the #races channel, rewards for the top 3.'],
+      ['shield', 'Rules', 'Write an announcement reminding everyone of the main server rules (fair play, no freekill, respect the staff).']
     ]
   };
 
@@ -45,7 +45,7 @@ App.assist = (() => {
     }, [
       App.ic(a.icon || 'sparkle'),
       el('span', { class: 't' }, a.name),
-      el('button', { class: 'edit', title: 'Personnaliser', onclick: (e) => { e.stopPropagation(); edit(a.id); } }, App.ic('pencil'))
+      el('button', { class: 'edit', title: 'Customise', onclick: (e) => { e.stopPropagation(); edit(a.id); } }, App.ic('pencil'))
     ])));
   }
 
@@ -62,14 +62,14 @@ App.assist = (() => {
     const a = session?.assistant ? get(session.assistant) : null;
     const input = $('#input');
     if (a) {
-      input.placeholder = a.placeholder || `Écris à ${a.name}…`;
+      input.placeholder = a.placeholder || `Message ${a.name}…`;
       const pill = $('#profilePill');
       pill.classList.toggle('hidden', a.useProfile === false);
-      $('#profileLabel').textContent = 'Ma fiche';
-      pill.title = `${a.profileLabel || 'Fiche'} : ${String(a.profile || '').trim() ? 'prise en compte' : 'vide (clique le crayon de l\'assistant pour la remplir)'}`;
+      $('#profileLabel').textContent = 'My notes';
+      pill.title = `${a.profileLabel || 'Notes'} : ${String(a.profile || '').trim() ? 'used' : 'empty (click the assistant\'s pencil to fill it in)'}`;
       pill.classList.toggle('empty', !String(a.profile || '').trim());
     } else {
-      input.placeholder = App.chat.placeholder ? App.chat.placeholder() : 'Demande une modification, un script, un débogage… l\'agent agit directement sur ton serveur';
+      input.placeholder = App.chat.placeholder ? App.chat.placeholder() : 'Ask for a change, a script, a fix… the agent works directly on your files';
     }
     render();
   }
@@ -90,46 +90,46 @@ App.assist = (() => {
   async function edit(id) {
     const isNew = !id;
     const a = isNew
-      ? { id: `as_${Date.now().toString(36)}`, name: '', icon: 'sparkle', description: '', system: '', profile: '', profileLabel: 'À retenir sur moi', useProfile: true, placeholder: '' }
+      ? { id: `as_${Date.now().toString(36)}`, name: '', icon: 'sparkle', description: '', system: '', profile: '', profileLabel: 'About me', useProfile: true, placeholder: '' }
       : { ...get(id) };
     const f = {
-      name: el('input', { class: 'input', value: a.name, placeholder: 'Nom de l\'assistant' }),
-      description: el('input', { class: 'input', value: a.description || '', placeholder: 'À quoi il sert (affiché à l\'accueil)' }),
+      name: el('input', { class: 'input', value: a.name, placeholder: 'Assistant name' }),
+      description: el('input', { class: 'input', value: a.description || '', placeholder: 'What it\'s for (shown on the home screen)' }),
       icon: el('select', { class: 'select' }, ['sparkle', 'message', 'speaker', 'globe', 'megaphone', 'calculator', 'brain', 'image', 'book', 'zap', 'gamepad', 'shield', 'activity', 'pencil'].map((ic) => el('option', { value: ic, selected: ic === a.icon }, ic))),
-      system: el('textarea', { class: 'input', rows: 9, placeholder: 'Comment il doit se comporter, son expertise, le format de ses réponses…' }, a.system || ''),
-      profileLabel: el('input', { class: 'input', value: a.profileLabel || '', placeholder: 'Titre de la fiche (ex. Mes préférences)' }),
-      profile: el('textarea', { class: 'input', rows: 7, placeholder: 'Ce qu\'il doit toujours savoir sur toi' }, a.profile || ''),
+      system: el('textarea', { class: 'input', rows: 9, placeholder: 'How it should behave, its expertise, the format of its answers…' }, a.system || ''),
+      profileLabel: el('input', { class: 'input', value: a.profileLabel || '', placeholder: 'Notes title (e.g. My preferences)' }),
+      profile: el('textarea', { class: 'input', rows: 7, placeholder: 'What it should always know about you' }, a.profile || ''),
       useProfile: el('input', { type: 'checkbox', checked: a.useProfile !== false })
     };
     const row = (label, node, hint) => el('label', { class: 'as-field' }, [el('span', {}, label), node, hint ? el('small', {}, hint) : null]);
     const body = el('div', { class: 'as-editor' }, [
-      el('div', { class: 'as-row' }, [row('Nom', f.name), row('Icône', f.icon)]),
+      el('div', { class: 'as-row' }, [row('Name', f.name), row('Icon', f.icon)]),
       row('Description', f.description),
-      row('Instructions', f.system, 'Tu peux tout personnaliser. Les outils (calcul exact, analyse d\'image, recherche web, mémoire) sont ajoutés automatiquement.'),
-      row('Titre de la fiche', f.profileLabel),
-      row('Fiche à retenir', f.profile, 'Prise en compte à chaque message. L\'assistant la complète aussi tout seul quand tu lui annonces un changement (« j\'ai acheté… »).'),
-      el('label', { class: 'as-check' }, [f.useProfile, el('span', {}, 'Utiliser une fiche pour cet assistant (case « ' + 'Ma fiche' + ' » cochée par défaut dans la conversation)')])
+      row('Instructions', f.system, 'You can customise everything. Tools (exact maths, image analysis, web search, memory) are added automatically.'),
+      row('Notes title', f.profileLabel),
+      row('Notes to remember', f.profile, 'Used with every message. The assistant also updates them by itself when you tell it about a change (“I bought…”).'),
+      el('label', { class: 'as-check' }, [f.useProfile, el('span', {}, 'Use notes for this assistant (“ ' + 'My notes' + ' ” box ticked by default in the conversation)')])
     ]);
     const buttons = [];
-    if (!isNew) buttons.push({ label: a.builtin ? 'Réglages d\'origine' : 'Supprimer', class: 'ghost danger-text', value: 'del', icon: a.builtin ? 'refresh' : 'trash' });
-    buttons.push({ label: 'Annuler', class: 'ghost', value: null }, { label: 'Enregistrer', class: 'primary', value: 'save', icon: 'save' });
-    const res = await App.modal.open({ title: isNew ? 'Nouvel assistant' : `Personnaliser · ${a.name}`, icon: a.icon || 'sparkle', body, kind: 'wide', buttons });
+    if (!isNew) buttons.push({ label: a.builtin ? 'Restore defaults' : 'Delete', class: 'ghost danger-text', value: 'del', icon: a.builtin ? 'refresh' : 'trash' });
+    buttons.push({ label: 'Cancel', class: 'ghost', value: null }, { label: 'Save', class: 'primary', value: 'save', icon: 'save' });
+    const res = await App.modal.open({ title: isNew ? 'New assistant' : `Customise · ${a.name}`, icon: a.icon || 'sparkle', body, kind: 'wide', buttons });
     try {
       if (res === 'del') {
         if (a.builtin) await window.api.assistants.reset(a.id);
         else {
-          if (!(await App.modal.confirm({ title: 'Supprimer l\'assistant ?', icon: 'trash', body: el('p', {}, `« ${a.name} » sera supprimé (ses conversations restent).`), ok: 'Supprimer' }))) return;
+          if (!(await App.modal.confirm({ title: 'Delete the assistant?', icon: 'trash', body: el('p', {}, `“${a.name}” will be deleted (its conversations are kept).`), ok: 'Delete' }))) return;
           await window.api.assistants.remove(a.id);
         }
-        toast(a.builtin ? 'Réglages d\'origine rétablis (fiche conservée).' : 'Assistant supprimé.', 'ok');
+        toast(a.builtin ? 'Defaults restored (notes kept).' : 'Assistant deleted.', 'ok');
       } else if (res === 'save') {
         const name = f.name.value.trim();
-        if (!name) return toast('Donne un nom à l\'assistant.', 'warn');
+        if (!name) return toast('Give the assistant a name.', 'warn');
         await window.api.assistants.save({
-          ...a, name, icon: f.icon.value, description: f.description.value.trim(), system: f.system.value.trim() || 'Tu es un assistant utile. Réponds en français.',
+          ...a, name, icon: f.icon.value, description: f.description.value.trim(), system: f.system.value.trim() || 'You are a helpful assistant.',
           profileLabel: f.profileLabel.value.trim(), profile: f.profile.value, useProfile: f.useProfile.checked
         });
-        toast('Assistant enregistré.', 'ok');
+        toast('Assistant saved.', 'ok');
         if (isNew) { await refresh(); return open(a.id); }
       } else return;
       await refresh();

@@ -13,44 +13,44 @@ App.chat = (() => {
 
   const SUGGESTIONS = {
     '': [
-      ['file-code', 'Créer une ressource', 'Crée une ressource de garage adaptée à mon framework (menus, notifications, callbacks, target), avec fxmanifest, config.lua, client, server et SQL, puis ajoute-la au server.cfg.'],
-      ['shield-check', 'Audit de sécurité', 'Analyse les events réseau côté serveur de mes ressources zox_ et signale ceux qui ne valident pas source, distance, permission ou montant. Corrige les plus graves.'],
-      ['image', 'Icône du serveur', 'Vérifie la ligne load_server_icon de mon server.cfg et que l\'image fait bien 96x96.'],
-      ['alert', 'Corriger une erreur', 'Voici une erreur de ma console FXServer, trouve la cause dans les fichiers et corrige-la :\n\n']
+      ['file-code', 'Create a resource', 'Create a garage resource suited to my framework (menus, notifications, callbacks, target), with fxmanifest, config.lua, client, server and SQL, then add it to server.cfg.'],
+      ['shield-check', 'Security audit', 'Analyse the server-side network events of my zox_ resources and flag those that don\'t validate source, distance, permission or amount. Fix the most serious ones.'],
+      ['image', 'Server icon', 'Check the load_server_icon line in my server.cfg and that the image is 96x96.'],
+      ['alert', 'Fix an error', 'Here\'s an error from my FXServer console, find the cause in the files and fix it:\n\n']
     ],
     scripts: [
-      ['file-code', 'Nouvelle ressource', 'Crée une ressource de station de lavage : zone d\'interaction, prix configurable, paiement validé côté serveur, notification au joueur.'],
-      ['pencil', 'Modifier un script', 'Dans zox_ambulance, ajoute une commande /soin pour les EMS en service qui soigne le joueur le plus proche (distance vérifiée côté serveur).']
+      ['file-code', 'New resource', 'Create a car wash resource: interaction zone, configurable price, payment validated server-side, notification to the player.'],
+      ['pencil', 'Edit a script', 'In zox_ambulance, add a /heal command for on-duty EMS that heals the nearest player (distance checked server-side).']
     ],
     props: [
-      ['blocks', 'Props depuis SketchUp', 'Crée un props avec le fichier Téléchargements/Untitled.skp, nom : zox_meuble_test.'],
-      ['image', 'Props depuis OBJ / FBX / STL', 'Transforme ce modèle en props FiveM (je te le joins avec le +).']
+      ['blocks', 'Props from SketchUp', 'Create a props from the file Downloads/Untitled.skp, name: zox_furniture_test.'],
+      ['image', 'Props from OBJ / FBX / STL', 'Turn this model into a FiveM props (I\'m attaching it with the +).']
     ],
     mapping: [
-      ['compass', 'Ouvrir un bâtiment', 'Je veux ouvrir la porte d\'un bâtiment pour créer un intérieur. Dis-moi quels fichiers extraire avec CodeWalker.'],
-      ['layers', 'Intérieur derrière une porte', 'Crée un intérieur à pied (sans TP) derrière l\'ouverture que je vais te donner.']
+      ['compass', 'Open a building', 'I want to open a building\'s door to create an interior. Tell me which files to extract with CodeWalker.'],
+      ['layers', 'Interior behind a door', 'Create a walk-in interior (no teleport) behind the opening I\'ll give you.']
     ],
     vehicules: [
-      ['download', 'Importer un véhicule', 'Importe le véhicule de mon fichier Téléchargements (je te le joins avec le +).'],
-      ['shield', 'Retirer les marques', 'Importe ce véhicule en retirant les vraies marques (logos, noms) : je te le joins avec le +.']
+      ['download', 'Import a vehicle', 'Import the vehicle from my Downloads folder (I\'m attaching it with the +).'],
+      ['shield', 'Remove the brands', 'Import this vehicle and remove the real brands (logos, names): I\'m attaching it with the +.']
     ],
     '3d': [
-      ['blocks', 'Texte → 3D', 'Modélise en 3D un fauteuil club en cuir marron vieilli avec des pieds en bois.'],
-      ['image', 'Image → 3D', 'Transforme l\'objet principal de cette image en modèle 3D (je te la joins avec le +).']
+      ['blocks', 'Text → 3D', 'Model in 3D a club armchair in aged brown leather with wooden legs.'],
+      ['image', 'Image → 3D', 'Turn the main object of this image into a 3D model (I\'m attaching it with the +).']
     ],
     shell: [
-      ['layers', 'Garage 4 places', 'Crée un shell garage 4 places (14 x 12 m), entrée en jeu au point 215.8, -810.1, 30.7, cap 160.'],
-      ['layers', 'Laboratoire', 'Crée un shell labo de 14 x 10 m avec une cloison au milieu et une porte, entrée au point 1391.5, 3605.2, 38.9, cap 200.']
+      ['layers', '4-car garage', 'Create a 4-car garage shell (14 x 12 m), in-game entrance at 215.8, -810.1, 30.7, heading 160.'],
+      ['layers', 'Laboratory', 'Create a 14 x 10 m lab shell with a partition in the middle and a door, entrance at 1391.5, 3605.2, 38.9, heading 200.']
     ]
   };
   const PLACEHOLDER = {
-    '': 'Demande une modification, un script, un débogage… l\'agent agit directement sur ton serveur',
-    scripts: 'Scripts FiveM : décris la ressource à créer ou le script ZOX / ESX à modifier',
-    props: 'Props : joins un modèle 3D avec le + (.skp, .obj, .fbx, .stl, .glb…) ou donne son chemin',
-    mapping: 'Mapping : quel bâtiment ouvrir (adresse, coordonnées, ymap / IPL) et où placer l\'entrée ?',
-    shell: 'Shell : type (garage, maison, appartement, labo…), dimensions et point d\'entrée en jeu (x, y, z, cap)',
-    vehicules: 'Véhicules : joins l\'archive (.zip, .rar, dlc.rpf, .yft) avec le + ou glisse-la ici : l\'app la convertit et l\'installe',
-    '3d': '3D IA : décris un objet, ou joins une image avec le + : l\'IA modélise l\'objet principal en 3D (.glb texturé)'
+    '': 'Ask for a change, a script, a fix… the agent works directly on your files',
+    scripts: 'FiveM scripts: describe the resource to create or the ZOX / ESX script to change',
+    props: 'Props: attach a 3D model with the + (.skp, .obj, .fbx, .stl, .glb…) or give its path',
+    mapping: 'Mapping: which building to open (address, coordinates, ymap / IPL) and where to put the entrance?',
+    shell: 'Shell: type (garage, house, apartment, lab…), size and in-game entrance point (x, y, z, heading)',
+    vehicules: 'Vehicles: attach the archive (.zip, .rar, dlc.rpf, .yft) with the + or drop it here: the app converts and installs it',
+    '3d': 'AI 3D: describe an object, or attach an image with the +: the AI models the main object in 3D (textured .glb)'
   };
 
   const TOOL_ICON = {
@@ -69,7 +69,7 @@ App.chat = (() => {
     // chaque conversation appartient à un espace : « code » (agent) ou « chat » (assistant)
     const space = extra.space || (extra.parentId ? 'code' : App.state.space || 'code');
     const assistant = space === 'chat' ? (extra.assistant || App.state.assistant || 'normal') : null;
-    return { id: uid(), title: 'Nouvelle session', createdAt: Date.now(), updatedAt: Date.now(), mode: App.state.mode, messages: [], results: [], ...extra, space, assistant };
+    return { id: uid(), title: 'New session', createdAt: Date.now(), updatedAt: Date.now(), mode: App.state.mode, messages: [], results: [], ...extra, space, assistant };
   };
 
   // changer de chat n'arrête plus la génération : elle continue en arrière-plan
@@ -111,7 +111,7 @@ App.chat = (() => {
       App.atelier?.show(session);
       if (session.context) App.panel.setContext(session.context.used, session.context.size, session.context.max);
       else App.panel.resetContext();
-    } catch (e) { toast(`Session illisible : ${cleanErr(e)}`, 'err'); }
+    } catch (e) { toast(`Unreadable session: ${cleanErr(e)}`, 'err'); }
   }
 
   async function persist(s = session) {
@@ -144,7 +144,7 @@ App.chat = (() => {
     if (bare !== -1) t = t.slice(0, bare);
     t = t.replace(/<(t(o(o(l)?)?)?)?$/i, '').replace(/<\/?tool_result[\s\S]*$/i, '');
     // fausse liste d'actions imitée par le modèle (anciennes conversations) : jamais affichée
-    t = t.replace(/\[?Actions effectuées\s*:[^\]\n]*\]?/gi, '').replace(/\(Note de l'application[^)]*\)/gi, '');
+    t = t.replace(/\[?(Actions effectuées|Actions (taken|done|performed))\s*:[^\]\n]*\]?/gi, '').replace(/\((Note de l'application|Note from the app)[^)]*\)/gi, '');
     // bloc ```json d'appel d'outil ({"name": …, "args": …} / {"path": …} / {"files": …}) : jamais affiché
     t = t.replace(/```(?:json)?[ \t]*\n\s*\{[\s\S]*?\}\s*(```|$)/gi, (b) => (/"(name|tool|args|arguments|path|files|url|command|source)"\s*:/.test(b) ? '' : b));
     if (final && ((t.match(/```/g) || []).length % 2) === 1) {
@@ -160,7 +160,7 @@ App.chat = (() => {
    * (même en cours d'écriture) sont retirés de l'affichage, sauf si l'utilisateur a demandé à voir du code.
    * Les phrases d'annonce orphelines (« Voici les fichiers : », « 1. **index.html** ») partent avec.
    */
-  const WANTS_CODE = /(montre|affiche|donne|colle|[ée]cris|envoie)[- ]?(moi)?\s.{0,25}\b(code|script|fichier)\b|exemple de code|dans le chat|en texte/i;
+  const WANTS_CODE = /(montre|affiche|donne|colle|[ée]cris|envoie)[- ]?(moi)?\s.{0,25}\b(code|script|fichier)\b|exemple de code|dans le chat|en texte|\b(show|give|paste|write|send)( me)?\b.{0,25}\b(code|script|file)\b|code (example|sample)|in the chat|as text/i;
   const FILE_RE = /\b[\w-]+\.(html?|css|js|lua|json|sql|py|ts|md)\b/i;
   function stripCode(t, live) {
     // lignes « (suite de la tâche) », « (vérification) » : bruit interne, jamais affiché
@@ -171,7 +171,7 @@ App.chat = (() => {
       const f = t.indexOf('```');
       if (f !== -1) {
         const paras = t.slice(0, f).split(/\n\s*\n/);
-        while (paras.length && (/:\s*$/.test(paras[paras.length - 1].trim()) || paras[paras.length - 1].trim().length < 90 && FILE_RE.test(paras[paras.length - 1]) || /voici|ci-dessous|exemple de (fichier|code)/i.test(paras[paras.length - 1]))) paras.pop();
+        while (paras.length && (/:\s*$/.test(paras[paras.length - 1].trim()) || paras[paras.length - 1].trim().length < 90 && FILE_RE.test(paras[paras.length - 1]) || /voici|ci-dessous|exemple de (fichier|code)|here (is|are)|below|example (file|code)/i.test(paras[paras.length - 1]))) paras.pop();
         return paras.join('\n\n').trim();
       }
     }
@@ -207,11 +207,11 @@ App.chat = (() => {
   function renderAll() {
     const box = $('#messages');
     const asName = session.assistant && App.assist ? App.assist.get(session.assistant)?.name : '';
-    $('#chatTitle').textContent = session.parentId ? `${session.title} (sous-session)` : asName && session.title === 'Nouvelle session' ? asName : session.title;
+    $('#chatTitle').textContent = session.parentId ? `${session.title} (sub-session)` : asName && session.title === 'New session' ? asName : session.title;
     if (!session.messages.length) return box.replaceChildren(session.assistant && App.assist ? App.assist.welcome(session) : welcome());
     const run = runOf();
     const thread = el('div', { class: 'thread' }, [
-      session.parentId ? el('button', { class: 'back-parent', onclick: () => load(session.parentId) }, [App.ic('arrow-left'), 'Retour à la session principale']) : null,
+      session.parentId ? el('button', { class: 'back-parent', onclick: () => load(session.parentId) }, [App.ic('arrow-left'), 'Back to the main session']) : null,
       ...session.messages.map((m) => {
         if (run && m === run.msg) {
           // réponse encore en génération : nœud vivant rattaché au run
@@ -234,15 +234,15 @@ App.chat = (() => {
 
   function welcome() {
     const fm = App.state.fivem || '';
-    const titles = { '': 'Que fait-on sur le serveur ?', scripts: 'FiveM · Scripts', props: 'FiveM · Props', mapping: 'FiveM · Mapping', shell: 'FiveM · Shell', vehicules: 'FiveM · Véhicules', '3d': 'Modélisation 3D par IA' };
+    const titles = { '': 'What shall we build today?', scripts: 'FiveM · Scripts', props: 'FiveM · Props', mapping: 'FiveM · Mapping', shell: 'FiveM · Shell', vehicules: 'FiveM · Vehicles', '3d': 'AI 3D modelling' };
     const sub = {
-      '': 'L\'agent lit, cherche, modifie tes fichiers et lance des commandes lui-même, sous contrôle du garde-fou. Il connaît la documentation de ta base.',
-      scripts: 'Ressources ZOX / ESX complètes : fxmanifest, config, client, serveur sécurisé, SQL, ajout au server.cfg.',
-      props: 'Un modèle 3D (.skp, .obj, .fbx, .stl, .glb, .ply, .dae, .blend) devient un props FiveM streamé, avec collision, dans zox_props.',
-      mapping: 'Ouvre un bâtiment GTA (rectangles d\'entrée découpés dans le modèle et les collisions) puis crée son intérieur.',
-      shell: 'Intérieur sur mesure posé sous la map (garage, maison, appartement, labo…), accès par TP depuis le point d\'entrée.',
-      vehicules: 'Add-on, DLC solo (dlc.rpf) ou remplacement : l\'app lit l\'archive, convertit en add-on FiveM (sons et pièces de tuning compris), propose de retirer les vraies marques, puis l\'installe dans zox_vehicules.',
-      '3d': 'Texte → 3D ou image → 3D, en local sur ta carte graphique (Hunyuan3D-2) : forme détaillée + texture peinte, fichier .glb prêt pour Blender ou un props FiveM.'
+      '': 'The agent reads, searches and edits your files and runs commands itself, under the safeguard\'s control. It knows your base\'s documentation.',
+      scripts: 'Complete ZOX / ESX resources: fxmanifest, config, client, secured server, SQL, added to server.cfg.',
+      props: 'A 3D model (.skp, .obj, .fbx, .stl, .glb, .ply, .dae, .blend) becomes a streamed FiveM props, with collision, in zox_props.',
+      mapping: 'Opens a GTA building (entrance rectangles cut into the model and the collisions) then creates its interior.',
+      shell: 'Custom interior placed under the map (garage, house, apartment, lab…), reached by teleport from the entrance point.',
+      vehicules: 'Add-on, single-player DLC (dlc.rpf) or replace: the app reads the archive, converts it to a FiveM add-on (sounds and tuning parts included), offers to remove the real brands, then installs it in zox_vehicules.',
+      '3d': 'Text → 3D or image → 3D, locally on your graphics card (Hunyuan3D-2, or TripoSR): detailed shape + painted texture, a .glb file ready for Blender or a FiveM props.'
     };
     return el('div', { class: 'welcome' }, [
       el('div', { class: 'mark' }),
@@ -258,12 +258,12 @@ App.chat = (() => {
     if (m.role === 'user') {
       return el('div', { class: 'msg user' }, [
         m.fivem ? el('div', { class: 'msg-tag' }, [App.ic('gamepad'), `FiveM · ${m.fivem}`]) : null,
-        m.thumbs?.length ? el('div', { class: 'msg-thumbs' }, m.thumbs.map((t) => el('img', { src: t, alt: '', onclick: () => App.modal.alert({ title: 'Image jointe', icon: 'image', body: el('img', { src: t, class: 'shot' }) }) }))) : null,
+        m.thumbs?.length ? el('div', { class: 'msg-thumbs' }, m.thumbs.map((t) => el('img', { src: t, alt: '', onclick: () => App.modal.alert({ title: 'Attached image', icon: 'image', body: el('img', { src: t, class: 'shot' }) }) }))) : null,
         el('div', { class: 'bubble' }, m.display ?? m.content),
         m.attachments?.length ? el('div', { class: 'att-list' }, m.attachments.map((a) => el('span', { class: 'att' }, [App.ic('paperclip'), a]))) : null,
         el('div', { class: 'msg-actions' }, [
-          ib('copy', 'Copier', () => copy(m.display ?? m.content)),
-          ib('pencil', 'Rééditer', () => { $('#input').value = m.display ?? m.content; autoGrow(); $('#input').focus(); })
+          ib('copy', 'Copy', () => copy(m.display ?? m.content)),
+          ib('pencil', 'Edit again', () => { $('#input').value = m.display ?? m.content; autoGrow(); $('#input').focus(); })
         ])
       ]);
     }
@@ -276,49 +276,49 @@ App.chat = (() => {
     const count = (names) => calls.filter((c) => names.includes(c.name)).length;
     const parts = [];
     const add = (n, one, many) => { if (n) parts.push(n === 1 ? one : many.replace('#', n)); };
-    add(count(['read_file']), 'lu 1 fichier', 'lu # fichiers');
-    add(count(['list_dir']), 'listé 1 dossier', 'listé # dossiers');
-    add(count(['search_files']), 'recherché dans le code', 'recherché # fois');
-    add(count(['read_docs']), 'consulté la doc', 'consulté la doc # fois');
-    add(count(['edit_file', 'write_file']), 'modifié 1 fichier', 'modifié # fichiers');
-    add(count(['copy_file']), 'copié 1 fichier', 'copié # fichiers');
-    add(count(['resize_image']), 'traité 1 image', 'traité # images');
-    add(count(['set_server_icon']), 'changé l\'icône du serveur', 'changé l\'icône # fois');
-    add(count(['run_powershell']), 'exécuté 1 commande', 'exécuté # commandes');
-    add(count(['web_search', 'fetch_url']), 'consulté le web', 'consulté le web # fois');
-    add(count(['fivem_create_resource']), 'créé 1 ressource', 'créé # ressources');
-    add(count(['fivem_create_prop']), 'créé 1 props', 'créé # props');
-    add(count(['open_path']), 'ouvert 1 dossier', 'ouvert # éléments');
-    add(count(['download_file']), 'téléchargé 1 fichier', 'téléchargé # fichiers');
-    add(count(['extract_archive']), 'extrait 1 archive', 'extrait # archives');
-    add(count(['start_program']), 'lancé 1 programme', 'lancé # programmes');
-    add(count(['check_url']), 'vérifié 1 adresse', 'vérifié # adresses');
-    add(count(['page_screenshot']), 'capturé 1 page', 'capturé # pages');
-    add(count(['fivem_check_prop']), 'diagnostiqué 1 props', 'diagnostiqué # props');
-    add(count(['fivem_create_shell']), 'créé 1 shell', 'créé # shells');
-    add(count(['fivem_open_building']), 'ouvert 1 bâtiment', 'ouvert # bâtiments');
-    add(count(['delegate']), 'lancé 1 sous-session', 'lancé # sous-sessions');
-    add(count(['create_web_project']), 'créé 1 page web', 'créé # pages web');
-    add(count(['analyze_image']), 'analysé 1 image', 'analysé # images');
-    add(count(['screen_look', 'screen_list']), 'regardé l\'écran', 'regardé l\'écran # fois');
-    add(count(['screen_find']), 'cherché à l\'écran', 'cherché à l\'écran # fois');
-    add(count(['screen_click', 'mouse_click', 'mouse_move', 'mouse_drag', 'mouse_scroll']), 'utilisé la souris', 'utilisé la souris # fois');
-    add(count(['key_type', 'key_press']), 'utilisé le clavier', 'utilisé le clavier # fois');
-    add(count(['preview']), 'ouvert l\'aperçu', 'ouvert l\'aperçu # fois');
-    add(count(['calculate']), 'calculé', 'calculé # fois');
-    add(count(['fivem_vehicle_analyze']), 'analysé 1 véhicule', 'analysé # véhicules');
-    add(count(['fivem_vehicle_import']), 'importé 1 véhicule', 'importé # véhicules');
-    add(count(['remember']), 'mis à jour ta fiche', 'mis à jour ta fiche # fois');
-    add(count(['generate_image']), 'généré 1 image', 'généré # images');
-    add(count(['generate_texture']), 'généré 1 texture', 'généré # textures');
-    add(count(['edit_image']), 'retouché 1 image', 'retouché # images');
-    add(count(['remove_background']), 'détouré 1 image', 'détouré # images');
-    add(count(['check_files']), 'vérifié le code', 'vérifié le code # fois');
-    add(count(['atelier']), 'dessiné dans l\'Atelier', 'dessiné # fois dans l\'Atelier');
+    add(count(['read_file']), 'read 1 file', 'read # files');
+    add(count(['list_dir']), 'listed 1 folder', 'listed # folders');
+    add(count(['search_files']), 'searched the code', 'searched # times');
+    add(count(['read_docs']), 'checked the docs', 'checked the docs # times');
+    add(count(['edit_file', 'write_file']), 'edited 1 file', 'edited # files');
+    add(count(['copy_file']), 'copied 1 file', 'copied # files');
+    add(count(['resize_image']), 'processed 1 image', 'processed # images');
+    add(count(['set_server_icon']), 'changed the server icon', 'changed the icon # times');
+    add(count(['run_powershell']), 'ran 1 command', 'ran # commands');
+    add(count(['web_search', 'fetch_url']), 'browsed the web', 'browsed the web # times');
+    add(count(['fivem_create_resource']), 'created 1 resource', 'created # resources');
+    add(count(['fivem_create_prop']), 'created 1 props', 'created # props');
+    add(count(['open_path']), 'opened 1 folder', 'opened # items');
+    add(count(['download_file']), 'downloaded 1 file', 'downloaded # files');
+    add(count(['extract_archive']), 'extracted 1 archive', 'extracted # archives');
+    add(count(['start_program']), 'started 1 program', 'started # programs');
+    add(count(['check_url']), 'checked 1 address', 'checked # addresses');
+    add(count(['page_screenshot']), 'captured 1 page', 'captured # pages');
+    add(count(['fivem_check_prop']), 'diagnosed 1 props', 'diagnosed # props');
+    add(count(['fivem_create_shell']), 'created 1 shell', 'created # shells');
+    add(count(['fivem_open_building']), 'opened 1 building', 'opened # buildings');
+    add(count(['delegate']), 'started 1 sub-session', 'started # sub-sessions');
+    add(count(['create_web_project']), 'created 1 web page', 'created # web pages');
+    add(count(['analyze_image']), 'analysed 1 image', 'analysed # images');
+    add(count(['screen_look', 'screen_list']), 'looked at the screen', 'looked at the screen # times');
+    add(count(['screen_find']), 'searched the screen', 'searched the screen # times');
+    add(count(['screen_click', 'mouse_click', 'mouse_move', 'mouse_drag', 'mouse_scroll']), 'used the mouse', 'used the mouse # times');
+    add(count(['key_type', 'key_press']), 'used the keyboard', 'used the keyboard # times');
+    add(count(['preview']), 'opened the preview', 'opened the preview # times');
+    add(count(['calculate']), 'calculated', 'calculated # times');
+    add(count(['fivem_vehicle_analyze']), 'analysed 1 vehicle', 'analysed # vehicles');
+    add(count(['fivem_vehicle_import']), 'imported 1 vehicle', 'imported # vehicles');
+    add(count(['remember']), 'updated your notes', 'updated your notes # times');
+    add(count(['generate_image']), 'generated 1 image', 'generated # images');
+    add(count(['generate_texture']), 'generated 1 texture', 'generated # textures');
+    add(count(['edit_image']), 'retouched 1 image', 'retouched # images');
+    add(count(['remove_background']), 'cut out 1 image', 'cut out # images');
+    add(count(['check_files']), 'checked the code', 'checked the code # times');
+    add(count(['atelier']), 'drew in the Atelier', 'drew # times in the Atelier');
     const failed = calls.filter((c) => c.ok === false).length;
     let s = parts.join(', ') || 'actions';
     s = s.charAt(0).toUpperCase() + s.slice(1);
-    if (failed) s += `, ${failed} a échoué`;
+    if (failed) s += `, ${failed} failed`;
     return s;
   }
 
@@ -342,8 +342,8 @@ App.chat = (() => {
     ]);
     const list = el('div', { class: 'tools-list' }, part.calls.map((c) => {
       const row = el('div', { class: `tool${c.open ? ' open' : ''}` });
-      const st = c.ok === undefined ? (live ? el('span', { class: 'spin' }) : el('span', { class: 'st' }, 'interrompu'))
-        : el('span', { class: `st ${c.ok ? 'ok' : 'err'}` }, c.summary || (c.ok ? 'ok' : 'échec'));
+      const st = c.ok === undefined ? (live ? el('span', { class: 'spin' }) : el('span', { class: 'st' }, 'interrupted'))
+        : el('span', { class: `st ${c.ok ? 'ok' : 'err'}` }, c.summary || (c.ok ? 'ok' : 'failed'));
       row.append(
         el('div', { class: 'tool-row', onclick: () => { c.open = !c.open; row.classList.toggle('open', c.open); } }, [
           App.ic(TOOL_ICON[c.name] || 'zap'), el('span', { class: 'lbl' }, c.label || c.name), el('span', { class: 'tgt', title: c.target }, c.target || ''), st
@@ -356,8 +356,8 @@ App.chat = (() => {
     // aperçus produits par les outils (rendu d'un props…) : toujours visibles
     const imgs = part.calls.filter((c) => c.image);
     if (imgs.length) wrap.append(el('div', { class: 'tool-images' }, imgs.map((c) => el('figure', {}, [
-      el('img', { src: c.image, alt: '', onclick: () => App.modal.alert({ title: c.target || 'Aperçu', icon: 'image', body: el('img', { src: c.image, class: 'shot' }) }) }),
-      el('figcaption', {}, `Aperçu · ${c.target || c.label}`)
+      el('img', { src: c.image, alt: '', onclick: () => App.modal.alert({ title: c.target || 'Preview', icon: 'image', body: el('img', { src: c.image, class: 'shot' }) }) }),
+      el('figcaption', {}, `Preview · ${c.target || c.label}`)
     ]))));
     return wrap;
   }
@@ -366,7 +366,7 @@ App.chat = (() => {
     return el('div', {}, p.items.map((it) => el('details', { class: 'vision', open: live && it.status === 'run' }, [
       el('summary', {}, [
         it.status === 'run' && live ? el('span', { class: 'spin' }) : App.ic(it.status === 'err' ? 'alert' : 'eye'),
-        `${it.status === 'run' ? 'Analyse de l\'image' : it.status === 'err' ? 'Analyse impossible' : 'Ce que l\'IA voit dans l\'image'} « ${it.name} »`
+        `${it.status === 'run' ? 'Image analysis' : it.status === 'err' ? 'Analysis failed' : 'What the AI sees in the image'} « ${it.name} »`
       ]),
       it.text ? el('div', { class: 'think-body' }, it.text) : null
     ])));
@@ -385,9 +385,9 @@ App.chat = (() => {
     const state = p.status === 'run' ? el('span', { class: 'spin' }) : App.ic(p.status === 'ok' ? 'check-circle' : 'alert', p.status === 'ok' ? 'ok' : 'err');
     return el('div', { class: 'sub-card' }, [
       App.ic('git-branch'),
-      el('div', { class: 'sub-main' }, [el('b', {}, p.title), el('span', {}, p.status === 'run' ? (p.stage || 'En cours…') : (p.summary || '').slice(0, 140))]),
+      el('div', { class: 'sub-main' }, [el('b', {}, p.title), el('span', {}, p.status === 'run' ? (p.stage || 'Working…') : (p.summary || '').slice(0, 140))]),
       state,
-      p.childId ? el('button', { class: 'btn sm ghost', onclick: () => load(p.childId) }, [App.ic('external-link'), el('span', {}, 'Ouvrir')]) : null
+      p.childId ? el('button', { class: 'btn sm ghost', onclick: () => load(p.childId) }, [App.ic('external-link'), el('span', {}, 'Open')]) : null
     ]);
   }
 
@@ -415,7 +415,7 @@ App.chat = (() => {
         field,
         el('div', { class: 'cc-actions' }, [
           el('button', { class: 'btn sm ghost', onclick: () => decide(false) }, el('span', {}, p.no || 'Non')),
-          el('button', { class: 'btn sm primary', onclick: () => decide(true) }, [App.ic('check'), el('span', {}, p.yes || 'Oui')])
+          el('button', { class: 'btn sm primary', onclick: () => decide(true) }, [App.ic('check'), el('span', {}, p.yes || 'Yes')])
         ])
       );
       return card;
@@ -428,7 +428,7 @@ App.chat = (() => {
       body.push(diffView(p.diff.old, p.diff.new, p.diff.file || p.title));
     } else if (p.body) body.push(el('pre', {}, p.body));
     if (p.reasons?.length) body.push(el('ul', {}, p.reasons.map((r) => el('li', {}, r))));
-    if (p.level !== 'critical' || p.tool !== 'run_powershell') body.push(el('div', { class: 'cc-note' }, [App.ic('history'), 'Sauvegarde automatique avant modification : restauration possible en un clic.']));
+    if (p.level !== 'critical' || p.tool !== 'run_powershell') body.push(el('div', { class: 'cc-note' }, [App.ic('history'), 'Automatic backup before editing: one-click restore.']));
     const title = `${p.sub ? `[${p.sub}] ` : ''}${p.title}`;
     const decide = (v, always) => {
       if (p.decided !== undefined && p.decided !== null) return;
@@ -440,7 +440,7 @@ App.chat = (() => {
       }
       window.api.agent.reply(p.id, v);
       card.classList.add('done', 'collapsed');
-      card.querySelector('.cc-title span').textContent = `${v ? 'Autorisé' : 'Refusé'} — ${title}`;
+      card.querySelector('.cc-title span').textContent = `${v ? 'Allowed' : 'Denied'} — ${title}`;
     };
     // action déjà décidée : une ligne compacte (« Écrire main.lua +42 −0 ») qu'on déplie au clic, comme dans Claude Code
     const lines = (t) => (t ? String(t).split('\n').length : 0);
@@ -448,7 +448,7 @@ App.chat = (() => {
     const stats = dv ? [Number(dv.dataset.add), Number(dv.dataset.del)] : p.diff ? [lines(p.diff.new), lines(p.diff.old)] : p.body && p.tool !== 'run_powershell' ? [lines(p.body), 0] : null;
     const titleRow = el('div', { class: 'cc-title', onclick: () => { if (card.classList.contains('done')) card.classList.toggle('collapsed'); } }, [
       App.ic(danger ? 'alert' : p.decided === false ? 'x' : p.decided === true ? 'check' : 'shield'),
-      el('span', { class: 'cc-name' }, p.decided === true ? title : p.decided === false ? `Refusé — ${title}` : `Attention : ${title}`),
+      el('span', { class: 'cc-name' }, p.decided === true ? title : p.decided === false ? `Denied — ${title}` : `Warning: ${title}`),
       stats ? el('span', { class: 'cc-stats' }, [el('i', { class: 'add' }, `+${stats[0]}`), el('i', { class: 'del' }, `−${stats[1]}`)]) : null,
       el('span', { class: 'cc-chev' }, App.ic('chevron-down'))
     ]);
@@ -457,9 +457,9 @@ App.chat = (() => {
       titleRow,
       ...body,
       el('div', { class: 'cc-actions' }, [
-        el('button', { class: 'btn sm ghost', onclick: () => decide(false) }, [App.ic('x'), el('span', {}, 'Refuser')]),
-        danger ? null : el('button', { class: 'btn sm', onclick: () => decide(true, true) }, el('span', {}, 'Toujours autoriser')),
-        el('button', { class: 'btn sm primary', onclick: () => decide(true) }, [App.ic('check'), el('span', {}, 'Autoriser')])
+        el('button', { class: 'btn sm ghost', onclick: () => decide(false) }, [App.ic('x'), el('span', {}, 'Deny')]),
+        danger ? null : el('button', { class: 'btn sm', onclick: () => decide(true, true) }, el('span', {}, 'Always allow')),
+        el('button', { class: 'btn sm primary', onclick: () => decide(true) }, [App.ic('check'), el('span', {}, 'Allow')])
       ])
     );
     return card;
@@ -492,7 +492,7 @@ App.chat = (() => {
     const keep = ops.map((o, k) => o[0] !== '=' || ops.slice(Math.max(0, k - 3), k + 4).some((x) => x[0] !== '='));
     const rows = [];
     let skipped = 0;
-    const flush = () => { if (skipped) { rows.push(el('div', { class: 'dl gap' }, [el('span', { class: 'n' }), el('span', { class: 'n' }), el('span', { class: 's' }, '⋯'), el('span', { class: 'c' }, `${skipped} ligne${skipped > 1 ? 's' : ''} inchangée${skipped > 1 ? 's' : ''}`)])); skipped = 0; } };
+    const flush = () => { if (skipped) { rows.push(el('div', { class: 'dl gap' }, [el('span', { class: 'n' }), el('span', { class: 'n' }), el('span', { class: 's' }, '⋯'), el('span', { class: 'c' }, `${skipped} unchanged line${skipped > 1 ? 's' : ''}`)])); skipped = 0; } };
     ops.forEach((o, k) => {
       if (!keep[k]) { skipped++; return; }
       flush();
@@ -501,7 +501,7 @@ App.chat = (() => {
     });
     flush();
     const add = ops.filter((o) => o[0] === '+').length, del = ops.filter((o) => o[0] === '-').length;
-    const name = String(file || '').replace(/^(Modifier|Écrire|Créer)\s+/i, '');
+    const name = String(file || '').replace(/^(Modifier|Écrire|Créer|Edit|Write|Create)\s+/i, '');
     return el('div', { class: 'diff', 'data-add': add, 'data-del': del }, [
       el('div', { class: 'diff-head' }, [App.ic('file-code'), el('span', { class: 'f' }, name || 'modification'), el('span', { class: 'add' }, `+${add}`), el('span', { class: 'del' }, `−${del}`)]),
       el('div', { class: 'diff-body' }, rows)
@@ -517,9 +517,9 @@ App.chat = (() => {
     updateHint();
     const steps = (m.parts || []).filter((p) => p.type === 'plan').pop()?.items || [];
     send([
-      'Exécute maintenant le plan ci-dessus : modifie réellement les fichiers (edit_file / write_file), étape par étape, en mettant à jour update_plan au fur et à mesure.',
-      steps.length ? `Étapes validées :\n${steps.map((s, i) => `${i + 1}. ${s.content}`).join('\n')}` : '',
-      'Pas de schéma ni d\'Atelier : le résultat attendu, ce sont les fichiers modifiés. Vérifie-les avec check_files à la fin.'
+      'Now carry out the plan above: actually edit the files (edit_file / write_file), step by step, updating update_plan as you go.',
+      steps.length ? `Approved steps:\n${steps.map((s, i) => `${i + 1}. ${s.content}`).join('\n')}` : '',
+      'No diagram and no Atelier: the expected result is the edited files. Check them with check_files at the end.'
     ].filter(Boolean).join('\n\n'));
   }
 
@@ -528,25 +528,25 @@ App.chat = (() => {
     const list = el('ul', { class: 'restore-files hidden' }, (m.changed || []).map((f) => el('li', { title: f }, f)));
     return el('div', { class: `restore-bar${m.restored ? ' done' : ''}` }, [
       App.ic(m.restored ? 'history' : 'shield-check'),
-      el('span', {}, m.restored ? `Modifications annulées (${n} fichier(s) restauré(s))` : `${n} fichier(s) modifié(s) · sauvegarde conservée`),
+      el('span', {}, m.restored ? `Changes undone (${n} file(s) restored)` : `${n} file(s) changed · backup kept`),
       el('div', { class: 'spacer' }),
-      el('button', { class: 'btn sm ghost', onclick: () => list.classList.toggle('hidden') }, el('span', {}, 'Voir')),
-      m.restored ? null : el('button', { class: 'btn sm', onclick: () => restore(m) }, [App.ic('history'), el('span', {}, 'Restaurer')]),
+      el('button', { class: 'btn sm ghost', onclick: () => list.classList.toggle('hidden') }, el('span', {}, 'View')),
+      m.restored ? null : el('button', { class: 'btn sm', onclick: () => restore(m) }, [App.ic('history'), el('span', {}, 'Restore')]),
       list
     ]);
   }
 
   async function restore(m) {
     const ok = await App.modal.confirm({
-      title: 'Restaurer l\'état d\'avant cette réponse ?', icon: 'history',
-      body: el('div', {}, [el('p', {}, 'Ces fichiers reviendront à leur version d\'origine (les fichiers créés par l\'agent seront supprimés) :'), el('pre', {}, (m.changed || []).join('\n'))]),
-      ok: 'Restaurer', okClass: 'primary'
+      title: 'Restore the state from before this answer?', icon: 'history',
+      body: el('div', {}, [el('p', {}, 'These files will go back to their original version (files created by the agent will be deleted):'), el('pre', {}, (m.changed || []).join('\n'))]),
+      ok: 'Restore', okClass: 'primary'
     });
     if (!ok) return;
     try {
       const r = await window.api.checkpoints.restore(m.checkpoint);
       m.restored = true;
-      toast(`${r.files.length} fichier(s) restauré(s)`, 'ok');
+      toast(`${r.files.length} file(s) restored`, 'ok');
       renderAll();
       await persist();
     } catch (e) { toast(cleanErr(e), 'err', 7000); }
@@ -562,11 +562,11 @@ App.chat = (() => {
     const add = (key, make) => out.push([key, make]);
     if (m.web && (m.web.sources.length || m.web.queries.length)) {
       add(`web:${m.web.sources.length}:${m.web.queries.join('|')}`, () => el('details', { class: 'websrc' }, [
-        el('summary', {}, [App.ic('globe'), `${m.web.sources.length} source(s) web${m.web.queries.length ? ' — ' + m.web.queries.join(', ') : ''}`]),
+        el('summary', {}, [App.ic('globe'), `${m.web.sources.length} web source(s)${m.web.queries.length ? ' — ' + m.web.queries.join(', ') : ''}`]),
         el('ol', {}, m.web.sources.map((s) => el('li', {}, el('a', { href: s.url, target: '_blank', title: s.url }, s.title || s.url))))
       ]));
     }
-    if (m.draft) add(`draft:${m.draft.length}`, () => el('details', { class: 'draft' }, [el('summary', {}, [App.ic('compass'), `Pré-analyse (${m.draftModel || 'modèle léger'})`]), el('div', { class: 'think-body' }, m.draft)]));
+    if (m.draft) add(`draft:${m.draft.length}`, () => el('details', { class: 'draft' }, [el('summary', {}, [App.ic('compass'), `Pre-analysis (${m.draftModel || 'light model'})`]), el('div', { class: 'think-body' }, m.draft)]));
 
     const parts = m.parts || [{ type: 'text', raw: m.content || '' }];
     // mode « chat seul » sans aucune action : le code est la réponse, on le garde
@@ -586,7 +586,7 @@ App.chat = (() => {
         if (asg) answer = answer.replace(/\$([^$\n]{1,80}?)\$/g, (m0, x) => (/\\|Ω/.test(x) || /^[\d\s.,+\-*/=()^×≈]+$/.test(x) ? x.replace(/\\Omega/g, 'Ω').replace(/\\(,|;|:|!|quad)/g, ' ').replace(/\\times/g, '×').replace(/\\cdot/g, '·').replace(/\\approx/g, '≈').replace(/\\(?:text|mathrm)\{([^}]*)\}/g, '$1').replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)').replace(/\\[a-zA-Z]+/g, '').replace(/[{}]/g, '') : m0));
         if (asg?.format === 'block' && !live && answer.trim() && !/```/.test(answer)) answer = '```text\n' + answer.trim() + '\n```';
         const allThinking = i === 0 ? [m.thinking, thinking].filter(Boolean).join('\n') : thinking;
-        if (allThinking.trim()) add(`think:${i}:${allThinking.length}`, () => el('details', { class: 'think' }, [el('summary', {}, [App.ic('sparkle'), 'Réflexion du modèle']), el('div', { class: 'think-body' }, allThinking.trim())]));
+        if (allThinking.trim()) add(`think:${i}:${allThinking.length}`, () => el('details', { class: 'think' }, [el('summary', {}, [App.ic('sparkle'), 'Model reasoning']), el('div', { class: 'think-body' }, allThinking.trim())]));
         if (answer.trim()) {
           add(`md:${i}:${live ? 1 : 0}:${answer}`, () => {
             const md = el('div', { class: 'md', html: App.md.render(answer) });
@@ -603,7 +603,7 @@ App.chat = (() => {
       else if (p.type === 'sub') add(`sub:${i}:${p.status}:${p.stage || ''}:${p.summary || ''}`, () => subNode(p));
       else if (p.type === 'steer') add(`steer:${i}:${p.pending ? 1 : 0}`, () => el('div', { class: `steer-note${p.pending ? ' pending' : ''}` }, [
         App.ic(p.pending ? 'hourglass' : 'check'),
-        el('span', { class: 'sn-l' }, p.pending ? 'Indication envoyée' : 'Indication prise en compte'),
+        el('span', { class: 'sn-l' }, p.pending ? 'Hint sent' : 'Hint taken into account'),
         el('span', { class: 'sn-t' }, p.text)
       ]));
     }
@@ -615,13 +615,13 @@ App.chat = (() => {
     // mode Plan : le plan est prêt → un clic le fait exécuter (comme « Approuver le plan » de Claude Code)
     if (!live && m.permission === 'plan' && !m.error && session && !session.assistant && session.messages[session.messages.length - 1] === m) {
       add(`planrun:${m.planRun ? 1 : 0}`, () => el('div', { class: 'plan-run' }, m.planRun
-        ? [App.ic('check'), el('span', {}, 'Plan lancé')]
+        ? [App.ic('check'), el('span', {}, 'Plan started')]
         : [
-            App.ic('list-checks'), el('span', {}, 'Plan prêt. Rien n\'a encore été modifié.'),
+            App.ic('list-checks'), el('span', {}, 'Plan ready. Nothing has been changed yet.'),
             el('div', { class: 'spacer' }),
-            el('button', { class: 'btn sm ghost', onclick: () => { $('#input').value = 'Modifie le plan : '; $('#input').focus(); } }, 'Modifier le plan'),
-            el('button', { class: 'btn sm', onclick: () => runPlan(m, 'ask') }, [App.ic('shield'), el('span', {}, 'Exécuter en validant')]),
-            el('button', { class: 'btn sm primary', onclick: () => runPlan(m, 'auto') }, [App.ic('play'), el('span', {}, 'Exécuter ce plan')])
+            el('button', { class: 'btn sm ghost', onclick: () => { $('#input').value = 'Change the plan: '; $('#input').focus(); } }, 'Change the plan'),
+            el('button', { class: 'btn sm', onclick: () => runPlan(m, 'ask') }, [App.ic('shield'), el('span', {}, 'Run with approvals')]),
+            el('button', { class: 'btn sm primary', onclick: () => runPlan(m, 'auto') }, [App.ic('play'), el('span', {}, 'Run this plan')])
           ]));
     }
     if (live) {
@@ -629,23 +629,23 @@ App.chat = (() => {
       const paused = !!(run && run.msg === m && run.paused);
       add(`live:${paused ? 1 : 0}`, () => el('div', { class: `live-row${paused ? ' paused' : ''}` }, [
         el('span', { class: 'dots' }, [el('span'), el('span'), el('span')]), el('span', { class: 'lr-t' }),
-        run && run.msg === m && !session?.assistant ? el('button', { class: 'btn sm ghost lr-pause', title: paused ? 'Reprendre le travail' : 'Mettre en pause (après l\'action en cours)', onclick: () => togglePause(run) }, [App.ic(paused ? 'play' : 'hourglass'), el('span', {}, paused ? 'Reprendre' : 'Pause')]) : null
+        run && run.msg === m && !session?.assistant ? el('button', { class: 'btn sm ghost lr-pause', title: paused ? 'Resume work' : 'Pause (after the current action)', onclick: () => togglePause(run) }, [App.ic(paused ? 'play' : 'hourglass'), el('span', {}, paused ? 'Resume' : 'Pause')]) : null
       ]));
     } else {
       // travail interrompu (app fermée, arrêt, plantage) : on peut le faire reprendre là où il en était
       if ((m.interrupted || m.running) && !runs.has(session?.id) && m === session?.messages[session.messages.length - 1]) {
         add('resume', () => el('div', { class: 'resume-bar' }, [
           App.ic('history'),
-          el('span', {}, 'Travail interrompu avant la fin.'),
-          el('button', { class: 'btn sm primary', onclick: () => resumeWork(m) }, [App.ic('play'), el('span', {}, 'Reprendre où il en était')])
+          el('span', {}, 'Work stopped before the end.'),
+          el('button', { class: 'btn sm primary', onclick: () => resumeWork(m) }, [App.ic('play'), el('span', {}, 'Pick up where it left off')])
         ]));
       }
       const meta = [];
       if (m.model) meta.push(m.modelAuto ? `auto · ${m.model}` : m.model);
-      if (m.stats) meta.push(`${m.stats.evalTokens} jetons`, `${(m.stats.totalMs / 1000).toFixed(1)} s`);
+      if (m.stats) meta.push(`${m.stats.evalTokens} tokens`, `${(m.stats.totalMs / 1000).toFixed(1)} s`);
       add(`meta:${meta.join('|')}`, () => el('div', { class: 'msg-meta' }, [
         el('span', {}, meta.join(' · ')),
-        el('div', { class: 'msg-actions', style: 'margin:0' }, [ib('copy', 'Copier la réponse', () => copy(textOf(m)))])
+        el('div', { class: 'msg-actions', style: 'margin:0' }, [ib('copy', 'Copy the answer', () => copy(textOf(m)))])
       ]));
     }
 
@@ -670,13 +670,13 @@ App.chat = (() => {
       const secs = Math.round((Date.now() - (r?.t0 || Date.now())) / 1000);
       const tok = Math.round((r?.chars || 0) / 4);
       const t = node.querySelector('.live-row .lr-t');
-      if (t) t.textContent = `${secs >= 60 ? Math.floor(secs / 60) + ' min ' : ''}${secs % 60} s · ${tok >= 1000 ? (tok / 1000).toFixed(1) + 'k' : tok} jetons · ${m.stage || 'Réflexion en cours'}`;
+      if (t) t.textContent = `${secs >= 60 ? Math.floor(secs / 60) + ' min ' : ''}${secs % 60} s · ${tok >= 1000 ? (tok / 1000).toFixed(1) + 'k' : tok} tokens · ${m.stage || 'Thinking'}`;
     }
   }
 
   // ---------- Pièces jointes ----------
   function addAttachment(a) {
-    if (attachments.some((x) => x.name === a.name)) return toast('Déjà joint.', 'warn');
+    if (attachments.some((x) => x.name === a.name)) return toast('Already attached.', 'warn');
     attachments.push(a);
     renderAttachments();
   }
@@ -716,8 +716,8 @@ App.chat = (() => {
   /** Pièce jointe image (composer du PC ou photo envoyée depuis le téléphone). */
   const imageAttachment = (f) => ({
     name: f.name, icon: 'image', thumb: f.thumb || null, image: { path: f.path, name: f.name },
-    content: ['### Image jointe par l\'utilisateur', `Chemin : ${f.path}`, `Format : ${String(f.ext || '').toUpperCase()}${f.width ? `, ${f.width}x${f.height} px` : ''}, ${fmtBytes(f.size)}`,
-      '(Son contenu est décrit ci-dessous par le modèle vision ; le chemin peut servir à tes outils, par ex. resize_image ou copy_file.)'].join('\n')
+    content: ['### Image attached by the user', `Path: ${f.path}`, `Format: ${String(f.ext || '').toUpperCase()}${f.width ? `, ${f.width}x${f.height} px` : ''}, ${fmtBytes(f.size)}`,
+      '(Its content is described below by the vision model; the path can be used by your tools, e.g. resize_image or copy_file.)'].join('\n')
   });
 
   function attachFile(f) {
@@ -727,29 +727,29 @@ App.chat = (() => {
       } else if (f.kind === 'model') {
         addAttachment({
           name: f.name, icon: 'blocks', model: { path: f.path, name: f.name },
-          content: ['### Modèle 3D fourni par l\'utilisateur', `Chemin : ${f.path}`, `Format : ${f.ext.toUpperCase()}, ${fmtBytes(f.size)}`,
-            '(Utilise ce chemin comme « source » de fivem_create_prop.)'].join('\n')
+          content: ['### 3D model provided by the user', `Path: ${f.path}`, `Format: ${f.ext.toUpperCase()}, ${fmtBytes(f.size)}`,
+            '(Use this path as fivem_create_prop\'s “source”.)'].join('\n')
         });
         if (!App.state.fivem && /^(skp|obj|fbx|stl|glb|gltf|ply|dae|blend)$/i.test(f.ext)) setFivem('props');
       } else if (f.kind === 'vehicle' && App.state.fivem === 'props' && /^(zip|rar|7z)$/i.test(f.ext)) {
         // mode Props : une archive = un modèle 3D zippé, PAS un véhicule
         addAttachment({
           name: f.name, icon: 'blocks', model: { path: f.path, name: f.name },
-          content: ['### Archive de PROPS fournie par l\'utilisateur (ce n\'est PAS un véhicule)', `Chemin : ${f.path}`, `Format : ${f.ext.toUpperCase()}, ${fmtBytes(f.size)}`,
-            '(Appelle directement fivem_create_prop {source: ce chemin} : l\'outil extrait l\'archive et trouve le modèle 3D. N\'utilise PAS fivem_vehicle_analyze.)'].join('\n')
+          content: ['### PROPS archive provided by the user (this is NOT a vehicle)', `Path: ${f.path}`, `Format: ${f.ext.toUpperCase()}, ${fmtBytes(f.size)}`,
+            '(Call fivem_create_prop {source: this path} directly: the tool extracts the archive and finds the 3D model. Do NOT use fivem_vehicle_analyze.)'].join('\n')
         });
       } else if (f.kind === 'vehicle') {
         addAttachment({
           name: f.name, icon: 'gamepad',
-          content: ['### Archive / véhicule fourni par l\'utilisateur', `Chemin : ${f.path}`, `Format : ${f.ext.toUpperCase()}, ${fmtBytes(f.size)}`,
-            '(Pour un véhicule : fivem_vehicle_analyze {source: ce chemin}, puis fivem_vehicle_import.)'].join('\n')
+          content: ['### Archive / vehicle provided by the user', `Path: ${f.path}`, `Format: ${f.ext.toUpperCase()}, ${fmtBytes(f.size)}`,
+            '(For a vehicle: fivem_vehicle_analyze {source: this path}, then fivem_vehicle_import.)'].join('\n')
         });
         if (!App.state.fivem && !session?.assistant) setFivem('vehicules');
       } else addAttachment({ name: f.name, icon: 'file-text', content: fileBlock(f) });
     } catch (e) { toast(cleanErr(e), 'err', 6000); }
   }
 
-  const fileBlock = (f) => `### Fichier : ${f.path}\n\`\`\`${f.lang === 'plaintext' ? '' : f.lang}\n${f.content}\n\`\`\``;
+  const fileBlock = (f) => `### File: ${f.path}\n\`\`\`${f.lang === 'plaintext' ? '' : f.lang}\n${f.content}\n\`\`\``;
 
   // ---------- FiveM ----------
   function setFivem(mode, { fromSession = false } = {}) {
@@ -770,7 +770,7 @@ App.chat = (() => {
 
   // ---------- Envoi / streaming ----------
   function updateHint() {
-    const perm = { chat: 'chat seul', readonly: 'lecture seule', plan: 'mode plan : rien n\'est modifié', ask: 'validation des actions', auto: 'actions automatiques' }[App.state.permission];
+    const perm = { chat: 'chat only', readonly: 'read only', plan: 'plan mode: nothing is changed', ask: 'action approval', auto: 'automatic actions' }[App.state.permission];
     $('#composerHint').textContent = perm || '';
   }
 
@@ -781,14 +781,14 @@ App.chat = (() => {
     const out = [];
     for (const m of s.messages.filter((x) => x !== skip)) {
       if (m.role !== 'assistant') {
-        out.push({ role: m.role, content: note && m.role === 'user' ? `${m.content}\n\n(Note de l'application : à ton tour précédent, tu as réellement exécuté : ${note})` : m.content });
+        out.push({ role: m.role, content: note && m.role === 'user' ? `${m.content}\n\n(Note from the app: on your previous turn, you actually ran: ${note})` : m.content });
         if (m.role === 'user') note = '';
         continue;
       }
-      const content = App.md.splitThink(textOf(m)).answer.trim().replace(/\[Actions effectuées\s*:[^\]]*\]?/gi, '').trim();
-      note = (m.actions || []).map((a) => `${a.name} ${a.target}${a.ok ? '' : ' (échec)'}`).join(' ; ');
-      if (m.restored) note += `${note ? ' ; ' : ''}puis l'utilisateur a annulé ces modifications (fichiers restaurés)`;
-      out.push({ role: 'assistant', content: content || '(actions effectuées)' });
+      const content = App.md.splitThink(textOf(m)).answer.trim().replace(/\[(Actions effectuées|Actions (taken|done|performed))\s*:[^\]]*\]?/gi, '').trim();
+      note = (m.actions || []).map((a) => `${a.name} ${a.target}${a.ok ? '' : ' (failed)'}`).join(' ; ');
+      if (m.restored) note += `${note ? ' ; ' : ''}then the user undid these changes (files restored)`;
+      out.push({ role: 'assistant', content: content || '(actions taken)' });
     }
     return out;
   }
@@ -800,9 +800,9 @@ App.chat = (() => {
     const sid = session?.id;
     $('#queue').replaceChildren(...queue.map((q, i) => (q.sid !== sid ? null : el('div', { class: 'queued' }, [
       App.ic('history'),
-      el('span', { class: 'q-label' }, 'En attente'),
+      el('span', { class: 'q-label' }, 'Waiting'),
       el('span', { class: 'q-text', title: q.text }, q.text || q.attachments.map((a) => a.name).join(', ')),
-      el('button', { title: 'Retirer de la file', onclick: () => { queue.splice(i, 1); renderQueue(); } }, App.ic('x'))
+      el('button', { title: 'Remove from the queue', onclick: () => { queue.splice(i, 1); renderQueue(); } }, App.ic('x'))
     ]))).filter(Boolean));
   }
 
@@ -819,7 +819,7 @@ App.chat = (() => {
   async function togglePause(run) {
     run.paused = !run.paused;
     try { await window.api.ollama.pause(run.id, run.paused); } catch { /* */ }
-    run.msg.stage = run.paused ? 'En pause' : 'Reprise du travail';
+    run.msg.stage = run.paused ? 'Paused' : 'Resuming work';
     run.render();
   }
 
@@ -833,13 +833,13 @@ App.chat = (() => {
     m.interrupted = false;
     delete m.running;
     const text = [
-      'REPRISE : ton travail précédent a été interrompu avant la fin (application fermée ou arrêt).',
-      `Demande d'origine : « ${(lastUser?.display || lastUser?.content || '').slice(0, 1500)} »`,
-      done.length ? `Déjà fait (ne le refais pas, vérifie seulement l'état des fichiers si besoin) :\n${done.slice(-40).join('\n')}` : 'Rien n\'avait encore été fait.',
-      plan ? `Plan en cours : ${plan.items.map((x) => `${x.status === 'completed' ? '✓' : '○'} ${x.content}`).join(' ; ')}` : '',
-      'Reprends EXACTEMENT là où tu t\'étais arrêté et termine la demande.'
+      'RESUME: your previous work was interrupted before the end (app closed or stopped).',
+      `Original request: “${(lastUser?.display || lastUser?.content || '').slice(0, 1500)}”`,
+      done.length ? `Already done (don't redo it, only check the state of the files if needed):\n${done.slice(-40).join('\n')}` : 'Nothing had been done yet.',
+      plan ? `Current plan: ${plan.items.map((x) => `${x.status === 'completed' ? '✓' : '○'} ${x.content}`).join(' ; ')}` : '',
+      'Resume EXACTLY where you stopped and finish the request.'
     ].filter(Boolean).join('\n\n');
-    send(text, { owner, displayText: 'Reprendre le travail interrompu', fivem: lastUser?.fivem || owner.fivem || '' });
+    send(text, { owner, displayText: 'Resume the interrupted work', fivem: lastUser?.fivem || owner.fivem || '' });
   }
 
   /**
@@ -880,7 +880,7 @@ App.chat = (() => {
       queue.push({ text, attachments: atts.slice(), sid: owner.id, fivem });
       clearComposer();
       renderQueue();
-      toast('Message en file : il partira à la fin de la génération de ce chat', 'info', 2200);
+      toast('Message queued: it will be sent when this chat finishes generating', 'info', 2200);
       return;
     }
 
@@ -888,7 +888,7 @@ App.chat = (() => {
     const cmd = fromComposer && text.match(/^\/(web|browse|gh)\s+([\s\S]+)$/i);
     if (cmd) {
       const [, kind, arg] = cmd;
-      if (!App.state.settings.web.enabled) return toast('Active la recherche web d\'abord (Aperçu, Connecteurs).', 'warn');
+      if (!App.state.settings.web.enabled) return toast('Turn on web search first (Overview, Connectors).', 'warn');
       if (kind.toLowerCase() !== 'web') {
         input.value = '';
         autoGrow();
@@ -904,16 +904,16 @@ App.chat = (() => {
     // message vide + pièce jointe : on formule l'intention à la place de l'utilisateur
     // l'intention dépend du mode actif (Véhicules → import complet + marques + nom de spawn, etc.)
     const DEFAULT_ASK = {
-      vehicules: 'Transforme ce véhicule en véhicule compatible FiveM pour notre serveur (add-on installé dans zox_vehicules + server.cfg). Vérifie s\'il y a des marques de vraies voitures visibles (logos, noms, badges, plaques) et retire-les. À la fin, donne-moi le nom de spawn pour /car.',
-      props: 'Transforme ce modèle 3D en props FiveM pour notre serveur (zox_props, collision, server.cfg). Vérifie qu\'il n\'y a pas de vraie marque visible. À la fin, donne-moi le nom du props pour le faire apparaître.',
-      scripts: 'Installe et adapte cette ressource pour notre serveur (en suivant le framework de la base) : vérifie le code, corrige ce qui ne va pas, ajoute-la au server.cfg. À la fin, dis-moi comment l\'utiliser en jeu (commandes, items, jobs).',
-      mapping: 'Installe ce mapping sur notre serveur (stream + server.cfg) et vérifie-le. Retire toute vraie marque visible. À la fin, donne-moi les coordonnées pour m\'y téléporter.',
-      shell: 'Installe ce shell sur notre serveur et vérifie-le. À la fin, donne-moi son point d\'entrée et comment y accéder.',
-      '3d': images.length ? 'Modélise en 3D l\'objet principal de cette image (.glb texturé).' : 'Modélise ce fichier en 3D (.glb texturé).'
+      vehicules: 'Turn this vehicle into a FiveM-compatible vehicle for our server (add-on installed in zox_vehicules + server.cfg). Check for any visible real car brands (logos, names, badges, plates) and remove them. At the end, give me the spawn name for /car.',
+      props: 'Turn this 3D model into a FiveM props for our server (zox_props, collision, server.cfg). Check there\'s no visible real brand. At the end, give me the props name to spawn it.',
+      scripts: 'Install and adapt this resource for our server (following the base\'s framework): check the code, fix what\'s wrong, add it to server.cfg. At the end, tell me how to use it in game (commands, items, jobs).',
+      mapping: 'Install this mapping on our server (stream + server.cfg) and check it. Remove any visible real brand. At the end, give me the coordinates to teleport there.',
+      shell: 'Install this shell on our server and check it. At the end, give me its entrance point and how to get there.',
+      '3d': images.length ? 'Model the main object of this image in 3D (textured .glb).' : 'Model this file in 3D (textured .glb).'
     };
     if (!text) text = DEFAULT_ASK[fivem]
-      || (models.length ? (models.length > 1 ? 'Transforme ces modèles 3D en props FiveM.' : 'Transforme ce modèle 3D en props FiveM.')
-        : images.length ? 'Analyse cette image.' : 'Analyse ce fichier.');
+      || (models.length ? (models.length > 1 ? 'Turn these 3D models into FiveM props.' : 'Turn this 3D model into a FiveM props.')
+        : images.length ? 'Analyse this image.' : 'Analyse this file.');
     const content = [text, ...atts.map((a) => a.content)].filter(Boolean).join('\n\n');
     if (!owner.assistant) owner.fivem = fivem || '';
     const userMsg = {
@@ -935,7 +935,7 @@ App.chat = (() => {
 
     // « running » reste enregistré tant que la réponse n'est pas finie : si l'app est fermée en plein travail,
     // la session propose de reprendre là où l'agent en était
-    const msg = { role: 'assistant', parts: [], thinking: '', draft: '', model: '', mode: App.state.mode, ts: Date.now(), stage: 'Connexion au modèle', running: true, permission: owner.assistant ? 'chat' : App.state.permission };
+    const msg = { role: 'assistant', parts: [], thinking: '', draft: '', model: '', mode: App.state.mode, ts: Date.now(), stage: 'Connecting to the model', running: true, permission: owner.assistant ? 'chat' : App.state.permission };
     owner.messages.push(msg);
     const box = $('#messages');
     const id = uid();
@@ -983,7 +983,7 @@ App.chat = (() => {
     msg.checkpoint = res.checkpoint || null;
     delete msg.running;
     if (res.ok) msg.stats = res.stats;
-    else if (res.aborted) { msg.parts.push({ type: 'text', raw: '\n\n*Interrompu.*' }); if (msg.parts.some((p) => p.type === 'tools')) msg.interrupted = true; }
+    else if (res.aborted) { msg.parts.push({ type: 'text', raw: '\n\n*Interrupted.*' }); if (msg.parts.some((p) => p.type === 'tools')) msg.interrupted = true; }
     else { msg.error = res.error; if (msg.parts.some((p) => p.type === 'tools')) msg.interrupted = true; }
     for (const p of msg.parts) if (p.type === 'steer') p.pending = false;
     for (const p of msg.parts) if (p.type === 'text') p.raw = cleanText(p.raw, true);
@@ -994,7 +994,7 @@ App.chat = (() => {
     if (!res.aborted && (Date.now() - run.t0 > 30_000 || !visible())) {
       const ok = res.ok && !msg.error;
       window.api.remote?.notify?.({
-        title: ok ? 'Claudette a terminé' : 'Claudette s\'est arrêtée',
+        title: ok ? 'Claudette is done' : 'Claudette stopped',
         body: `${owner.title} — ${String(ok ? msg.content : msg.error || '').replace(/[#*`>_~|]/g, '').replace(/\s+/g, ' ').slice(0, 160)}`,
         url: `/#s=${owner.id}`, tag: `done-${owner.id}`
       });
@@ -1007,7 +1007,7 @@ App.chat = (() => {
       fillAssistant(run.node, msg, false);
       box.scrollTop = box.scrollHeight;
     } else {
-      toast(`Réponse terminée dans « ${owner.title} »`, 'info', 3000);
+      toast(`Answer finished in “${owner.title}”`, 'info', 3000);
     }
     await persist(owner);
     if (msg.changed.length) App.panel.refreshTree?.();
@@ -1031,14 +1031,14 @@ App.chat = (() => {
         const it = v.items.find((x) => x.name === c.name);
         if (it) Object.assign(it, { status: c.status, text: c.text || it.text });
         else v.items.push({ name: c.name, status: c.status, text: c.text || '' });
-        m.stage = c.status === 'run' ? `Analyse de l'image « ${c.name} »` : 'Réflexion en cours';
+        m.stage = c.status === 'run' ? `Analysis of the image “${c.name}”` : 'Thinking';
         break;
       }
       case 'stage_text':
         m.stage = c.text;
         break;
       case 'stage':
-        m.stage = c.label ? c.label : c.stage === 'draft' ? `Pré-analyse avec ${c.model}` : c.stage === 'web' ? 'Recherche web' : c.stage === 'vision' ? `Analyse d'image (${c.model})` : 'Réflexion en cours';
+        m.stage = c.label ? c.label : c.stage === 'draft' ? `Pre-analysis with ${c.model}` : c.stage === 'web' ? 'Web search' : c.stage === 'vision' ? `Image analysis (${c.model})` : 'Thinking';
         if (c.stage === 'draft') m.draftModel = c.model; else if (c.model) m.model = c.model;
         break;
       case 'web':
@@ -1049,15 +1049,15 @@ App.chat = (() => {
       case 'thinking': m.thinking = (m.thinking || '') + c.text; break;
       case 'token':
         lastTextPart(m).raw += c.text;
-        m.stage = 'Réflexion en cours';
+        m.stage = 'Thinking';
         break;
       case 'model':
         m.model = c.model;
         m.modelAuto = !!c.auto;
-        if (c.auto) m.stage = `Modèle auto : ${c.model.split(':')[0]}`;
+        if (c.auto) m.stage = `Auto model: ${c.model.split(':')[0]}`;
         if (c.suggest && !suggested.has(c.suggest.model)) {
           suggested.add(c.suggest.model);
-          toast(`Suggestion : ${c.suggest.model} serait plus adapté (${c.suggest.reason}). Choisis « Auto » en bas pour qu'il soit pris automatiquement.`, 'info', 7000);
+          toast(`Tip: ${c.suggest.model} would suit this better (${c.suggest.reason}). Pick “Auto” at the bottom so it's chosen automatically.`, 'info', 7000);
         }
         break;
       case 'assistant_profile':
@@ -1067,7 +1067,7 @@ App.chat = (() => {
         // réponse « je ne peux pas / je vais… » remplacée par une vraie action : on l'efface
         const last = m.parts[m.parts.length - 1];
         if (last?.type === 'text') m.parts.pop();
-        m.stage = 'Passage à l\'action';
+        m.stage = 'Taking action';
         break;
       }
       case 'plan': {
@@ -1079,7 +1079,7 @@ App.chat = (() => {
         // indication lue par l'agent : la bulle passe de « en attente » à « prise en compte »
         const p = m.parts.find((x) => x.type === 'steer' && x.pending);
         if (p) p.pending = false; else m.parts.push({ type: 'steer', text: c.text, pending: false });
-        m.stage = 'Indication prise en compte';
+        m.stage = 'Hint taken into account';
         break;
       }
       case 'tool_call': {
@@ -1104,7 +1104,7 @@ App.chat = (() => {
           if (call) Object.assign(call, { ok: c.ok, summary: c.summary, output: c.output || c.summary, image: c.image || undefined, lines: c.lines || undefined });
         }
         for (const f of c.changed || []) if (!results.includes(f)) results.push(f);
-        m.stage = 'Réflexion en cours';
+        m.stage = 'Thinking';
         break;
       }
       default: break;
@@ -1116,7 +1116,7 @@ App.chat = (() => {
     for (const p of s.msg.parts) if (p.type === 'text') p.raw = cleanText(p.raw, true);
     s.msg.parts = s.msg.parts.filter((p) => p.type !== 'text' || p.raw.trim());
     s.msg.content = textOf(s.msg);
-    if (!ok && !s.msg.content) s.msg.error = 'Sous-session interrompue.';
+    if (!ok && !s.msg.content) s.msg.error = 'Sub-session interrupted.';
     s.saved = true;
     await window.api.sessions.save(s.session);
   }
@@ -1145,7 +1145,7 @@ App.chat = (() => {
       const last = m.parts[m.parts.length - 1];
       if (last?.type === 'text') { last.raw = cleanText(last.raw, true); if (!last.raw.trim()) m.parts.pop(); }
       m.parts.push({ type: 'sub', sub: c.sub, title: c.title, status: 'run', childId: child.id });
-      m.stage = `Sous-session : ${c.title}`;
+      m.stage = `Sub-session: ${c.title}`;
       await window.api.sessions.save(child);
       App.sidebar.renderSessions();
     } else if (c.sub) {
@@ -1158,7 +1158,7 @@ App.chat = (() => {
           s.msg.stats = c.stats || null;
           await finishSub(s, c.ok);
         }
-        m.stage = 'Réflexion en cours';
+        m.stage = 'Thinking';
       } else if (s) {
         applyEvent(s.msg, c, owner.results);
         if (card && c.type === 'tool_call' && !c.hidden) card.stage = `${c.label} ${c.target ? '— ' + String(c.target).split(/[\\/]/).pop() : ''}`;
@@ -1177,11 +1177,11 @@ App.chat = (() => {
     const streaming = byChat.get(p.chatId);
     if (!streaming) { window.api.agent.reply(p.id, false); return; }
     streaming.msg.parts.push({ type: 'confirm', ...p, decided: null });
-    streaming.msg.stage = 'En attente de ta validation';
+    streaming.msg.stage = 'Waiting for your approval';
     streaming.render();
-    if (session !== streaming.owner) toast(`« ${streaming.owner.title} » attend ta validation`, 'warn', 5000);
+    if (session !== streaming.owner) toast(`“${streaming.owner.title}” is waiting for your approval`, 'warn', 5000);
     // téléphone (et Windows si Claudette est en arrière-plan) : une réponse est attendue
-    window.api.remote?.notify?.({ title: p.kind === 'question' ? 'Claudette te pose une question' : 'Claudette attend ton autorisation', body: `${streaming.owner.title} — ${p.title || ''}`, url: `/#s=${streaming.owner.id}`, tag: `ask-${streaming.owner.id}` });
+    window.api.remote?.notify?.({ title: p.kind === 'question' ? 'Claudette has a question for you' : 'Claudette is waiting for your permission', body: `${streaming.owner.title} — ${p.title || ''}`, url: `/#s=${streaming.owner.id}`, tag: `ask-${streaming.owner.id}` });
     const box = $('#messages');
     setTimeout(() => { box.scrollTop = box.scrollHeight; }, 100);
   }
@@ -1216,11 +1216,11 @@ App.chat = (() => {
     const inp = el('input', { class: 'input', value: session.title });
     const r = await App.modal.open({
       title: 'Session', icon: 'message',
-      body: el('div', {}, [el('label', {}, 'Titre'), inp]),
+      body: el('div', {}, [el('label', {}, 'Title'), inp]),
       buttons: [
-        { label: 'Supprimer', class: 'danger', icon: 'trash', value: 'delete' },
-        { label: 'Annuler', class: 'ghost', value: null },
-        { label: 'Renommer', class: 'primary', icon: 'check', collect: () => ({ title: inp.value.trim() }) }
+        { label: 'Delete', class: 'danger', icon: 'trash', value: 'delete' },
+        { label: 'Cancel', class: 'ghost', value: null },
+        { label: 'Rename', class: 'primary', icon: 'check', collect: () => ({ title: inp.value.trim() }) }
       ]
     });
     if (r === 'delete') {
@@ -1255,12 +1255,12 @@ App.chat = (() => {
         } else if (p.type === 'tools') {
           parts.push({ type: 'tools', summary: toolsSummary(p.calls), calls: p.calls.map((c) => ({ label: c.label || c.name, target: c.target || '', ok: c.ok, summary: c.summary || '' })) });
         } else if (p.type === 'confirm') {
-          parts.push({ type: 'confirm', id: p.id, kind: p.kind || '', input: p.input, title: p.title || '', body: p.body || (p.diff ? `- ${p.diff.old}\n+ ${p.diff.new}` : ''), yes: p.yes || 'Autoriser', no: p.no || 'Refuser', decided: p.decided ?? null, level: p.level || '' });
+          parts.push({ type: 'confirm', id: p.id, kind: p.kind || '', input: p.input, title: p.title || '', body: p.body || (p.diff ? `- ${p.diff.old}\n+ ${p.diff.new}` : ''), yes: p.yes || 'Allow', no: p.no || 'Deny', decided: p.decided ?? null, level: p.level || '' });
         } else if (p.type === 'plan') parts.push({ type: 'plan', items: p.items });
-        else if (p.type === 'vision') parts.push({ type: 'tools', summary: 'Analyse d\'image', calls: [] });
+        else if (p.type === 'vision') parts.push({ type: 'tools', summary: 'Image analysis', calls: [] });
         else if (p.type === 'steer') parts.push({ type: 'steer', text: p.text, pending: !!p.pending });
       }
-      return { role: 'assistant', live, paused: live && !!run.paused, stage: live ? m.stage || 'Réflexion en cours' : '', model: m.model || '', auto: !!m.modelAuto, error: m.error || '', parts, secs: live ? Math.round((Date.now() - run.t0) / 1000) : 0 };
+      return { role: 'assistant', live, paused: live && !!run.paused, stage: live ? m.stage || 'Thinking' : '', model: m.model || '', auto: !!m.modelAuto, error: m.error || '', parts, secs: live ? Math.round((Date.now() - run.t0) / 1000) : 0 };
     });
     return { id: s.id, title: s.title, space: s.space || 'code', assistant: s.assistant || null, live: !!run, messages };
   }
@@ -1273,13 +1273,13 @@ App.chat = (() => {
     },
     async snapshot({ id }) {
       const s = await sessionById(id);
-      if (!s) throw new Error('conversation introuvable');
+      if (!s) throw new Error('conversation not found');
       return remoteView(s);
     },
     async send({ id, text, space, assistant, fivem, files }) {
       let owner = await sessionById(id);
       if (!owner) owner = blank(space === 'chat' ? { space: 'chat', assistant: assistant || App.state.assistant || 'normal' } : { space: 'code' });
-      const atts = (files || []).filter(Boolean).map((f) => (f.kind === 'image' ? imageAttachment(f) : { name: f.name, icon: 'file-text', content: `### Fichier envoyé depuis le téléphone : ${f.path}` }));
+      const atts = (files || []).filter(Boolean).map((f) => (f.kind === 'image' ? imageAttachment(f) : { name: f.name, icon: 'file-text', content: `### File sent from the phone: ${f.path}` }));
       // lancé sans attendre la fin : le téléphone suit la réponse en direct
       send(text, { owner, attachments: atts, fivem: owner.assistant ? '' : (fivem || ''), queued: true }).catch(() => {});
       return { id: owner.id };
@@ -1287,7 +1287,7 @@ App.chat = (() => {
     async stop({ id }) { stopSession(id); return { ok: true }; },
     async pause({ id }) {
       const r = runs.get(id);
-      if (!r || r.owner.assistant) throw new Error('aucun travail en cours');
+      if (!r || r.owner.assistant) throw new Error('no work in progress');
       await togglePause(r);
       return { paused: !!r.paused };
     },
@@ -1297,7 +1297,7 @@ App.chat = (() => {
         if (p && (p.decided === null || p.decided === undefined)) {
           const v = typeof value === 'string' && value.trim() ? value.trim() : !!value;
           p.decided = v;
-          r.msg.stage = 'Réflexion en cours';
+          r.msg.stage = 'Thinking';
           window.api.agent.reply(id, v);
           r.render();
           if (session === r.owner) renderAll();
@@ -1340,7 +1340,7 @@ App.chat = (() => {
     App.state.fivem = localStorage.getItem('fivemMode') || '';
     window.api.remote?.onReq(async ({ rid, op, args }) => {
       try {
-        if (!REMOTE[op]) throw new Error(`opération inconnue : ${op}`);
+        if (!REMOTE[op]) throw new Error(`unknown operation: ${op}`);
         window.api.remote.reply({ rid, ok: true, result: await REMOTE[op](args || {}) });
       } catch (e) { window.api.remote.reply({ rid, ok: false, error: cleanErr(e) }); }
     });

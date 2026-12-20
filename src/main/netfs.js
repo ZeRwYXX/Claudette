@@ -28,7 +28,7 @@ async function guard(p, fn, fallback, ms = 3000) {
     const v = await Promise.race([Promise.resolve().then(fn), late]);
     if (v === TIMEOUT) {
       down.set(root, Date.now() + 60_000);
-      log.warn(`Lecteur ${root} ne répond pas (plus de ${ms / 1000} s) : ignoré pendant 60 s.`);
+      log.warn(`Drive ${root} isn't answering (over ${ms / 1000} s): skipped for 60 s.`);
       return fallback;
     }
     return v;

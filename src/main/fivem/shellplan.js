@@ -55,35 +55,35 @@ function detect(text, type) {
   const has = (re) => re.test(t);
   let bedrooms = 0;
   if (has(/chambre|bedroom/)) {
-    const m = t.match(/(\d)\s*chambres/);
+    const m = t.match(/(\d)\s*(?:chambres|bedrooms)/);
     if (m) bedrooms = Number(m[1]);
-    else if (/trois\s*chambres/.test(t)) bedrooms = 3;
-    else if (/(deux|2)\s*chambres|seconde chambre|deuxieme chambre|2e chambre|autre chambre|chambre d'amis|chambres/.test(t)) bedrooms = 2;
+    else if (/trois\s*chambres|three\s*bedrooms/.test(t)) bedrooms = 3;
+    else if (/(deux|2)\s*chambres|seconde chambre|deuxieme chambre|2e chambre|autre chambre|chambre d'amis|chambres|(two|2)\s*bedrooms|second bedroom|guest (bed)?room|bedrooms/.test(t)) bedrooms = 2;
     else bedrooms = 1;
   }
   const UNSUPPORTED = {
-    piscine: /piscine|pool/, jacuzzi: /jacuzzi|\bspa\b|sauna|hammam/, terrasse: /terrasse|balcon|jardin|patio/,
-    'home cinéma': /home cinema|salle de cinema/, 'salle de sport': /salle de sport|fitness|musculation/,
-    garage: type === 'garage' ? /$^/ : /\bgarage\b/, ascenseur: /ascenseur/, cheminée: /cheminee|fireplace/
+    pool: /piscine|pool/, jacuzzi: /jacuzzi|\bspa\b|sauna|hammam/, terrace: /terrasse|balcon|jardin|patio|terrace|balcony|garden/,
+    'home cinema': /home cinema|salle de cinema|cinema room/, gym: /salle de sport|fitness|musculation|\bgym\b/,
+    garage: type === 'garage' ? /$^/ : /\bgarage\b/, lift: /ascenseur|elevator|\blift\b/, fireplace: /cheminee|fireplace/
   };
   return {
     kitchen: has(/cuisine|kitchen/),
     island: has(/\bilot|kitchen island/),
-    dining: has(/salle a manger|dining|table a manger|coin repas|table de repas/),
-    living: has(/salon|living|sejour|canape/),
+    dining: has(/salle a manger|dining|table a manger|coin repas|table de repas|dinner table/),
+    living: has(/salon|living|sejour|canape|lounge|sofa|couch/),
     bedrooms,
-    bathroom: has(/salle de bains?|salle d'eau|\bsdb\b|douche|baignoire|bathroom|toilettes|\bwc\b/),
+    bathroom: has(/salle de bains?|salle d'eau|\bsdb\b|douche|baignoire|bathroom|toilettes|\bwc\b|shower|toilet/),
     italian: has(/italienne|walk-?in/),
     bathtub: has(/baignoire|bathtub/),
-    office: type !== 'bureau' && has(/coin bureau|\bbureau\b|office|espace de travail/),
-    mezzanine: has(/mezzanine|\betage\b|niveau superieur|second niveau|deuxieme niveau|duplex|\bloft\b/),
-    rail: has(/rambarde|garde-corps|garde corps/),
-    beams: has(/poutre/),
-    windows: has(/baies? vitree|fenetre|verriere|vitre/),
-    high: has(/plafonds? hauts?|double hauteur|hauteur sous plafond|cathedrale/),
-    tv: has(/\btv\b|tele|television|ecran plat/),
-    concrete: has(/beton/),
-    marble: has(/marbre/),
+    office: type !== 'bureau' && type !== 'office' && has(/coin bureau|\bbureau\b|office|espace de travail|\bdesk\b|study/),
+    mezzanine: has(/mezzanine|\betage\b|niveau superieur|second niveau|deuxieme niveau|duplex|\bloft\b|upper (floor|level)|upstairs/),
+    rail: has(/rambarde|garde-corps|garde corps|railing|balustrade/),
+    beams: has(/poutre|\bbeams?\b/),
+    windows: has(/baies? vitree|fenetre|verriere|vitre|window|glazing/),
+    high: has(/plafonds? hauts?|double hauteur|hauteur sous plafond|cathedrale|high ceilings?|double height|cathedral/),
+    tv: has(/\btv\b|tele|television|ecran plat|flat screen/),
+    concrete: has(/beton|concrete/),
+    marble: has(/marbre|marble/),
     unsupported: Object.entries(UNSUPPORTED).filter(([, re]) => re.test(t)).map(([k]) => k)
   };
 }
@@ -103,8 +103,8 @@ function plan(f, o) {
   if (f.bathroom) rooms.push('sdb');
   for (let i = 0; i < groundBeds; i++) rooms.push('chambre');
 
-  if (mezz && H < 6.6) { notes.push(`hauteur portée de ${H} à 6,6 m (mezzanine)`); H = 6.6; }
-  else if (!mezz && f.high && H < 4.2) { notes.push(`hauteur portée de ${H} à 4,2 m (plafonds hauts)`); H = 4.2; }
+  if (mezz && H < 6.6) { notes.push(`height raised from ${H} to 6.6 m (mezzanine)`); H = 6.6; }
+  else if (!mezz && f.high && H < 4.2) { notes.push(`height raised from ${H} to 4.2 m (high ceilings)`); H = 4.2; }
   const deckZ = mezz ? clamp(Math.round(H * 0.5 * 10) / 10, 3.0, 3.6) : 0;
   const SLAB = 0.25;
   const steps = mezz ? Math.ceil(deckZ / 0.18) : 0;
@@ -113,10 +113,10 @@ function plan(f, o) {
 
   const needCol = rooms.length > 0 || mezz;
   const minD = Math.max(8, rooms.reduce((s, r) => s + (r === 'sdb' ? 3.6 : 4.0), 0));
-  if (D < minD) { notes.push(`profondeur portée de ${D} à ${minD} m (pièces demandées)`); D = minD; }
+  if (D < minD) { notes.push(`depth raised from ${D} to ${minD} m (requested rooms)`); D = minD; }
   const colW = needCol ? r2(clamp(W * 0.38, 4.2, 6)) : 0;
   const minOpen = Math.max(f.kitchen && (f.dining || f.living) ? 8 : 5.5, mezz ? L + 3 : 0);
-  if (W - colW < minOpen) { const w2 = Math.ceil((colW + minOpen) * 10) / 10; notes.push(`largeur portée de ${W} à ${w2} m (pièces + escalier)`); W = w2; }
+  if (W - colW < minOpen) { const w2 = Math.ceil((colW + minOpen) * 10) / 10; notes.push(`width raised from ${W} to ${w2} m (rooms + stairs)`); W = w2; }
 
   const X0 = -W / 2; const X1 = W / 2; const Y0 = -D / 2; const Y1 = D / 2;
   const CX = needCol ? r2(X1 - colW) : X1;
@@ -194,9 +194,9 @@ function plan(f, o) {
     stairs.push({ ...st, z: deckZ, steps, dir: '+x', rail: 'n' });
     reserve(R(st.x0 - 1.0, st.y0, st.x1, st.y1 + 0.8));
     rails.push({ x0: CX, y0: r2(Y0 + 1.3), x1: CX, y1: Y1, z: deckZ });
-    add('mezzanine', `dalle à ${deckZ} m (${colW} x ${D} m)`);
-    add('mezzanine', `escalier à marches suspendues (${steps} marches) avec garde-corps verre`);
-    add('mezzanine', f.rail ? 'garde-corps verre et acier' : 'garde-corps verre');
+    add('mezzanine', `slab at ${deckZ} m (${colW} x ${D} m)`);
+    add('mezzanine', `floating-tread staircase (${steps} steps) with glass railing`);
+    add('mezzanine', f.rail ? 'glass and steel railing' : 'glass railing');
     reserve(R(CX, Y0, CX + 1.4, Y0 + 1.8), 1);
     if (upperBed && upperOffice) {
       const ym = r2(Y0 + D * 0.45);
@@ -216,8 +216,8 @@ function plan(f, o) {
     reserve(R(X0, ctr.y0 - 0.1, X0 + 1.7, Y1));
     prop('fridge', X0 + 0.42, Y1 - 0.55, 0, 'e');
     prop('coffeeMac', X0 + 0.3, ctr.y0 + 0.35, 0.9, 'e');
-    add('cuisine', 'plan de travail marbre (évier, plaque, meubles hauts, hotte)');
-    add('cuisine', 'réfrigérateur américain (props)');
+    add('kitchen', 'marble worktop (sink, hob, wall units, hood)');
+    add('kitchen', 'American-style fridge (props)');
     if (f.island || openW >= 7) {
       const il = Math.min(3.0, r2(openW * 0.3));
       const cyI = (ctr.y0 + ctr.y1) / 2;
@@ -229,8 +229,8 @@ function plan(f, o) {
         const n = Math.max(2, Math.floor(il / 0.7));
         for (let k = 0; k < n; k++) prop('stool', isl.x0 + (k + 0.5) * il / n, isl.y0 - 0.4, 0, 'n');
         prop('fruit', (isl.x0 + isl.x1) / 2, cyI, 0.95, 's');
-        add('cuisine', `îlot central ${f.marble ? 'en marbre' : 'plan marbre'} (${il} m), ${n} tabourets, 3 suspensions`);
-      } else add('cuisine', 'îlot : pas assez de place');
+        add('kitchen', `central island ${f.marble ? 'in marble' : 'with marble top'} (${il} m), ${n} stools, 3 pendants`);
+      } else add('kitchen', 'island: not enough room');
     }
   }
   const upperLounge = upperRooms.some((u) => u.kind === 'salon');
@@ -258,11 +258,11 @@ function plan(f, o) {
       prop('floorLamp', X0 + 4.35, cy + 1.55, 0, 'w');
       prop('plant', X0 + 0.4, cy - 1.65, 0, 'e');
       item('rug', R(X0 + 1.1, cy - 1.75, X0 + 4.8, cy + 1.75));
-      add('salon', 'canapé, 2 fauteuils, table basse, guéridon + lampe, lampadaire, grand tapis (props)');
-      add('salon', 'mur d\'accent en lames de bois, meuble TV + écran plat (props)');
+      add('living room', 'sofa, 2 armchairs, coffee table, side table + lamp, floor lamp, large rug (props)');
+      add('living room', 'wood-slat accent wall, TV unit + flat screen (props)');
     } else {
       const s = placeProp('sofa', 'n', X0 + openW / 2, Y0 + 3, open, { clr: 0.9 });
-      if (s) add('salon', 'canapé (props)');
+      if (s) add('living room', 'sofa (props)');
     }
   }
   if (f.dining || f.kitchen) {
@@ -288,12 +288,12 @@ function plan(f, o) {
       prop('flowers', tb.x, tb.y, 0.76, 's');
       item('rug', R(tb.x - 2.0, tb.y - 1.5, tb.x + 2.0, tb.y + 1.5), { tone: 'clair' });
       items.push({ kind: 'pendant', x: r2(tb.x), y: r2(tb.y), z: 2.15, big: true });
-      add('salle à manger', 'table + 6 chaises design (props), tapis, grand lustre');
-    } else add('salle à manger', 'table : pas assez de place');
+      add('dining room', 'table + 6 designer chairs (props), rug, large chandelier');
+    } else add('dining room', 'table: not enough room');
   }
   if (f.office && !upperOffice) {
     const d = placeProp('desk', 'n', X0 + openW * 0.7, Y0 + 0.5, open, { clr: 0.2 });
-    if (d) { prop('officeChair', (d.x0 + d.x1) / 2, d.y1 + 0.5, 0, 's'); prop('laptop', (d.x0 + d.x1) / 2, (d.y0 + d.y1) / 2, 0.76, 'n'); add('bureau', 'bureau, fauteuil, ordinateur (props)'); }
+    if (d) { prop('officeChair', (d.x0 + d.x1) / 2, d.y1 + 0.5, 0, 's'); prop('laptop', (d.x0 + d.x1) / 2, (d.y0 + d.y1) / 2, 0.76, 'n'); add('office', 'desk, chair, computer (props)'); }
   }
   // plantes aux angles libres du séjour
   for (const [x, y] of [[X0 + 0.4, Y0 + 0.4], [CX - 0.5, Y1 - 0.5], [X0 + 0.4, (Y0 + Y1) / 2 - 0.4], [CX - 0.5, Y0 + 2.2]]) placeProp('plant', 's', x, y, open, { clr: 0.1 });
@@ -309,7 +309,7 @@ function plan(f, o) {
       last = y;
       props.push({ m: ART[k++ % ART.length], x: r2(CX - 0.105), y: r2(y), z: 1.45, h: FACE.w });
     }
-    if (k) add('déco', `galerie de ${k} cadres sous la mezzanine`);
+    if (k) add('decor', `gallery of ${k} frames under the mezzanine`);
   }
   // ÉTAGÈRES MURALES garnies (livres, vases, bougies) sur le mur sud libre du séjour
   {
@@ -323,7 +323,7 @@ function plan(f, o) {
         for (let i = 0; i < 3; i++) props.push({ m: DECO[(n++) % DECO.length], x: r2(cx - len / 2 + (i + 0.5) * len / 3 + ((zs * 10) % 3 - 1) * 0.15), y: r2(Y0 + 0.17), z: r2(zs + 0.04), h: FACE.n });
       }
       reserve(R(cx - len / 2, Y0, cx + len / 2, Y0 + 0.35));
-      add('déco', `étagères murales garnies (${n} objets déco)`);
+      add('decor', `filled wall shelves (${n} decor items)`);
     }
   }
 
@@ -331,18 +331,18 @@ function plan(f, o) {
   const furnishRoom = (rm, level, z) => {
     const zone = { x0: rm.x0 + 0.12, y0: rm.y0 + 0.1, x1: rm.x1 - 0.03, y1: rm.y1 - 0.1 };
     const cxr = (rm.x0 + rm.x1) / 2;
-    const label = level ? `${rm.kind} (mezzanine)` : rm.kind;
+    const KL = { sdb: 'bathroom', chambre: 'bedroom', bureau: 'office' }; const label = level ? `${KL[rm.kind] || rm.kind} (mezzanine)` : (KL[rm.kind] || rm.kind);
     if (rm.kind === 'sdb') {
       const sh = R(rm.x1 - 1.9, rm.y0 + 0.03, rm.x1 - 0.03, rm.y0 + 1.6);
       reserve(sh, level);
       item('shower', sh, { z, glass: ['n'] });
-      add('salle de bain', f.italian ? 'douche à l\'italienne (receveur extra-plat, paroi verre, pommeau)' : 'douche (paroi verre)');
+      add('bathroom', f.italian ? 'walk-in shower (ultra-flat tray, glass screen, shower head)' : 'shower (glass screen)');
       if (f.bathtub) {
         const bt = R(rm.x1 - 1.8, rm.y1 - 0.95, rm.x1 - 0.05, rm.y1 - 0.12);
-        if (free(bt, zone, level)) { reserve(R(bt.x0, bt.y0 - 0.5, bt.x1, bt.y1), level); item('bathtub', bt, { z }); add('salle de bain', 'baignoire'); }
+        if (free(bt, zone, level)) { reserve(R(bt.x0, bt.y0 - 0.5, bt.x1, bt.y1), level); item('bathtub', bt, { z }); add('bathroom', 'bathtub'); }
       }
-      if (placeProp('sink', 'e', rm.x0 + 0.4, rm.y1 - 0.9, zone, { z, level, clr: 0.4 })) add('salle de bain', 'double vasque (props)');
-      if (placeProp('toilet', 'n', rm.x0 + 1.6, rm.y0 + 0.4, zone, { z, level, clr: 0.3 })) add('salle de bain', 'WC suspendu (props)');
+      if (placeProp('sink', 'e', rm.x0 + 0.4, rm.y1 - 0.9, zone, { z, level, clr: 0.4 })) add('bathroom', 'double basin (props)');
+      if (placeProp('toilet', 'n', rm.x0 + 1.6, rm.y0 + 0.4, zone, { z, level, clr: 0.3 })) add('bathroom', 'wall-hung toilet (props)');
       placeProp('towel', 'w', rm.x1 - 0.1, (rm.y0 + rm.y1) / 2, zone, { z: z + 0.9, level, clr: 0.05 });
       placeProp('plant', 's', rm.x1 - 0.4, rm.y1 - 0.4, zone, { z, level, clr: 0.05 });
     } else if (rm.kind === 'chambre') {
@@ -357,9 +357,9 @@ function plan(f, o) {
           const st = R(rm.x1 - 0.55, sy - 0.3, rm.x1 - 0.05, sy + 0.3);
           if (free(st, zone, level)) { reserve(st, level); prop('sideTable', rm.x1 - 0.3, sy, z, 'w'); prop('tableLamp', rm.x1 - 0.3, sy, z + 0.55, 'w'); }
         }
-        add(label, 'lit double, chevets et lampes (props)');
+        add(label, 'double bed, bedside tables and lamps (props)');
       }
-      if (placeProp('wardrobe', 's', rm.x0 + 1.9, rm.y1 - 0.4, zone, { z, level, clr: 0.5 }) || placeProp('dresser', 'n', rm.x0 + 1.9, rm.y0 + 0.35, zone, { z, level, clr: 0.5 })) add(label, 'armoire (props)');
+      if (placeProp('wardrobe', 's', rm.x0 + 1.9, rm.y1 - 0.4, zone, { z, level, clr: 0.5 }) || placeProp('dresser', 'n', rm.x0 + 1.9, rm.y0 + 0.35, zone, { z, level, clr: 0.5 })) add(label, 'wardrobe (props)');
       placeProp('armchair', 'e', rm.x0 + 0.9, rm.y0 + 0.7, zone, { z, level, clr: 0.3 });
       placeProp('plant', 's', rm.x0 + 0.5, rm.y1 - 0.5, zone, { z, level, clr: 0.05 });
       if (!level) prop('art', rm.x1 - 0.04, by, z + 1.5, 'w');
@@ -369,12 +369,12 @@ function plan(f, o) {
         prop('officeChair', d.x0 - 0.5, (d.y0 + d.y1) / 2, z, 'e');
         prop('laptop', (d.x0 + d.x1) / 2, (d.y0 + d.y1) / 2, z + 0.76, 'w');
         reserve(R(d.x0 - 1.0, d.y0, d.x0, d.y1), level);
-        add(label, 'bureau, fauteuil de direction, ordinateur (props)');
+        add(label, 'desk, executive chair, computer (props)');
       }
-      if (placeProp('bookcase', 'n', cxr + 0.8, rm.y0 + 0.4, zone, { z, level, clr: 0.4 })) add(label, 'bibliothèque (props)');
+      if (placeProp('bookcase', 'n', cxr + 0.8, rm.y0 + 0.4, zone, { z, level, clr: 0.4 })) add(label, 'bookcase (props)');
       placeProp('plant', 's', rm.x1 - 0.4, rm.y0 + 0.4, zone, { z, level, clr: 0.05 });
     } else if (rm.kind === 'salon') {
-      if (placeProp('sofa', 's', cxr + 0.4, rm.y1 - 0.7, zone, { z, level, clr: 0.6 })) add('mezzanine', 'coin salon (props)');
+      if (placeProp('sofa', 's', cxr + 0.4, rm.y1 - 0.7, zone, { z, level, clr: 0.6 })) add('mezzanine', 'lounge corner (props)');
       placeProp('coffee', 'n', cxr + 0.4, rm.y1 - 2.0, zone, { z, level, clr: 0.3 });
     }
   };
@@ -386,19 +386,19 @@ function plan(f, o) {
   const winTop = mezz ? H - 0.9 : H - 0.45;
   if (bigWin) {
     const a0 = X0 + (f.kitchen ? 1.3 : 0.8); const a1 = CX - 0.5;
-    if (a1 - a0 > 1.2) { windows.push({ wall: 'n', a0: r2(a0), a1: r2(a1), z0: 0.45, z1: r2(winTop) }); add('baies vitrées', `grande baie au nord (${r2(a1 - a0)} x ${r2(winTop - 0.45)} m)`); }
+    if (a1 - a0 > 1.2) { windows.push({ wall: 'n', a0: r2(a0), a1: r2(a1), z0: 0.45, z1: r2(winTop) }); add('picture windows', `large picture window to the north (${r2(a1 - a0)} x ${r2(winTop - 0.45)} m)`); }
   }
   roomRects.forEach((rm) => {
     if (rm.kind === 'chambre' && rm === roomRects[roomRects.length - 1]) {
       windows.push({ wall: 'n', a0: r2(rm.x0 + 0.7), a1: r2(rm.x1 - 0.7), z0: 0.9, z1: r2(Math.min(groundTop - 0.3, 2.5)) });
-      add('baies vitrées', 'fenêtre de la chambre (nord)');
+      add('picture windows', 'bedroom window (north)');
     }
     if (rm.kind === 'sdb') windows.push({ wall: 's', a0: r2(rm.x0 + 0.6), a1: r2(rm.x1 - 2.1), z0: 1.7, z1: r2(Math.min(groundTop - 0.3, 2.4)) });
   });
   upperRooms.forEach((rm) => {
     if (rm.y1 - rm.y0 > 2.4) {
       windows.push({ wall: 'e', a0: r2(rm.y0 + 0.7), a1: r2(rm.y1 - 0.7), z0: r2(deckZ + 1.4), z1: r2(H - 0.6) });
-      add('baies vitrées', `fenêtre ${rm.kind} (mezzanine, est)`);
+      add('picture windows', `window ${({ sdb: 'bathroom', chambre: 'bedroom', bureau: 'office' })[rm.kind] || rm.kind} (mezzanine, east)`);
     }
   });
 
@@ -416,7 +416,7 @@ function plan(f, o) {
   grid(X0, Y0, CX, Y1, H, 2.6);
   if (needCol) grid(CX, Y0, X1, Y1, groundTop, 1.8);
   upperRooms.forEach((rm) => grid(rm.x0, rm.y0, rm.x1, rm.y1, H, 2.2));
-  add('éclairage', `${spots.length} spots encastrés, suspensions au-dessus de l'îlot et de la table`);
+  add('lighting', `${spots.length} recessed spots, pendants above the island and the table`);
 
   // VRAIES PORTES GTA (battantes, gérées par zox_shells : on les pousse) dans chaque ouverture de cloison
   // format zox_shells : { x charnière, y charnière, z sol, heading (le battant part dans cette direction) }
@@ -427,10 +427,10 @@ function plan(f, o) {
       doors.push(p.axis === 'y' ? { x: r2(p.pos), y: r2(a0), z: r2(p.z0 || 0), h: 90 } : { x: r2(a0), y: r2(p.pos), z: r2(p.z0 || 0), h: 0 });
     }
   }
-  if (doors.length) add('portes', `${doors.length} vraies portes GTA battantes`);
+  if (doors.length) add('doors', `${doors.length} real swinging GTA doors`);
 
-  if (f.beams) add('plafond', 'poutres apparentes en bois');
-  if (f.concrete) add('sols', 'béton poli');
+  if (f.beams) add('ceiling', 'exposed wooden beams');
+  if (f.concrete) add('floors', 'polished concrete');
 
   return {
     W: r2(W), D: r2(D), H: r2(H), doorX, notes, content, props, doors,
@@ -455,25 +455,25 @@ function report(f, p) {
   const need = [];
   const chk = (want, label, ok) => { if (want) need.push(`${ok ? '✓' : '✗'} ${label}`); };
   const txt = JSON.stringify(c);
-  chk(f.kitchen, 'cuisine', !!c.cuisine);
-  chk(f.island, 'îlot central', /îlot central/.test(txt));
-  chk(f.dining, 'salle à manger', /table \+ 6/.test(txt));
-  chk(f.living, 'salon', !!c.salon || /coin salon/.test(txt));
-  chk(f.bedrooms > 0, `${f.bedrooms} chambre(s)`, (txt.match(/lit double/g) || []).length >= f.bedrooms);
-  chk(f.bathroom, 'salle de bain', !!c['salle de bain']);
-  chk(f.italian, 'douche à l\'italienne', /italienne/.test(txt));
-  chk(f.bathtub, 'baignoire', /baignoire/.test(txt));
-  chk(f.office, 'bureau', /bureau, fauteuil/.test(txt));
-  chk(f.mezzanine, 'mezzanine + escalier', /escalier/.test(txt));
-  chk(f.rail, 'rambarde verre et acier', /garde-corps/.test(txt));
-  chk(f.beams, 'poutres apparentes', /poutres/.test(txt));
-  chk(f.windows, 'baies vitrées', !!c['baies vitrées']);
-  chk(f.high, 'plafonds hauts', p && p.H >= 4.2);
-  chk(f.concrete, 'sol béton poli', /béton/.test(txt));
+  chk(f.kitchen, 'kitchen', !!c.kitchen);
+  chk(f.island, 'central island', /central island/.test(txt));
+  chk(f.dining, 'dining room', /table \+ 6/.test(txt));
+  chk(f.living, 'living room', !!c['living room'] || /lounge corner/.test(txt));
+  chk(f.bedrooms > 0, `${f.bedrooms} bedroom(s)`, (txt.match(/double bed/g) || []).length >= f.bedrooms);
+  chk(f.bathroom, 'bathroom', !!c.bathroom);
+  chk(f.italian, 'walk-in shower', /walk-in shower/.test(txt));
+  chk(f.bathtub, 'bathtub', /bathtub/.test(txt));
+  chk(f.office, 'office', /desk, (executive )?chair/.test(txt));
+  chk(f.mezzanine, 'mezzanine + stairs', /staircase/.test(txt));
+  chk(f.rail, 'glass and steel railing', /railing/.test(txt));
+  chk(f.beams, 'exposed beams', /beams/.test(txt));
+  chk(f.windows, 'picture windows', !!c['picture windows']);
+  chk(f.high, 'high ceilings', p && p.H >= 4.2);
+  chk(f.concrete, 'polished concrete floor', /concrete/.test(txt));
   const missing = need.filter((l) => l.startsWith('✗')).map((l) => l.slice(2));
   return {
     lines: Object.entries(c).map(([k, v]) => `- ${k} : ${[...new Set(v)].join(', ')}`),
-    check: need, missing: [...missing, ...f.unsupported.map((u) => `${u} (non géré par le générateur de shell)`)]
+    check: need, missing: [...missing, ...f.unsupported.map((u) => `${u} (not handled by the shell generator)`)]
   };
 }
 

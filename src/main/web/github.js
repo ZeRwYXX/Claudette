@@ -12,14 +12,14 @@ const MAX_FILE = 60_000;
 
 function parse(url) {
   const u = assertUrl(url);
-  if (!/(^|\.)github\.com$/i.test(u.hostname) && u.hostname !== 'raw.githubusercontent.com') throw new Error('Ce n\'est pas une URL GitHub.');
+  if (!/(^|\.)github\.com$/i.test(u.hostname) && u.hostname !== 'raw.githubusercontent.com') throw new Error('This isn\'t a GitHub URL.');
   const parts = u.pathname.split('/').filter(Boolean);
   if (u.hostname === 'raw.githubusercontent.com') {
     const [owner, repo, branch, ...rest] = parts;
     return { owner, repo, kind: 'blob', branch, path: rest.join('/') };
   }
   const [owner, repo, kind, branch, ...rest] = parts;
-  if (!owner || !repo) throw new Error('URL GitHub incomplète (attendu github.com/propriétaire/dépôt).');
+  if (!owner || !repo) throw new Error('Incomplete GitHub URL (expected github.com/owner/repo).');
   return { owner, repo: repo.replace(/\.git$/, ''), kind: kind || 'repo', branch, path: rest.join('/') };
 }
 
@@ -49,7 +49,7 @@ async function inspect(url) {
     const ext = path.extname(g.path).slice(1);
     return {
       title: `${g.owner}/${g.repo}/${g.path}`,
-      markdown: `### GitHub : ${g.owner}/${g.repo} — ${g.path} (branche ${g.branch})\n\`\`\`${ext}\n${content.slice(0, MAX_FILE)}\n\`\`\`${content.length > MAX_FILE ? '\n(tronqué)' : ''}`
+      markdown: `### GitHub: ${g.owner}/${g.repo} — ${g.path} (branch ${g.branch})\n\`\`\`${ext}\n${content.slice(0, MAX_FILE)}\n\`\`\`${content.length > MAX_FILE ? '\n(truncated)' : ''}`
     };
   }
 
@@ -67,10 +67,10 @@ async function inspect(url) {
   if (fx) { try { manifest = (await raw(g.owner, g.repo, branch, fx)).slice(0, 4000); } catch { /* ignore */ } }
 
   const md = [
-    `### Dépôt GitHub : ${g.owner}/${g.repo}${prefix ? ' — ' + prefix : ''} (branche ${branch})`,
+    `### GitHub repository: ${g.owner}/${g.repo}${prefix ? ' — ' + prefix : ''} (branch ${branch})`,
     info.description ? `> ${info.description}` : '',
-    `⭐ ${info.stargazers_count ?? '?'} · licence ${info.license?.spdx_id || '?'} · màj ${String(info.pushed_at || '').slice(0, 10)}`,
-    `#### Arborescence (${paths.length} fichiers${paths.length > 300 ? ', 300 premiers' : ''})`,
+    `⭐ ${info.stargazers_count ?? '?'} · licence ${info.license?.spdx_id || '?'} · updated ${String(info.pushed_at || '').slice(0, 10)}`,
+    `#### Tree (${paths.length} files${paths.length > 300 ? ', first 300' : ''})`,
     '```', paths.slice(0, 300).join('\n'), '```',
     manifest ? `#### ${fx}\n\`\`\`lua\n${manifest}\n\`\`\`` : '',
     readme ? `#### README\n${readme}` : ''
@@ -85,15 +85,15 @@ async function downloadZip(url, destDir) {
   const dir = files.assertAllowed(destDir);
   const branch = g.branch || (await api(`/repos/${g.owner}/${g.repo}`)).default_branch;
   const zipUrl = `https://codeload.github.com/${g.owner}/${g.repo}/zip/refs/heads/${encodeURIComponent(branch)}`;
-  log.info(`Téléchargement ZIP ${g.owner}/${g.repo}@${branch} → ${dir}`);
+  log.info(`Downloading ZIP ${g.owner}/${g.repo}@${branch} → ${dir}`);
   const res = await fetch(zipUrl, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(120_000) });
   if (!res.ok) throw new Error(`HTTP ${res.status} (archive GitHub)`);
   const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length > 200 * 1024 * 1024) throw new Error('Archive > 200 Mo — refusée.');
+  if (buf.length > 200 * 1024 * 1024) throw new Error('Archive > 200 MB — refused.');
   await fs.mkdir(dir, { recursive: true });
   const out = path.join(dir, `${g.repo}-${branch.replace(/[^\w.-]/g, '_')}.zip`);
   await fs.writeFile(out, buf);
-  log.info(`   ZIP enregistré : ${out} (${(buf.length / 1048576).toFixed(1)} Mo)`);
+  log.info(`   ZIP saved: ${out} (${(buf.length / 1048576).toFixed(1)} MB)`);
   return { ok: true, path: out, size: buf.length };
 }
 

@@ -39,8 +39,8 @@ const knowledge = require('./knowledge');
 const log = logger.scope('app');
 // Filet de sécurité : une erreur dans une tâche de fond (tunnel, minuteur…) est journalisée
 // au lieu d'afficher la fenêtre « A JavaScript error occurred in the main process ».
-process.on('uncaughtException', (e) => { try { log.error(`Erreur non gérée : ${e?.stack || e}`); } catch { /* */ } });
-process.on('unhandledRejection', (e) => { try { log.warn(`Promesse rejetée : ${e?.stack || e}`); } catch { /* */ } });
+process.on('uncaughtException', (e) => { try { log.error(`Unhandled error: ${e?.stack || e}`); } catch { /* */ } });
+process.on('unhandledRejection', (e) => { try { log.warn(`Rejected promise: ${e?.stack || e}`); } catch { /* */ } });
 const DEV = process.argv.includes('--dev');
 const RENDERER = path.join(__dirname, '..', 'renderer');
 
@@ -113,7 +113,7 @@ function createMainWindow() {
     mainWin.webContents.once('did-finish-load', () => setTimeout(async () => {
       const img = await mainWin.webContents.capturePage();
       require('fs').writeFileSync(shotArg.split('=').slice(1).join('='), img.toPNG());
-      log.info('Capture écran enregistrée.');
+      log.info('Screenshot saved.');
     }, 4000));
   }
   mainWin.on('closed', () => { mainWin = null; });
@@ -132,7 +132,7 @@ function openSettingsWindow(section) {
     minHeight: 520,
     parent: mainWin || undefined,
     backgroundColor: '#111112',
-    title: 'Paramètres — Claudette',
+    title: 'Settings — Claudette',
     autoHideMenuBar: true,
     show: false,
     ...titleBar,
@@ -181,7 +181,7 @@ function registerIpc() {
     if (action === 'copy') { require('electron').clipboard.writeImage(img); return { ok: true }; }
     if (action === 'discord') {
       const hook = String(settings.get().discord?.webhook || '').trim();
-      if (!/^https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+/.test(hook)) throw new Error('webhook Discord non configuré : Paramètres > Démarrage > Webhook Discord');
+      if (!/^https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+/.test(hook)) throw new Error('Discord webhook not set up: Settings > Startup > Discord webhook');
       const fd = new FormData();
       fd.append('payload_json', JSON.stringify({ content: String(title || '').slice(0, 1800), username: 'Claudette' }));
       fd.append('files[0]', new Blob([png], { type: 'image/png' }), name);
@@ -189,7 +189,7 @@ function registerIpc() {
       if (!res.ok) throw new Error(`Discord : ${res.status} ${(await res.text()).slice(0, 200)}`);
       return { ok: true };
     }
-    const out = await dialog.showSaveDialog(w, { title: 'Enregistrer l\'Atelier', defaultPath: path.join(app.getPath('pictures'), name), filters: [{ name: 'Image PNG', extensions: ['png'] }] });
+    const out = await dialog.showSaveDialog(w, { title: 'Save the Atelier', defaultPath: path.join(app.getPath('pictures'), name), filters: [{ name: 'Image PNG', extensions: ['png'] }] });
     if (out.canceled || !out.filePath) return { ok: false };
     require('fs').writeFileSync(out.filePath, png);
     shell.showItemInFolder(out.filePath);
@@ -260,7 +260,7 @@ function registerIpc() {
       settings.set({ moe: { dir } });
       return { ok: true, dir };
     }
-    if (!d) throw new Error('disque requis');
+    if (!d) throw new Error('disk required');
     const target = d === sys ? path.join(os.homedir(), '.ollama', 'models') : `${d}\\Claudette-modeles\\ollama`;
     const r = await ollama.setModelsDir(target);
     broadcast('ollama:status', await ollama.status());
@@ -298,7 +298,7 @@ function registerIpc() {
   handle('usage:summary', () => require('./usage').summary());
   handle('fivem:status', () => require('./fivem').status());
   handle('pc:displays', () => require('./pc').displays().map((d) => ({ n: d.n, width: d.phys.width, height: d.phys.height, primary: d.primary })));
-  handle('pc:test', async () => { const pc = require('./pc'); pc.showOverlay('Claudette : test de l\'indicateur'); pc.hideOverlay(4000); return true; });
+  handle('pc:test', async () => { const pc = require('./pc'); pc.showOverlay('Claudette: indicator test'); pc.hideOverlay(4000); return true; });
   handle('preview:open', (_e, target) => require('./preview').open(target));
   handle('preview:bounds', (_e, r) => require('./preview').bounds(r));
   handle('preview:nav', (_e, action) => require('./preview').nav(action));
@@ -313,13 +313,13 @@ function registerIpc() {
     const verdict = guard.analyze(req.command);
     const plog = logger.scope('guard');
     if (verdict.level === 'blocked') {
-      plog.error(`BLOQUÉ : ${req.command.slice(0, 160)} — ${verdict.reasons.join(' | ')}`);
+      plog.error(`BLOCKED: ${req.command.slice(0, 160)} — ${verdict.reasons.join(' | ')}`);
       return { status: 'blocked', ...verdict };
     }
     if (verdict.level === 'critical' && settings.get().security.confirmCritical && !req.confirmed) {
       return { status: 'needs-confirm', ...verdict };
     }
-    if (verdict.level === 'critical') plog.warn(`Commande critique confirmée : ${req.command.slice(0, 160)}`);
+    if (verdict.level === 'critical') plog.warn(`Critical command confirmed: ${req.command.slice(0, 160)}`);
     const res = await ps.run(req, (d) => {
       if (!e.sender.isDestroyed()) e.sender.send('ps:data', { id: req.id, ...d });
     });
@@ -346,7 +346,7 @@ function registerIpc() {
   // Pièce jointe : le chemin vient de la boîte de dialogue ouverte ICI (jamais du renderer)
   handle('files:pickAttach', async (e) => {
     const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
-      title: 'Joindre un fichier ou une image',
+      title: 'Attach a file or an image',
       defaultPath: settings.get().workspace.projectRoot,
       properties: ['openFile']
     });
@@ -356,7 +356,7 @@ function registerIpc() {
   handle('files:saveAs', async (e, content, suggested) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     const def = path.join(settings.get().workspace.projectRoot || os.homedir(), suggested || 'snippet.lua');
-    const r = await dialog.showSaveDialog(win, { title: 'Enregistrer le code', defaultPath: def });
+    const r = await dialog.showSaveDialog(win, { title: 'Save the code', defaultPath: def });
     if (r.canceled || !r.filePath) return { ok: false, canceled: true };
     return files.write(r.filePath, content);
   });
@@ -388,7 +388,7 @@ function registerIpc() {
   handle('web:github', (_e, url) => github.inspect(url));
   handle('web:githubZip', async (e, url) => {
     const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
-      title: 'Dossier de destination (dans l\'espace de travail)',
+      title: 'Destination folder (inside the workspace)',
       defaultPath: settings.get().workspace.projectRoot,
       properties: ['openDirectory', 'createDirectory']
     });
@@ -422,11 +422,11 @@ function registerIpc() {
     return true;
   });
   handle('system:pickFolder', async (e, title) => {
-    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: title || 'Choisir un dossier', properties: ['openDirectory'] });
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: title || 'Choose a folder', properties: ['openDirectory'] });
     return r.canceled ? null : r.filePaths[0];
   });
   handle('system:pickFile', async (e, title) => {
-    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: title || 'Choisir un fichier', properties: ['openFile'] });
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: title || 'Choose a file', properties: ['openFile'] });
     return r.canceled ? null : r.filePaths[0];
   });
 }
@@ -440,11 +440,11 @@ function startMonitors() {
     broadcast('ollama:status', st);
     if (st.online !== lastOnline) {
       const olog = logger.scope('ollama');
-      if (st.online) olog.info(`Ollama en ligne (v${st.version}) — ${st.models.length} modèle(s) installé(s).`);
-      else olog.warn(`Ollama hors ligne sur ${st.host} (${st.error}).`);
-      if (st.online && st.missing.length) olog.warn(`Modèle(s) requis manquant(s) : ${st.missing.join(', ')}`);
+      if (st.online) olog.info(`Ollama online (v${st.version}) — ${st.models.length} model(s) installed.`);
+      else olog.warn(`Ollama offline on ${st.host} (${st.error}).`);
+      if (st.online && st.missing.length) olog.warn(`Required model(s) missing: ${st.missing.join(', ')}`);
       // passage en ligne → hors ligne : diagnostic (Ollama qui tombe après un moment)
-      if (lastOnline === true && !st.online && !ollama.idleStopped()) require('./diag').send('Ollama est passé hors ligne');
+      if (lastOnline === true && !st.online && !ollama.idleStopped()) require('./diag').send('Ollama went offline');
       lastOnline = st.online;
     }
     // pas de relance automatique : Ollama est lancé uniquement quand une demande en a besoin
@@ -452,8 +452,14 @@ function startMonitors() {
   ollamaWatch();
   monitors.push(setInterval(ollamaWatch, 10_000));
   monitors.push(setInterval(tickDrive, 15_000));
+  let uiLang = require('./i18n').lang;
   settings.onChange((s) => {
     broadcast('settings:changed', s);
+    // nouvelle langue : on recharge les fenêtres pour retraduire toute l'interface
+    if ((s.ui?.language || 'en') !== uiLang) {
+      uiLang = require('./i18n').setLanguage(s.ui?.language || 'en');
+      for (const w of BrowserWindow.getAllWindows()) { try { w.webContents.reload(); } catch { /* */ } }
+    }
     if (!s.browser.enabled) browser.close(); // interrupteur coupé → on ferme Chrome immédiatement
     tickOllama();
     tickDrive();
@@ -463,6 +469,9 @@ function startMonitors() {
 async function boot() {
   logger.init(broadcast);
   settings.load();
+  const i18n = require('./i18n');
+  i18n.setLanguage(settings.get().ui?.language || 'en');
+  ipcMain.on('i18n:get', (e) => { e.returnValue = i18n.payload(); });
 
   // 1) Élévation optionnelle — AVANT le verrou d'instance unique, pour que la
   //    nouvelle instance élevée puisse le prendre une fois celle-ci fermée.
@@ -488,13 +497,14 @@ async function boot() {
   // Écran de démarrage instantané (logo + barre) : mises à jour, Ollama, puis l'app
   // démarrage annoncé (le script de mise à jour vérifie qu'une nouvelle version s'ouvre vraiment, sinon retour arrière)
   require('./updater').markBoot(false);
-  const sp = require('./updater').splash();
+  const sp0 = require('./updater').splash();
+  const sp = { ...sp0, set: (pct, text) => sp0.set(pct, i18n.tr(text)) };
   sp.version(app.getVersion());
   try {
     if (await require('./updater').run((pct, text) => sp.set(pct, text)) === 'installing') { app.exit(0); return; }
-  } catch (e) { log.warn(`Mise à jour : ${e.message}`); }
+  } catch (e) { log.warn(`Update: ${e.message}`); }
   require('./updater').ensureDesktopShortcut();
-  sp.set(null, 'Chargement de l\'interface…');
+  sp.set(null, 'Loading the interface…');
   registerIpc();
   procs.init(broadcast);
   createMainWindow();
@@ -502,26 +512,26 @@ async function boot() {
   await Promise.race([mainWin.readyPromise, new Promise((r) => setTimeout(r, 8000))]);
   // Blender + Sollumz vérifiés / réparés (installés s'ils manquent) ; modèles d'images en arrière-plan.
   // Au-delà de 2 min (gros téléchargement), l'app s'ouvre et l'installation continue derrière.
-  sp.set(null, 'Vérification de Blender et Sollumz…');
+  sp.set(null, 'Checking Blender and Sollumz…');
   await Promise.race([
-    require('./prereq').startup((pct, text) => sp.set(pct, text)).catch((e) => log.warn(`Prérequis : ${e.message}`)),
+    require('./prereq').startup((pct, text) => sp.set(pct, text)).catch((e) => log.warn(`Prerequisites: ${e.message}`)),
     new Promise((r) => setTimeout(r, 120_000))
   ]);
-  sp.set(100, 'Prêt');
+  sp.set(100, 'Ready');
   mainWin.show();
   sp.close();
   setTimeout(() => require('./updater').markBootOk(), 2500);
 
   const elevated = await admin.isElevated();
-  log.info(`Claudette ${app.getVersion()} démarré — ${elevated ? 'ADMINISTRATEUR' : 'mode standard'}.`);
+  log.info(`Claudette ${app.getVersion()} started — ${elevated ? 'ADMINISTRATOR' : 'mode standard'}.`);
 
   // 3) Montage automatique du lecteur + auto-démarrage des processus
   if (settings.get().drive.autoMount) {
-    try { await drive.mount(); } catch (e) { logger.scope('drive').error(`Montage auto : ${e.message}`); }
+    try { await drive.mount(); } catch (e) { logger.scope('drive').error(`Auto-mount: ${e.message}`); }
   }
   procs.autoStart();
   require('./checkpoints').prune(30);   // sauvegardes de plus de 30 jours
-  try { require('./remote/server').init(); } catch (e) { log.warn(`Accès web : ${e.message}`); }
+  try { require('./remote/server').init(); } catch (e) { log.warn(`Web access: ${e.message}`); }
   // Ollama à la demande : s'il tourne déjà sans que personne s'en serve, il est fermé
   ollama.stopIfIdle().catch(() => {}).finally(async () => broadcast('ollama:status', await ollama.status()));
   startMonitors();

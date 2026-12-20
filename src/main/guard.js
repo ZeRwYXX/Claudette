@@ -17,46 +17,46 @@ const DEL = '(?:Remove-Item|ri|rm|rmdir|rd|del|erase)';
 const CORE_SERVICES = '(?:WinDefend|wuauserv|TrustedInstaller|EventLog|mpssvc|BFE|CryptSvc|RpcSs|SamSs|wscsvc|WdNisSvc|Sense|LSM|Winmgmt)';
 
 const BLOCKED = [
-  [/(?:[a-z]:)?\\windows\\(?:system32|syswow64|winsxs|boot|servicing)\b/i, 'Cible le cœur de Windows (System32 / SysWOW64 / WinSxS)'],
-  [/\$env:(?:windir|systemroot)\b|%(?:windir|systemroot)%/i, 'Référence au dossier système Windows'],
-  [new RegExp(`\\b(?:Set|New|Remove|Rename|Clear|Move|Copy)-Item(?:Property)?\\b[^\\n;|]*\\b${HKLM}`, 'i'), 'Écriture dans le registre machine (HKLM/HKCR/HKU)'],
-  [new RegExp(`\\breg(?:\\.exe)?\\s+(?:add|delete|import|load|unload|restore|copy)\\s+["']?${HKLM}`, 'i'), 'reg.exe sur une ruche système'],
-  [/\b(?:bcdedit|bcdboot|diskpart|reagentc|bootrec|bootsect)\b/i, 'Outil de démarrage / partitionnement'],
-  [/\b(?:Format-Volume|Clear-Disk|Initialize-Disk|Remove-Partition|Resize-Partition|Set-Partition)\b/i, 'Opération destructive sur un disque'],
-  [/\bformat(?:\.com)?\s+[a-z]:/i, 'Formatage de disque'],
-  [/\bvssadmin\b[^\n]*\b(?:delete|resize)\b|\bwbadmin\b[^\n]*\bdelete\b|\bshadowcopy\b[^\n]*\bdelete\b/i, 'Suppression des clichés / sauvegardes système'],
-  [/\b(?:Set|Add|Remove)-MpPreference\b|\bMpCmdRun\b/i, 'Modification de Windows Defender'],
-  [/\bnetsh\b[^\n]*\bfirewall\b[^\n]*\bstate\s+off\b|\bSet-NetFirewallProfile\b[^\n]*-Enabled\s+\$?(?:false|0)/i, 'Désactivation du pare-feu'],
-  [new RegExp(`\\b(?:Stop|Set|Remove|Suspend)-Service\\b[^\\n]*\\b${CORE_SERVICES}\\b|\\bsc(?:\\.exe)?\\s+(?:stop|delete|config)\\s+${CORE_SERVICES}\\b`, 'i'), 'Arrêt / modification d\'un service critique Windows'],
-  [/\s-(?:e|ec|enc|encodedcommand)\s+[A-Za-z0-9+/=]{16,}/i, 'Commande encodée en base64 (non inspectable)'],
-  [/\b(?:iwr|irm|Invoke-WebRequest|Invoke-RestMethod|curl|wget|DownloadString|DownloadFile)\b[\s\S]*\|\s*(?:iex|Invoke-Expression)\b/i, 'Exécution de code téléchargé (… | iex)'],
-  [/\b(?:iex|Invoke-Expression)\b[\s\S]*\b(?:DownloadString|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b/i, 'Exécution de code téléchargé (iex …)'],
-  [new RegExp(`\\b${DEL}\\b[^\\n;|]*\\s["']?[a-z]:\\\\?\\*?["']?(?=\\s|$|;|\\|)`, 'i'), 'Suppression à la racine d\'un disque'],
-  [new RegExp(`\\b${DEL}\\b[^\\n;|]*\\\\(?:Program Files(?: \\(x86\\))?|ProgramData\\\\Microsoft|Recovery|System Volume Information)\\b`, 'i'), 'Suppression dans un dossier système protégé'],
-  [/\b(?:Disable|Enable)-WindowsOptionalFeature\b|\bdism(?:\.exe)?\b[^\n]*\/(?:remove|disable)/i, 'Modification des composants Windows'],
-  [/\bnet(?:\.exe)?\s+(?:user|localgroup)\b[^\n]*\/(?:add|delete)\b|\b(?:New|Remove|Add)-Local(?:User|GroupMember)\b/i, 'Création / modification de comptes Windows'],
-  [/\b(?:takeown|cacls)\b/i, 'Prise de possession de fichiers'],
-  [/\bEnableLUA\b|\bConsentPromptBehavior/i, 'Désactivation de l\'UAC']
+  [/(?:[a-z]:)?\\windows\\(?:system32|syswow64|winsxs|boot|servicing)\b/i, 'Targets the core of Windows (System32 / SysWOW64 / WinSxS)'],
+  [/\$env:(?:windir|systemroot)\b|%(?:windir|systemroot)%/i, 'Reference to the Windows system folder'],
+  [new RegExp(`\\b(?:Set|New|Remove|Rename|Clear|Move|Copy)-Item(?:Property)?\\b[^\\n;|]*\\b${HKLM}`, 'i'), 'Writing to the machine registry (HKLM/HKCR/HKU)'],
+  [new RegExp(`\\breg(?:\\.exe)?\\s+(?:add|delete|import|load|unload|restore|copy)\\s+["']?${HKLM}`, 'i'), 'reg.exe on a system hive'],
+  [/\b(?:bcdedit|bcdboot|diskpart|reagentc|bootrec|bootsect)\b/i, 'Boot / partitioning tool'],
+  [/\b(?:Format-Volume|Clear-Disk|Initialize-Disk|Remove-Partition|Resize-Partition|Set-Partition)\b/i, 'Destructive operation on a disk'],
+  [/\bformat(?:\.com)?\s+[a-z]:/i, 'Disk formatting'],
+  [/\bvssadmin\b[^\n]*\b(?:delete|resize)\b|\bwbadmin\b[^\n]*\bdelete\b|\bshadowcopy\b[^\n]*\bdelete\b/i, 'Deleting system shadow copies / backups'],
+  [/\b(?:Set|Add|Remove)-MpPreference\b|\bMpCmdRun\b/i, 'Changing Windows Defender'],
+  [/\bnetsh\b[^\n]*\bfirewall\b[^\n]*\bstate\s+off\b|\bSet-NetFirewallProfile\b[^\n]*-Enabled\s+\$?(?:false|0)/i, 'Turning off the firewall'],
+  [new RegExp(`\\b(?:Stop|Set|Remove|Suspend)-Service\\b[^\\n]*\\b${CORE_SERVICES}\\b|\\bsc(?:\\.exe)?\\s+(?:stop|delete|config)\\s+${CORE_SERVICES}\\b`, 'i'), 'Stopping / changing a critical Windows service'],
+  [/\s-(?:e|ec|enc|encodedcommand)\s+[A-Za-z0-9+/=]{16,}/i, 'Base64-encoded command (can\'t be inspected)'],
+  [/\b(?:iwr|irm|Invoke-WebRequest|Invoke-RestMethod|curl|wget|DownloadString|DownloadFile)\b[\s\S]*\|\s*(?:iex|Invoke-Expression)\b/i, 'Running downloaded code (… | iex)'],
+  [/\b(?:iex|Invoke-Expression)\b[\s\S]*\b(?:DownloadString|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b/i, 'Running downloaded code (iex …)'],
+  [new RegExp(`\\b${DEL}\\b[^\\n;|]*\\s["']?[a-z]:\\\\?\\*?["']?(?=\\s|$|;|\\|)`, 'i'), 'Deleting at the root of a disk'],
+  [new RegExp(`\\b${DEL}\\b[^\\n;|]*\\\\(?:Program Files(?: \\(x86\\))?|ProgramData\\\\Microsoft|Recovery|System Volume Information)\\b`, 'i'), 'Deleting in a protected system folder'],
+  [/\b(?:Disable|Enable)-WindowsOptionalFeature\b|\bdism(?:\.exe)?\b[^\n]*\/(?:remove|disable)/i, 'Changing Windows components'],
+  [/\bnet(?:\.exe)?\s+(?:user|localgroup)\b[^\n]*\/(?:add|delete)\b|\b(?:New|Remove|Add)-Local(?:User|GroupMember)\b/i, 'Creating / changing Windows accounts'],
+  [/\b(?:takeown|cacls)\b/i, 'Taking ownership of files'],
+  [/\bEnableLUA\b|\bConsentPromptBehavior/i, 'Turning off UAC']
 ];
 
 const CRITICAL = [
-  [new RegExp(`\\b${DEL}\\b`, 'i'), 'Suppression de fichiers / dossiers'],
-  [/\b(?:Stop-Process|spps|kill|taskkill)\b/i, 'Arrêt de processus'],
-  [/\b(?:Stop|Restart|Start|Set|New|Remove)-Service\b|\bsc(?:\.exe)?\s+(?:stop|start|delete|config|create)\b|\bnet(?:\.exe)?\s+(?:stop|start)\b/i, 'Gestion des services'],
-  [/\b(?:Restart|Stop)-Computer\b|\bshutdown(?:\.exe)?\b|\blogoff\b/i, 'Redémarrage / arrêt du PC'],
-  [/\bnet(?:\.exe)?\s+use\b|\bsubst\b|\bNew-PSDrive\b[^\n]*-Persist/i, 'Modification des lecteurs réseau'],
-  [/-Verb\s+RunAs\b/i, 'Élévation de privilèges (UAC)'],
-  [/\b(?:Set|New|Remove|Rename)-ItemProperty\b|\breg(?:\.exe)?\s+(?:add|delete|import)\b|\bHKCU:/i, 'Modification du registre utilisateur'],
-  [/\b(?:Move-Item|Rename-Item|mi|mv|move|ren)\b/i, 'Déplacement / renommage de fichiers'],
-  [/\b(?:Set-Content|Clear-Content|Out-File)\b/i, 'Écrasement de fichier'],
-  [/\b(?:Invoke-WebRequest|iwr|Invoke-RestMethod|irm|curl|wget|Start-BitsTransfer)\b/i, 'Accès réseau / téléchargement'],
-  [/\b(?:New|Set|Remove)-NetFirewallRule\b|\bnetsh\b/i, 'Règles réseau / pare-feu'],
-  [/\bSet-ExecutionPolicy\b/i, 'Politique d\'exécution PowerShell'],
-  [/\bgit\s+(?:push\b[^\n]*(?:--force|\s-f\b)|reset\s+--hard|clean\s+-[a-z]*f)/i, 'Opération git destructive'],
-  [/\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE(?:\s+TABLE)?|DELETE\s+FROM)\b/i, 'Requête SQL destructive'],
-  [/\bschtasks\b|\b(?:Register|Unregister|Set)-ScheduledTask\b/i, 'Tâche planifiée'],
-  [/\bcipher(?:\.exe)?\b/i, 'Chiffrement / effacement disque'],
-  [/\bStart-Process\b/i, 'Lancement d\'un processus externe']
+  [new RegExp(`\\b${DEL}\\b`, 'i'), 'Deleting files / folders'],
+  [/\b(?:Stop-Process|spps|kill|taskkill)\b/i, 'Killing processes'],
+  [/\b(?:Stop|Restart|Start|Set|New|Remove)-Service\b|\bsc(?:\.exe)?\s+(?:stop|start|delete|config|create)\b|\bnet(?:\.exe)?\s+(?:stop|start)\b/i, 'Managing services'],
+  [/\b(?:Restart|Stop)-Computer\b|\bshutdown(?:\.exe)?\b|\blogoff\b/i, 'Restarting / shutting down the PC'],
+  [/\bnet(?:\.exe)?\s+use\b|\bsubst\b|\bNew-PSDrive\b[^\n]*-Persist/i, 'Changing network drives'],
+  [/-Verb\s+RunAs\b/i, 'Privilege elevation (UAC)'],
+  [/\b(?:Set|New|Remove|Rename)-ItemProperty\b|\breg(?:\.exe)?\s+(?:add|delete|import)\b|\bHKCU:/i, 'Changing the user registry'],
+  [/\b(?:Move-Item|Rename-Item|mi|mv|move|ren)\b/i, 'Moving / renaming files'],
+  [/\b(?:Set-Content|Clear-Content|Out-File)\b/i, 'Overwriting a file'],
+  [/\b(?:Invoke-WebRequest|iwr|Invoke-RestMethod|irm|curl|wget|Start-BitsTransfer)\b/i, 'Network access / download'],
+  [/\b(?:New|Set|Remove)-NetFirewallRule\b|\bnetsh\b/i, 'Network / firewall rules'],
+  [/\bSet-ExecutionPolicy\b/i, 'PowerShell execution policy'],
+  [/\bgit\s+(?:push\b[^\n]*(?:--force|\s-f\b)|reset\s+--hard|clean\s+-[a-z]*f)/i, 'Destructive git operation'],
+  [/\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE(?:\s+TABLE)?|DELETE\s+FROM)\b/i, 'Destructive SQL query'],
+  [/\bschtasks\b|\b(?:Register|Unregister|Set)-ScheduledTask\b/i, 'Scheduled task'],
+  [/\bcipher(?:\.exe)?\b/i, 'Disk encryption / wiping'],
+  [/\bStart-Process\b/i, 'Starting an external process']
 ];
 
 function extraPatterns() {
@@ -64,7 +64,7 @@ function extraPatterns() {
   const out = [];
   for (const src of list) {
     if (!src || !String(src).trim()) continue;
-    try { out.push([new RegExp(src, 'i'), `Motif interdit personnalisé : ${src}`]); } catch { /* regex invalide ignorée */ }
+    try { out.push([new RegExp(src, 'i'), `Custom forbidden pattern: ${src}`]); } catch { /* regex invalide ignorée */ }
   }
   return out;
 }

@@ -11,6 +11,7 @@ Open **Settings** with the gear icon in the title bar or `Ctrl + ,`. Every chang
 New options added in a later version appear on their own with their default value: your existing settings are never overwritten. The interface is in French, so each section below gives the **French title** you will see in the window.
 
 **Contents**
+[Language](#language) ·
 [Agent](#agent) ·
 [FiveM](#fivem) ·
 [Project knowledge](#project-knowledge) ·
@@ -31,6 +32,14 @@ New options added in a later version appear on their own with their default valu
 [Other keys](#other-keys)
 
 ---
+
+## Language
+
+| Key | Default | What it does |
+|---|---|---|
+| `ui.language` | `en` | Language of the interface and of the AI's answers: `en`, `fr`, `es`, `de`, `it` or `pt`. Changing it in **Settings → Language** reloads the windows (a reply being written is stopped). |
+
+Translations live in `src/i18n/<code>.json`: each file maps the English text to its translation, with `{0}`, `{1}`… for values and `#` for a count. Anything missing from a file simply stays in English, so adding a language is just adding a file and an entry in `src/main/i18n.js`.
 
 ## Agent
 

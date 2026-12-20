@@ -1,8 +1,8 @@
 {
   "name": "Claudette",
   "short_name": "Claudette",
-  "description": "Pilote Claudette (agent, assistants, écran du PC) depuis ton téléphone",
-  "lang": "fr",
+  "description": "Control Claudette (agent, assistants, PC screen) from your phone",
+  "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

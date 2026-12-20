@@ -86,19 +86,19 @@ App.usage = (() => {
     ]);
     const tools = Object.entries(d.tools || {}).sort((a, b) => b[1] - a[1]).slice(0, 4);
     const content = [
-      el('div', { class: 'u-head' }, [el('b', {}, 'Activité du jour'), el('span', { class: 'r-meta' }, new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))]),
-      row('Requêtes', String(d.requests)),
-      row('Jetons générés', k(d.evalTokens), (d.evalTokens / maxTok) * 100),
-      row('Jetons lus (contexte)', k(d.promptTokens)),
-      row('Actions de l\'agent', String(d.actions)),
+      el('div', { class: 'u-head' }, [el('b', {}, 'Today\'s activity'), el('span', { class: 'r-meta' }, new Date().toLocaleDateString(((window.i18n && window.i18n.lang) || 'en'), { weekday: 'long', day: 'numeric', month: 'long' }))]),
+      row('Requests', String(d.requests)),
+      row('Tokens generated', k(d.evalTokens), (d.evalTokens / maxTok) * 100),
+      row('Tokens read (context)', k(d.promptTokens)),
+      row('Agent actions', String(d.actions)),
       tools.length ? el('div', { class: 'u-tools' }, tools.map(([n, c]) => el('span', { class: 'att' }, `${n} × ${c}`))) : null,
-      row('Fichiers modifiés', String((d.files || []).length)),
+      row('Files changed', String((d.files || []).length)),
       (d.files || []).length ? el('ul', { class: 'u-files' }, d.files.slice(-5).reverse().map((f) => el('li', { title: f }, f.split(/[\\/]/).pop()))) : null,
-      row('Temps de génération', dur(d.genMs || 0)),
-      el('div', { class: 'u-head', style: 'margin-top:10px' }, [el('b', {}, '7 derniers jours'), el('span', { class: 'r-meta' }, `${u.week.requests} requêtes · ${k(u.week.evalTokens)} jetons`)]),
-      el('div', { class: 'u-chart' }, u.days.map((x) => el('div', { class: 'u-bar', title: `${x.day} : ${x.requests} requêtes, ${k(x.evalTokens)} jetons` }, [
+      row('Generation time', dur(d.genMs || 0)),
+      el('div', { class: 'u-head', style: 'margin-top:10px' }, [el('b', {}, 'Last 7 days'), el('span', { class: 'r-meta' }, `${u.week.requests} requests · ${k(u.week.evalTokens)} tokens`)]),
+      el('div', { class: 'u-chart' }, u.days.map((x) => el('div', { class: 'u-bar', title: `${x.day}: ${x.requests} requests, ${k(x.evalTokens)} tokens` }, [
         el('span', { style: `height:${Math.max(3, (x.evalTokens / maxTok) * 100)}%` }),
-        el('i', {}, new Date(x.day).toLocaleDateString('fr-FR', { weekday: 'narrow' }))
+        el('i', {}, new Date(x.day).toLocaleDateString(((window.i18n && window.i18n.lang) || 'en'), { weekday: 'narrow' }))
       ])))
     ];
     App.util.popover(anchor, content, 'usage-pop');

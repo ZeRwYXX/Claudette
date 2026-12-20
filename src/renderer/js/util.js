@@ -43,14 +43,14 @@ App.util = (() => {
     return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${u[i]}`;
   }
 
-  const fmtTime = (ts) => new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const fmtTime = (ts) => new Date(ts).toLocaleTimeString(((window.i18n && window.i18n.lang) || 'en'), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
   function fmtAgo(ts) {
     const s = Math.round((Date.now() - ts) / 1000);
-    if (s < 60) return 'à l\'instant';
-    if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;
+    if (s < 60) return 'just now';
+    if (s < 3600) return `${Math.floor(s / 60)} min ago`;
     if (s < 86400) return `il y a ${Math.floor(s / 3600)} h`;
-    return new Date(ts).toLocaleDateString('fr-FR');
+    return new Date(ts).toLocaleDateString(((window.i18n && window.i18n.lang) || 'en'));
   }
 
   function toast(msg, kind = 'info', ms = 3500) {
@@ -62,7 +62,7 @@ App.util = (() => {
 
   async function copy(text) {
     await navigator.clipboard.writeText(text);
-    toast('Copié dans le presse-papiers', 'ok', 1500);
+    toast('Copied to the clipboard', 'ok', 1500);
   }
 
   function throttleRaf(fn, minMs = 50) {

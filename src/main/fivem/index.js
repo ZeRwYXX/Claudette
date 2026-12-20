@@ -127,8 +127,8 @@ function vehicleResDir() {
     }
     const bk = backupDir(`zox_vehicules-doublon-${path.basename(path.dirname(dup)).replace(/[[\]]/g, '')}`);
     moveDir(dup, bk);
-    log.warn(`Doublon de zox_vehicules (${dup}) : véhicules regroupés dans ${main}, reste mis de côté dans ${bk}`);
-    merged.push(`(doublon ${dup} → ${bk})`);
+    log.warn(`Duplicate of zox_vehicules (${dup}): vehicles merged into ${main}, the rest set aside in ${bk}`);
+    merged.push(`(duplicate ${dup} → ${bk})`);
   }
   return { dir: main, merged };
 }
@@ -150,13 +150,13 @@ const HEIGHTS = [
   [/table.?(basse|de.?salon)|coffee.?table|mesa.?(de.?)?centro|tavolino/i, 'table basse', [0.25, 0.65, 0.45]],
   [/\b(table|mesa|tavolo|tisch)|_table|table_/i, 'table', [0.35, 1.15, 0.75]],
   [/bureau|desk|escritorio/i, 'bureau', [0.6, 1.1, 0.75]],
-  [/chaise|chair|silla|sedia|tabouret|stool|fauteuil|armchair/i, 'siège', [0.4, 1.3, 0.9]],
-  [/canap[eé]|sofa|couch/i, 'canapé', [0.5, 1.2, 0.85]],
+  [/chaise|chair|silla|sedia|tabouret|stool|fauteuil|armchair/i, 'seat', [0.4, 1.3, 0.9]],
+  [/canap[eé]|sofa|couch/i, 'sofa', [0.5, 1.2, 0.85]],
   [/\b(lit|bed|cama)\b|_lit|_bed/i, 'lit', [0.3, 1.5, 0.6]],
   [/porte|door|puerta/i, 'porte', [1.8, 2.8, 2.1]],
   [/armoire|wardrobe|placard|closet/i, 'armoire', [1.4, 2.7, 2.0]],
   [/frigo|fridge|r[eé]frig[eé]rateur/i, 'frigo', [1.2, 2.2, 1.8]],
-  [/[eé]tag[eè]re|shelf|shelves|biblioth[eè]que|bookcase/i, 'étagère', [0.6, 2.8, 1.8]],
+  [/[eé]tag[eè]re|shelf|shelves|biblioth[eè]que|bookcase/i, 'shelf', [0.6, 2.8, 1.8]],
   [/lampadaire|floor.?lamp/i, 'lampadaire', [1.2, 2.3, 1.7]],
   [/bouteille|bottle|verre|glass|tasse|mug|cup/i, 'petit objet', [0.05, 0.45, 0.25]],
   [/poubelle|trash|bin\b/i, 'poubelle', [0.4, 1.4, 0.9]],
@@ -175,7 +175,7 @@ function skppyDir() {
   const src = path.join(os.tmpdir(), 'zoxblend', 'skppy');
   if (fs.existsSync(path.join(src, 'skppy'))) {
     fs.cpSync(src, dest, { recursive: true });
-    log.info(`Lecteur SketchUp copié dans ${dest}`);
+    log.info(`SketchUp reader copied to ${dest}`);
     return dest;
   }
   return null;
@@ -203,14 +203,14 @@ async function runBlender(script, conf, { timeoutMs = 15 * 60_000, signal } = {}
   let exe = findBlender();
   // Blender / Sollumz absents (profil effacé, nouveau PC…) : réparation automatique avant de continuer
   if (!exe || !sollumzInstalled(exe)) {
-    blog.info('Blender ou Sollumz absent : réinstallation automatique…');
+    blog.info('Blender or Sollumz missing: reinstalling automatically…');
     await require('../prereq').ensureBlender(null);
     exe = findBlender();
   }
-  if (!exe) throw new Error('Blender n\'a pas pu être installé automatiquement (voir la console, scope prerequis).');
-  if (!sollumzInstalled(exe)) throw new Error('Sollumz n\'a pas pu être réinstallé automatiquement (voir la console, scope prerequis).');
+  if (!exe) throw new Error('Blender couldn\'t be installed automatically (see the console, prerequisites scope).');
+  if (!sollumzInstalled(exe)) throw new Error('Sollumz couldn\'t be reinstalled automatically (see the console, prerequisites scope).');
   const pst = require('../prereq').sollumzState(exe);
-  if (!pst.pymateria) throw new Error('Le composant PyMateria de Sollumz (export .ydr / .ybn) attend l\'acceptation de sa licence Cfx.re : Paramètres → FiveM → « Accepter la licence PyMateria ». Claudette l\'installe ensuite toute seule.');
+  if (!pst.pymateria) throw new Error('Sollumz\'s PyMateria component (.ydr / .ybn export) is waiting for its Cfx.re licence to be accepted: Settings → FiveM → “Accept the PyMateria licence”. Claudette then installs it by itself.');
   const dir = pyDir();
   const cfgFile = path.join(conf.work || os.tmpdir(), `cfg-${Date.now()}.json`);
   fs.writeFileSync(cfgFile, JSON.stringify(conf, null, 2));
@@ -219,7 +219,7 @@ async function runBlender(script, conf, { timeoutMs = 15 * 60_000, signal } = {}
     const child = spawn(exe, ['-b', '--python', path.join(dir, script), '--', cfgFile], { windowsHide: true });
     let out = '';
     let res = null;
-    const timer = setTimeout(() => { child.kill(); reject(new Error('Blender : délai dépassé (15 min).')); }, timeoutMs);
+    const timer = setTimeout(() => { child.kill(); reject(new Error('Blender: timed out (15 min).')); }, timeoutMs);
     const onAbort = () => { child.kill(); reject(Object.assign(new Error('aborted'), { name: 'AbortError' })); };
     signal?.addEventListener('abort', onAbort, { once: true });
     const feed = (d) => {
@@ -240,7 +240,7 @@ async function runBlender(script, conf, { timeoutMs = 15 * 60_000, signal } = {}
       clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
       if (res?.ok) return resolve(res);
-      reject(new Error(res?.error || `Blender a échoué (code ${code}). Voir la console système (scope blender).`));
+      reject(new Error(res?.error || `Blender failed (code ${code}). See the system console (blender scope).`));
     });
   });
 }
@@ -250,7 +250,7 @@ async function runBlender(script, conf, { timeoutMs = 15 * 60_000, signal } = {}
 // ---------------------------------------------------------------------------
 const safeName = (s, prefix) => {
   const n = String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
-  if (!n) throw new Error('Nom invalide');
+  if (!n) throw new Error('Invalid name');
   // un nom d\u00e9j\u00e0 pr\u00e9fix\u00e9 \u00ab zox_ \u00bb est gard\u00e9 tel quel (pas de zox_prop_zox_\u2026)
   return !prefix || n.startsWith(prefix) || n.startsWith('zox_') ? n : prefix + n;
 };
@@ -275,7 +275,7 @@ async function ensureInCfg(ctx, res, after) {
   let idx = -1;
   if (after) idx = lines.findIndex((l) => new RegExp(`^\\s*ensure\\s+${after}\\b`).test(l));
   if (idx < 0) lines.forEach((l, i) => { if (/^\s*ensure\s+zox_/.test(l)) idx = i; });
-  const line = `ensure ${res}   # ajouté par Claudette`;
+  const line = `ensure ${res}   # added by Claudette`;
   if (idx < 0) lines.push(line); else lines.splice(idx + 1, 0, line);
   await writeText(ctx, file, lines.join(txt.includes('\r\n') ? '\r\n' : '\n'));
   return true;
@@ -298,11 +298,11 @@ async function ensurePropsResource(ctx) {
       '',
       "name 'zox_props'",
       "author 'ZOX'",
-      "description 'ZOX : props personnalises (generes par Claudette avec Blender + Sollumz)'",
+      "description 'ZOX: custom props (generated by Claudette with Blender + Sollumz)'",
       "version '1.0.0'",
       "this_is_a_map 'yes'",
       '',
-      '-- les .ydr de stream/ sont streames automatiquement ; chaque .ytyp declare un modele (archetype)',
+      '-- the .ydr files in stream/ are streamed automatically; each .ytyp declares a model (archetype)',
       ''
     ].join('\n'));
     await ensureInCfg(ctx, 'zox_props', 'zox_mapping');
@@ -339,7 +339,7 @@ async function nextUnderSlot(id) {
     const p = [ox + (i % 6) * 80, oy + Math.floor(i / 6) * 80, oz];
     if (!taken.some((t) => Math.hypot(t[0] - p[0], t[1] - p[1]) < 60 && Math.abs(t[2] - p[2]) < 30)) return p;
   }
-  throw new Error('plus d\'emplacement libre sous la map (change underOrigin dans les paramètres FiveM)');
+  throw new Error('no free slot left under the map (change underOrigin in the FiveM settings)');
 }
 
 const fmt = (n) => Number(n).toFixed(2);
@@ -352,45 +352,45 @@ async function registerShell(ctx, s) {
   try { txt = await fsp.readFile(file, 'utf8'); } catch {
     txt = [
       '-- ============================================================================',
-      '-- zox_shells : interieurs generes par Claudette (fonction Shell de l\'agent)',
-      '-- Chaque bloc [zox-devstudio:<id>] est regenere par l\'app : modifie-le ici ou redemande-le a l\'agent.',
+      '-- zox_shells: interiors generated by Claudette (the agent\'s Shell feature)',
+      '-- Each [zox-devstudio:<id>] is regenerated by the app: change it here or ask the agent again.',
       '-- ============================================================================',
       ''
     ].join('\n');
   }
   const block = [
-    `-- [zox-devstudio:${s.id}] ${s.label} (genere le ${new Date().toLocaleString('fr-FR')})`,
+    `-- [zox-devstudio:${s.id}] ${s.label} (generated on ${new Date().toLocaleString(require('../i18n').lang)})`,
     `Config.Shells['${s.id}'] = {`,
     `    label = '${s.label.replace(/'/g, "\\'")}',`,
     `    model = '${s.model}',`,
     `    category = '${s.type}',`,
-    '    near = true,   -- charge seulement a proximite / a l\'entree',
-    `    coords = vec3(${fmt(s.world[0])}, ${fmt(s.world[1])}, ${fmt(s.world[2])}),   -- sous la map (collision .ybn figee ici)`,
+    '    near = true,   -- loads only nearby / at the entrance',
+    `    coords = vec3(${fmt(s.world[0])}, ${fmt(s.world[1])}, ${fmt(s.world[2])}),   -- under the map (.ybn collision fixed here)`,
     '    heading = 0.0,',
     `    size = vec3(${fmt(s.W)}, ${fmt(s.D)}, ${fmt(s.H)}),`,
-    `    entry = vec4(${fmt(s.doorX)}, ${fmt(-s.D / 2 + 1.2)}, 0.05, 0.0),   -- arrivee : derriere la porte, face a la piece`,
-    `    exit = { coords = vec3(${fmt(s.doorX)}, ${fmt(-s.D / 2 + 0.45)}, 0.0), radius = 1.2 },   -- porte de sortie (ALT ou E)`,
+    `    entry = vec4(${fmt(s.doorX)}, ${fmt(-s.D / 2 + 1.2)}, 0.05, 0.0),   -- arrival: behind the door, facing the room`,
+    `    exit = { coords = vec3(${fmt(s.doorX)}, ${fmt(-s.D / 2 + 0.45)}, 0.0), radius = 1.2 },   -- exit door (ALT or E)`,
     // point d'entrée DANS LE MONDE seulement s'il a été demandé (sinon intérieur seul : /shell, logements)
     ...(s.entry ? [
       '    portal = {',
       `        label = '${s.label.replace(/'/g, "\\'")}',`,
-      `        outside = vec4(${fmt(s.entry.x)}, ${fmt(s.entry.y)}, ${fmt(s.entry.z)}, ${fmt(s.entry.heading || 0)}),   -- entree dans le monde (ALT ou E -> TP)`,
+      `        outside = vec4(${fmt(s.entry.x)}, ${fmt(s.entry.y)}, ${fmt(s.entry.z)}, ${fmt(s.entry.heading || 0)}),   -- entrance in the world (ALT or E -> teleport)`,
       '        radius = 1.6,',
       s.blip ? '        blip = { sprite = 40, color = 3, scale = 0.7 },' : '        -- blip = { sprite = 40, color = 3, scale = 0.7 },',
       '    },'
-    ] : ['    -- pas de point d\'entree exterieur : interieur seul (acces /shell ou logement)']),
+    ] : ['    -- no outside entrance point: interior only (access through /shell or housing)']),
     ...(s.doorsLua ? [
-      `    doorModel = { ${shellplan.DOOR_MODELS.map((m) => `'${m}'`).join(', ')} },   -- vraies portes GTA (1re presente de ~1 m)`,
+      `    doorModel = { ${shellplan.DOOR_MODELS.map((m) => `'${m}'`).join(', ')} },   -- real GTA doors (first one present, ~1 m)`,
       // portes AUTOMATIQUES (figées, s'ouvrent à l'approche, synchronisées) : les portes physiques (realDoors)
       // ne tiennent pas sous la map (z < 0) — elles disparaissent
-      ...(s.world && s.world[2] >= 0 && s.physicalDoors ? ['    realDoors = true,   -- portes physiques : on les pousse, elles battent et se referment'] : ['    -- portes automatiques : s\'ouvrent quand on approche, se referment apres le passage']),
+      ...(s.world && s.world[2] >= 0 && s.physicalDoors ? ['    realDoors = true,   -- physical doors: you push them, they swing and close again'] : ['    -- automatic doors: open when you come near, close after you pass']),
       '    doors = {',
       s.doorsLua,
       '    },'
     ] : []),
     ...(s.propsLua ? [
-      '    -- mobilier : props GTA natifs { {modele, secours...}, x, y, z (surface), heading (0 sud, 90 est, 180 nord, 270 ouest) }',
-      '    -- retouche en jeu : /shelldeco puis ALT sur l\'objet',
+      '    -- furniture: native GTA props { {model, fallback...}, x, y, z (surface), heading (0 south, 90 east, 180 north, 270 west) }',
+      '    -- adjust in game: /shelldeco then ALT on the object',
       '    props = {',
       s.propsLua,
       '    },'
@@ -433,131 +433,131 @@ function vehicleMemo(source) {
 // ---------------------------------------------------------------------------
 /** Règles communes Shell / Mapping / Props : textures avancées, props existants d'abord, sous-sessions spécialisées. */
 const COMMON_3D = [
-  'TEXTURES AVANCÉES (jamais de couleurs unies fades) :',
-  '- generate_texture {prompt (anglais, matière précise : "polished white marble with grey veins", "dark oak parquet herringbone"…), size: 1024} SANS path (l\'application range la texture elle-même) pour CHAQUE surface (sol, murs, plafond, plinthes, porte),',
-  '  puis passe les PNG à fivem_create_shell via textures: {floor, wall, ceiling, base, door, accent} (chemins absolus). Vérifie le rendu avec analyze_image.',
-  '- Enseignes / affiches / logos du serveur : generate_image (transparent: true si besoin) ; textures véhicules / props : generate_texture ou edit_image.',
-  'MOBILIER ET DÉCOR — PRIORITÉ AUX PROPS EXISTANTS :',
-  '  1) props DÉJÀ dans le serveur (resources/[zox]/zox_props/stream, autres dossiers stream : search_files glob "*.ydr") et props natifs GTA connus (prop_*, v_res_*, v_ilev_*, apa_mp_h_*) ;',
-  '  2) modèles fournis par l\'utilisateur (.skp, .obj, .fbx, .glb… sur le Bureau, Téléchargements, dossier cité) → fivem_create_prop ;',
-  '  3) objet introuvable et aucun fichier fourni : MODÉLISATION 3D PAR IA avec fivem_ai_prop {prompt en anglais précis, name, height} (texte → image → modèle 3D texturé → props, plusieurs minutes).',
-  '- « Utilise les props dans l\'appartement / les .skp… » : confie le mobilier à une SOUS-SESSION spécialisée props : delegate {title: "Mobilier …", specialist: "props", task: liste précise des meubles, fichiers sources, dimensions, pièce, emplacements en coordonnées locales du shell}.',
-  '  Les textures en lot peuvent aussi partir dans une sous-session specialist "images". Tu assembles ensuite le résultat (shell + props + config).',
-  '- Ne SUPPRIME jamais ce qui a déjà été créé dans le serveur (shells, props, mappings précédents) : ajoute ou remplace seulement ce qui est demandé.',
-  '- Montre le plan dans l\'Atelier (atelier op "diagram" ou "steps" : pièces, cloisons, mobilier) avant de lancer la construction quand le projet est gros.'
+  'ADVANCED TEXTURES (never dull flat colours):',
+  '- generate_texture {prompt (English, precise material: "polished white marble with grey veins", "dark oak parquet herringbone"…), size: 1024} WITHOUT path (the app stores the texture itself) for EACH surface (floor, walls, ceiling, skirting, door),',
+  '  then pass the PNGs to fivem_create_shell via textures: {floor, wall, ceiling, base, door, accent} (absolute paths). Check the result with analyze_image.',
+  '- Server signs / posters / logos: generate_image (transparent: true if needed); vehicle / props textures: generate_texture or edit_image.',
+  'FURNITURE AND DECOR — EXISTING PROPS FIRST:',
+  '  1) props ALREADY in the server (resources/[zox]/zox_props/stream, other stream folders: search_files glob "*.ydr") and known native GTA props (prop_*, v_res_*, v_ilev_*, apa_mp_h_*);',
+  '  2) models provided by the user (.skp, .obj, .fbx, .glb… on the Desktop, Downloads, a cited folder) → fivem_create_prop;',
+  '  3) object not found and no file provided: AI 3D MODELLING with fivem_ai_prop {precise English prompt, name, height} (text → image → textured 3D model → props, several minutes).',
+  '- “Use the props in the apartment / the .skp files…”: hand the furniture to a SUB-SESSION specialised in props: delegate {title: "Furniture …", specialist: "props", task: precise list of furniture, source files, dimensions, room, locations in the shell\'s local coordinates}.',
+  '  Batches of textures can also go to a sub-session with specialist "images". You then put the result together (shell + props + config).',
+  '- NEVER DELETE what has already been created in the server (shells, props, previous mappings): only add or replace what\'s requested.',
+  '- Show the plan in the Atelier (atelier op "diagram" or "steps": rooms, partitions, furniture) before starting the build when the project is big.'
 ];
 /** RÈGLES ABSOLUES de tous les intérieurs (shells, mappings, déco) — demandées par l'utilisateur. */
 const INTERIOR_RULES = [
-  'REGLES ABSOLUES INTERIEURS (toujours, sans exception) :',
-  '1. PROPRE ET SPACIEUX : jamais de piece etriquee ; circulation >= 1 m entre les meubles ; rien ne se chevauche ni ne traverse un mur, une table ou un autre meuble.',
-  '2. MOBILIER = PROPS GTA NATIFS (apa_mp_h_*, ex_prop_*, v_res_*, ba_prop_*…), JAMAIS de meubles en blocs modelises. Introuvable en natif : fivem_ai_prop (modelisation IA).',
-  '3. VRAIES PORTES : chaque ouverture interieure recoit une vraie porte GTA battante (realDoors), jamais un trou vide.',
-  '4. COLLISIONS PARTOUT : murs, sols, escaliers, garde-corps, meubles ; la camera ne doit jamais traverser un mur ni montrer le vide.',
-  '5. HABITE, PAS VIDE : tapis sous les salons et tables, cadres / galerie aux murs, etageres garnies, plantes, lampes ; un mur d\'accent (bois, marbre) par piece de vie.',
-  '6. LUMIERE : spots encastres + suspensions / lampes ; jamais un simple neon au milieu ; dessous de mezzanine eclaire.',
-  '7. ESCALIERS realistes : marches epaisses sur limons acier, rampe acier ou verre ; jamais un bloc plein ni des marches en dents de scie.',
-  '8. INTERIEUR SEUL par defaut : aucun point d\'entree / devanture dans la ville sauf demande explicite.',
-  '9. VERIFIE avant de dire « fini » : recopie le CONTENU CONSTRUIT et la ligne NON CONSTRUIT de l\'outil, sans inventer ni promettre ce qui n\'existe pas.'
+  'ABSOLUTE RULES FOR INTERIORS (always, no exceptions):',
+  '1. CLEAN AND SPACIOUS: never a cramped room; >= 1 m of walking space between furniture; nothing overlaps or goes through a wall, a table or another piece of furniture.',
+  '2. FURNITURE = NATIVE GTA PROPS (apa_mp_h_*, ex_prop_*, v_res_*, ba_prop_*…), NEVER furniture modelled as blocks. Not found natively: fivem_ai_prop (AI modelling).',
+  '3. REAL DOORS: every inner opening gets a real swinging GTA door (realDoors), never an empty hole.',
+  '4. COLLISIONS EVERYWHERE: walls, floors, stairs, railings, furniture; the camera must never go through a wall or show the void.',
+  '5. LIVED-IN, NOT EMPTY: rugs under living areas and tables, frames / gallery on the walls, filled shelves, plants, lamps; one accent wall (wood, marble) per living room.',
+  '6. LIGHT: recessed spots + pendants / lamps; never a single neon in the middle; the underside of a mezzanine is lit.',
+  '7. REALISTIC STAIRS: thick treads on steel stringers, steel or glass railing; never a solid block or saw-tooth steps.',
+  '8. INTERIOR ONLY by default: no entrance point / shopfront in the city unless explicitly asked.',
+  '9. CHECK before saying “done”: copy out the tool\'s BUILT CONTENT and NOT BUILT line, without making up or promising what doesn\'t exist.'
 ];
 
 const PROMPTS = {
   scripts: [
-    '## FONCTION FIVEM : SCRIPTS (ressources ZOX / ESX)',
-    `Base : ${'{BASE}'} (ESX Legacy 1.16 + suite ZOX). Lis d'abord la doc (read_docs) et les ressources voisines (search_files) pour suivre les conventions.`,
+    '## FIVEM FEATURE: SCRIPTS (ZOX / ESX resources)',
+    `Base: ${'{BASE}'} (ESX Legacy 1.16 + ZOX suite). First read the docs (read_docs) and the neighbouring resources (search_files) to follow the conventions.`,
     '- Utilise zox_lib (Zox.menu, Zox.notify, Zox.callback, Zox.progress, Zox.input, Zox.textui), zox_target (API ox_target), zox_core (HasPermission), zox_inventory.',
-    '- Serveur : valide TOUJOURS source, distance, permission, montants, cooldown (Zox.rateLimit). Jamais confiance au client.',
-    '- Optimisation : pas de boucle Wait(0) permanente, Zox.point pour les zones, events plutot que polling.',
-    '- AVANT d\'ecrire un job / une entreprise : lis UNE ressource ZOX qui fait deja la meme chose (search_files) pour copier ses vraies API : par ex. zox_caissonbar (target, textes 3D, compte society, economie), zox_caissonos (metier + compte). N\'invente aucune table ni fonction.',
-    '- Standards de la base, pour CHAQUE script : ALT (zox_target) au lieu de touches E, textes 3D zox_3dtext, menus Zox.menu, montants dans F9 (zox_economy), guide SETUP.md dans la ressource.',
-    '- Pour une nouvelle ressource : UN appel fivem_create_resource {"name": "zox_xxx", "description": "ce que fait la ressource, en detail", "files": ["config.lua", "client/main.lua", "server/main.lua", ...]}',
-    '  Donne seulement la LISTE des chemins : l\'application ecrit elle-meme le code de chaque fichier, le fxmanifest et l\'ajoute au server.cfg. Ne mets jamais de code dans l\'appel.',
-    '- Pour modifier une ressource existante : read_file puis edit_file.',
-    '- BASE DE DONNÉES 100 % AUTOMATIQUE : tout le SQL (tables, job + grades, compte société, items…) va dans sql/install.sql (ajoute-le à files).',
-    '  L\'application ajoute server/_auto_sql.lua qui l\'exécute TOUT SEUL au premier lancement du script (et à chaque modification du .sql) :',
-    '  le client n\'importe RIEN à la main. Ne dis jamais « importe le fichier SQL ». Requêtes ré-exécutables obligatoires : CREATE TABLE IF NOT EXISTS,',
-    '  INSERT IGNORE (jobs, addon_account, items…), job_grades via INSERT … SELECT … WHERE NOT EXISTS (pas de doublons), ALTER TABLE … ADD COLUMN IF NOT EXISTS.',
-    '- Si l\'utilisateur parle d\'un script existant (« le telephone », « le garage »…) : trouve-le dans la LISTE DES RESSOURCES ci-dessous, puis list_dir / read_file AVANT de repondre. Ne dis jamais « je le vois » sans l\'avoir lu.',
-    '- APPLI TELEPHONE (zox_phone) : cree une NOUVELLE ressource (ex. zox_taxiapp) avec fivem_create_resource, files ["config.lua", "client/main.lua", "server/main.lua", "web/app.html", "web/app.css", "web/app.js"]. Fonctionnement attendu :',
+    '- Server: ALWAYS validate source, distance, permission, amounts, cooldown (Zox.rateLimit). Never trust the client.',
+    '- Optimisation: no permanent Wait(0) loop, Zox.point for zones, events rather than polling.',
+    '- BEFORE writing a job / a business: read ONE ZOX resource that already does the same thing (search_files) to copy its real APIs: e.g. zox_caissonbar (target, 3D texts, society account, economy), zox_caissonos (job + account). Make up no table or function.',
+    '- The base\'s standards, for EVERY script: ALT (zox_target) instead of E keys, zox_3dtext 3D texts, Zox.menu menus, amounts in F9 (zox_economy), a SETUP.md guide in the resource.',
+    '- For a new resource: ONE fivem_create_resource call {"name": "zox_xxx", "description": "what the resource does, in detail", "files": ["config.lua", "client/main.lua", "server/main.lua", ...]}',
+    '  Give only the LIST of paths: the app writes each file\'s code itself, the fxmanifest, and adds it to server.cfg. Never put code in the call.',
+    '- To change an existing resource: read_file then edit_file.',
+    '- 100% AUTOMATIC DATABASE: all the SQL (tables, job + grades, society account, items…) goes in sql/install.sql (add it to files).',
+    '  The app adds server/_auto_sql.lua, which runs it BY ITSELF on the script\'s first start (and whenever the .sql changes):',
+    '  the customer imports NOTHING by hand. Never say “import the SQL file”. Re-runnable queries required: CREATE TABLE IF NOT EXISTS,',
+    '  INSERT IGNORE (jobs, addon_account, items…), job_grades via INSERT … SELECT … WHERE NOT EXISTS (no duplicates), ALTER TABLE … ADD COLUMN IF NOT EXISTS.',
+    '- If the user talks about an existing script (“the phone”, “the garage”…): find it in the LIST OF RESOURCES below, then list_dir / read_file BEFORE answering. Never say “I can see it” without having read it.',
+    '- PHONE APP (zox_phone): create a NEW resource (e.g. zox_taxiapp) with fivem_create_resource, files ["config.lua", "client/main.lua", "server/main.lua", "web/app.html", "web/app.css", "web/app.js"]. Expected behaviour:',
     '  fxmanifest.lua (ui_page non requis ; files { \'web/app.html\', \'web/app.css\', \'web/app.js\' } ; dependency \'zox_phone\'),',
     '  client/main.lua : AddEventHandler(\'onClientResourceStart\') → exports.zox_phone:AddApp({ id = \'taxi\', label = \'Taxi\', icon = \'fa-taxi\', color = \'#f5c518\', ui = \'nui://zox_taxiapp/web/app.html\', resource = GetCurrentResourceName() }),',
-    '  web/app.html + app.css + app.js : page plein ecran (iframe dans le telephone, style iOS sombre). Communication : window.parent.postMessage({ zoxPhone: \'ready\' }, \'*\') puis reception { zoxPhone: \'context\', number, theme, accent } ;',
-    '  banniere : postMessage({ zoxPhone: \'notify\', title, body }) ; fermer : postMessage({ zoxPhone: \'close\' }) ; messages du client Lua via exports.zox_phone:SendAppMessage(id, data) → { zoxPhone: \'message\', data } ;',
-    '  appels au client Lua : fetch(\'https://zox_taxiapp/<callback>\', { method: \'POST\', body: JSON.stringify(data) }) + RegisterNUICallback cote client ; server/main.lua pour la logique (job, paiement valide cote serveur).',
+    '  web/app.html + app.css + app.js: full-screen page (iframe in the phone, dark iOS style). Communication: window.parent.postMessage({ zoxPhone: \'ready\' }, \'*\') then receive { zoxPhone: \'context\', number, theme, accent };',
+    '  banner: postMessage({ zoxPhone: \'notify\', title, body }); close: postMessage({ zoxPhone: \'close\' }); messages from the Lua client via exports.zox_phone:SendAppMessage(id, data) → { zoxPhone: \'message\', data };',
+    '  calls to the Lua client: fetch(\'https://zox_taxiapp/<callback>\', { method: \'POST\', body: JSON.stringify(data) }) + RegisterNUICallback on the client side; server/main.lua for the logic (job, payment validated server-side).',
     '  Suivi en direct (ilot dynamique) : exports.zox_phone:SetLiveActivity(id, { icon, color, title, text, eta, progress, steps, step }).'
   ],
   props: [
-    '## FONCTION FIVEM : PROPS',
-    'Tu transformes un modele 3D (.skp SketchUp, .obj, .fbx, .stl, .glb/.gltf, .ply, .dae, .blend) en props FiveM streame.',
-    '- UN appel fivem_create_prop {source, name}. N\'ENVOIE PAS scale au premier essai (les .skp sont deja convertis en metres).',
-    '- Le props est ajoute a la ressource zox_props (creee si besoin) et au server.cfg.',
-    '- La taille est corrigee automatiquement pour les objets courants (table, chaise, porte...). Si l\'utilisateur donne une taille ("1 m de haut", "2 m de large"), passe height ou size en metres.',
-    '- Seulement si la taille rapportee est absurde (plus de 60 m), refais l\'appel avec height (hauteur realiste en metres).',
-    '- Ensuite explique : nom du modele a chercher dans l\'editeur zox_mapping (F9 > Mapping), et qu\'il faut redemarrer le serveur.',
-    '- Si fivem_create_prop a reussi, ne parle PAS de diagnostic : le props est bon.',
-    '- Si l\'UTILISATEUR signale qu\'un props N\'APPARAIT PAS en jeu (invisible, seulement la boite de selection) : appelle fivem_check_prop {name} (nom exact du modele),',
-    '  explique les PROBLÈMES TROUVÉS, puis corrige en regenerant le props avec fivem_create_prop (meme source et meme nom, sans scale).',
-    '- Textures absentes ou fades sur le modèle : generate_texture pour la matière, ou edit_image sur la texture existante.',
-    '- Meubler une pièce : cherche D\'ABORD les props existants (zox_props/stream, props GTA natifs) avant d\'en créer.',
-    '- AUCUN fichier 3D fourni (« crée-moi un props de … », « modélise … ») : fivem_ai_prop {prompt, name, height?} — l\'IA génère le modèle 3D elle-même',
-    '  (prompt EN ANGLAIS, un seul objet, matière + couleur + style : "modern walnut wood desk with black metal legs"). Pas de scale. Long (plusieurs minutes) : préviens l\'utilisateur.',
-    '  Objet tourné du mauvais côté : refais avec turn (-90, 0 ou 180). Manque de détails : quality "qualite".'
+    '## FIVEM FEATURE: PROPS',
+    'You turn a 3D model (.skp SketchUp, .obj, .fbx, .stl, .glb/.gltf, .ply, .dae, .blend) into a streamed FiveM props.',
+    '- ONE fivem_create_prop {source, name} call. Do NOT send scale on the first try (.skp files are already converted to metres).',
+    '- The props is added to the zox_props resource (created if needed) and to server.cfg.',
+    '- The size is fixed automatically for common objects (table, chair, door...). If the user gives a size ("1 m tall", "2 m wide"), pass height or size in metres.',
+    '- Only if the reported size is absurd (over 60 m), make the call again with height (realistic height in metres).',
+    '- Then explain: the model name to look for in the zox_mapping editor (F9 > Mapping), and that the server must be restarted.',
+    '- If fivem_create_prop succeeded, do NOT talk about diagnosis: the props is fine.',
+    '- If the USER reports that a props DOESN\'T SHOW UP in game (invisible, only the selection box): call fivem_check_prop {name} (exact model name),',
+    '  explain the PROBLEMS FOUND, then fix by regenerating the props with fivem_create_prop (same source and same name, no scale).',
+    '- Missing or dull textures on the model: generate_texture for the material, or edit_image on the existing texture.',
+    '- Furnishing a room: FIRST look for existing props (zox_props/stream, native GTA props) before creating any.',
+    '- NO 3D file provided (“create me a props of …”, “model …”): fivem_ai_prop {prompt, name, height?} — the AI generates the 3D model itself',
+    '  (prompt IN ENGLISH, a single object, material + colour + style: "modern walnut wood desk with black metal legs"). No scale. Long (several minutes): warn the user.',
+    '  Object facing the wrong way: redo it with turn (-90, 0 or 180). Lacking detail: quality "qualite".'
   ],
   mapping: [
-    '## FONCTION FIVEM : MAPPING (ouvrir un batiment GTA et creer son interieur)',
-    'Methode :',
-    '1. Demande a l\'utilisateur le batiment (adresse / coordonnees / nom du ymap ou de l\'IPL) s\'il ne l\'a pas donne.',
-    '2. Les fichiers du batiment doivent etre extraits avec CodeWalker (RPF Explorer > clic droit > Extract) dans un dossier : le .ydr du modele,',
-    '   les .ybn de collision (nom_0.ybn, hi@nom_0.ybn, ma@nom_0.ybn) et la position de l\'entite (dans le .ymap, champ position). Verifie avec list_dir.',
-    '3. AVANT d\'ouvrir : fivem_probe_building {source_dir, ydr, entity, facade: \"ouest\"|\"est\"|\"nord\"|\"sud\", at:[x,y,z] (pres de la future porte, z = niveau du sol)} :',
-    '   l\'outil trouve le mur exterieur de cette facade et renvoie une OUVERTURE PRETE {min, max} : passe-la telle quelle a fivem_open_building (ne recalcule rien, ne choisis pas l\'axe toi-meme).',
-    '   (les limites du modele ne sont PAS les murs : une facade peut etre plusieurs metres a l\'interieur). Place ensuite le rectangle a travers le mur trouve.',
+    '## FIVEM FEATURE: MAPPING (open a GTA building and create its interior)',
+    'Method:',
+    '1. Ask the user for the building (address / coordinates / ymap or IPL name) if they haven\'t given it.',
+    '2. The building\'s files must be extracted with CodeWalker (RPF Explorer > right-click > Extract) into a folder: the model\'s .ydr,',
+    '   the collision .ybn files (name_0.ybn, hi@name_0.ybn, ma@name_0.ybn) and the entity\'s position (in the .ymap, position field). Check with list_dir.',
+    '3. BEFORE opening: fivem_probe_building {source_dir, ydr, entity, facade: "ouest"|"est"|"nord"|"sud" (west|east|north|south), at:[x,y,z] (near the future door, z = ground level)}:',
+    '   the tool finds the outer wall of that facade and returns a READY OPENING {min, max}: pass it as is to fivem_open_building (recalculate nothing, don\'t choose the axis yourself).',
+    '   (the model\'s bounds are NOT the walls: a facade can be several metres inside). Then place the rectangle through the wall found.',
     '   fivem_open_building {source_dir, ydr, ybns, entity, openings} : chaque ouverture = rectangle en coordonnees MONDE {min:[x,y,z], max:[x,y,z]}',
-    '   Si l\'outil repond « 0 face retiree », l\'ouverture est mal placee : sonde a nouveau et corrige, ne dis JAMAIS que c\'est fait.',
-    '   (porte standard : 1.2 m de large, 2.3 m de haut, epaisseur du mur + 0.5 m).',
-    '4. Pour l\'interieur derriere l\'ouverture : fivem_create_shell avec placement "world" et coords juste derriere la porte (entree a pied, sans TP).',
+    '   If the tool answers “0 faces removed”, the opening is in the wrong place: probe again and fix it, NEVER say it\'s done.',
+    '   (standard door: 1.2 m wide, 2.3 m tall, wall thickness + 0.5 m).',
+    '4. For the interior behind the opening: fivem_create_shell with placement "world" and coords just behind the door (walk-in entrance, no teleport).',
     ...INTERIOR_RULES,
     ...COMMON_3D
   ],
   '3d': [
-    '## FONCTION : MODÉLISATION 3D PAR IA (texte → 3D, image → 3D)',
-    '- PLAN COTÉ, dessin technique, vue de face/côté avec des dimensions, schéma de meuble ou de caisson : n\'utilise PAS generate_3d (l\'IA d\'image ne lit pas les cotes). Lis les cotes (convertis en mètres), puis blender_model {name, script} avec un script bpy précis (panneaux à leur épaisseur, découpes par Boolean, chanfreins), regarde l\'aperçu avec analyze_image et corrige jusqu\'à ce qu\'il corresponde au plan. Cote illisible : prends une valeur plausible et dis-le.',
-    '- L\'utilisateur décrit un objet (texte) ou joint une PHOTO / un rendu d\'objet : fais UN appel generate_3d, puis réponds (chemin du .glb, nombre de faces, texturé ou non).',
-    '- Ne décris JAMAIS un fichier, un nombre de faces ou une texture que tu n\'as pas reçus dans un <tool_result> : si l\'outil n\'a pas tourné, il n\'y a pas de résultat.',
-    '  * texte : generate_3d {prompt} — traduis la demande en ANGLAIS précis (type d\'objet, forme, matières, couleurs, style, époque). Un seul objet, jamais une scène.',
-    '  * image jointe ou chemin d\'image : generate_3d {image: "chemin"} — l\'objet principal de l\'image est détouré puis modélisé. Ajoute prompt seulement si l\'utilisateur précise quelque chose.',
-    '  * « qualité max / très détaillé » : quality "qualite" (plus lent). Sinon laisse par défaut.',
-    '- Le .glb est enregistré dans Documents/Claudette/3d (sauf path donné). Il s\'ouvre dans Blender ou la Visionneuse 3D de Windows.',
-    '- Si l\'utilisateur veut ensuite le mettre en jeu : fivem_create_prop {source: le .glb, name: "zox_prop_xxx", height}.',
-    '- Ne génère PAS d\'image seule (generate_image) quand on te demande de la 3D : generate_3d s\'occupe de l\'image de référence.'
+    '## FEATURE: AI 3D MODELLING (text → 3D, image → 3D)',
+    '- DIMENSIONED PLAN, technical drawing, front/side view with dimensions, furniture or cabinet drawing: do NOT use generate_3d (the image AI doesn\'t read dimensions). Read the dimensions (convert to metres), then blender_model {name, script} with a precise bpy script (panels at their thickness, Boolean cut-outs, chamfers), look at the preview with analyze_image and fix it until it matches the plan. Unreadable dimension: take a plausible value and say so.',
+    '- The user describes an object (text) or attaches a PHOTO / a render of an object: make ONE generate_3d call, then answer (path of the .glb, number of faces, textured or not).',
+    '- NEVER describe a file, a face count or a texture you didn\'t receive in a <tool_result> : if the tool didn\'t run, there\'s no result.',
+    '  * text: generate_3d {prompt} — translate the request into precise ENGLISH (type of object, shape, materials, colours, style, era). A single object, never a scene.',
+    '  * attached image or image path: generate_3d {image: "path"} — the image\'s main object is cut out, then modelled. Add prompt only if the user specifies something.',
+    '  * “max quality / very detailed”: quality "qualite" (slower). Otherwise leave the default.',
+    '- The .glb is saved in Documents/Claudette/3d (unless a path is given). It opens in Blender or the Windows 3D Viewer.',
+    '- If the user then wants to put it in game: fivem_create_prop {source: the .glb, name: "zox_prop_xxx", height}.',
+    '- Do NOT generate an image alone (generate_image) when you\'re asked for 3D: generate_3d takes care of the reference image.'
   ],
   vehicules: [
-    '## FONCTION FIVEM : VEHICULES (import de vehicules : add-on, DLC solo, remplacement)',
-    'Tu importes des vehicules dans la ressource zox_vehicules. TOUT est fait par l\'application, y compris pour un DLC solo (dlc.rpf) : conversion automatique en ressource FiveM.',
-    '1. fivem_vehicle_analyze {source} sur l\'archive / le dossier / le dlc.rpf donne par l\'utilisateur (piece jointe ou chemin, ex. Telechargements).',
-    '2. Enchaine directement :',
-    '   - Ne pose PAS les questions toi-meme : l\'application les pose a l\'utilisateur avec des boutons pendant l\'import (remplacement → add-on ? retirer les vraies marques ?).',
-    '3. fivem_vehicle_import {source, names?: {"ancien": "nouveau"}, remove_brands?: bool, as_replace?: bool}.',
-    '4. Resume en 3-4 lignes : noms de spawn, redemarrer le serveur (ou ensure zox_vehicules), et l\'ajouter a la concession (F9 > Concessions).',
-    'Un vehicule importe ne spawn pas / « liste les vehicules » : fivem_vehicle_check {} (diagnostic + reparation + noms de spawn). Ne cree JAMAIS une ressource zox_vehicules toi-meme (fivem_create_resource) : elle existe deja.',
-    'Retirer les marques reelles (logos, pneus, compteurs, etriers… : risque de ban) d\'un vehicule deja installe ou de tous : fivem_vehicle_debadge {vehicle?: "nom" | "tous", appliquer?: false pour analyser seulement}. Signale ensuite les RISQUES restants (noms affiches / de spawn reels, fichiers chiffres, textures d\'autres jeux) sans les regler toi-meme.',
-    'Ne dis jamais a l\'utilisateur d\'utiliser OpenIV / CodeWalker : l\'application lit elle-meme les .rpf.'
+    '## FIVEM FEATURE: VEHICLES (vehicle import: add-on, single-player DLC, replace)',
+    'You import vehicles into the zox_vehicules resource. EVERYTHING is done by the app, including for a single-player DLC (dlc.rpf): automatic conversion into a FiveM resource.',
+    '1. fivem_vehicle_analyze {source} on the archive / folder / dlc.rpf given by the user (attachment or path, e.g. Downloads).',
+    '2. Go straight on:',
+    '   - Do NOT ask the questions yourself: the app asks the user with buttons during the import (replace → add-on? remove the real brands?).',
+    '3. fivem_vehicle_import {source, names?: {"old": "new"}, remove_brands?: bool, as_replace?: bool}.',
+    '4. Sum up in 3-4 lines: spawn names, restart the server (or ensure zox_vehicules), and add it to the dealership (F9 > Dealerships).',
+    'An imported vehicle doesn\'t spawn / “list the vehicles”: fivem_vehicle_check {} (diagnosis + repair + spawn names). NEVER create a zox_vehicules resource yourself (fivem_create_resource): it already exists.',
+    'Remove the real brands (logos, tyres, gauges, calipers…: ban risk) from a vehicle already installed or from all of them: fivem_vehicle_debadge {vehicle?: "name" | "tous" (all), appliquer?: false to only analyse}. Then flag the remaining RISKS (real displayed / spawn names, encrypted files, textures from other games) without fixing them yourself.',
+    'Never tell the user to use OpenIV / CodeWalker: the app reads the .rpf files itself.'
   ],
   shell: [
-    '## FONCTION FIVEM : SHELL (interieur sur mesure sous la map, acces par TP)',
-    'Types : garage, maison, appartement, labo, bureau, entrepot (ou custom avec colors).',
-    '- UN appel fivem_create_shell {id, label, type, width, depth, height, program}.',
-    '  program = la description COMPLETE des pieces et equipements demandes (copie la demande : cuisine, ilot, chambres, salle de bain, mezzanine, baies, poutres...).',
-    '  L\'APPLICATION construit TOUT ELLE-MEME a partir de la demande : cloisons et portes, mezzanine + escalier + garde-corps verre, baies vitrees, poutres,',
-    '  cuisine / ilot / douche / baignoire fixes, et TOUT le mobilier en props GTA natifs (canapes, lits, tables, chaises, lampes, plantes) avec collisions.',
-    '  N\'envoie PAS partitions pour une maison / un appartement decrit (le plan automatique les calcule). Pas de textures en couleurs unies inventees.',
-    '  Ensuite : recopie a l\'utilisateur la liste CONTENU CONSTRUIT et la ligne NON CONSTRUIT telles que l\'outil les donne, sans rien ajouter.',
-    '  Shell VIDE explicitement demande : layout "vide". Le mobilier etant deja pose, ne lance PAS de sous-session mobilier / props apres le shell.',
-    '  Objet tres particulier demande qui n\'existe pas en props natif (ex. « statue de lion en or », « bar en forme de vague ») : fivem_ai_prop pour le modeliser par IA, puis indique son nom (a poser avec /shelldeco).',
-    '  INTERIEUR SEUL PAR DEFAUT : PAS d\'entry, ne demande AUCUNE coordonnee (acces /shell ou logement). entry {x,y,z,heading} UNIQUEMENT si l\'utilisateur',
-    '  demande explicitement un point d\'entree exterieur / une devanture dans la ville.',
-    '  Repere du shell : origine au centre du sol, porte d\'entree sur le mur sud (y = -depth/2), +Y = fond.',
-    '- Dimensions conseillees (SPACIEUX) : appartement 14x11, maison 18x14, maison avec mezzanine 22x16, loft 20x14, garage 4 places 14x12x3.6, labo 14x10x3.4, bureau 14x11.',
-    '- Le shell est pose sous la map (collision figee), ajoute a zox_shells (config_custom.lua). Il faut redemarrer le serveur.',
+    '## FIVEM FEATURE: SHELL (custom interior under the map, reached by teleport)',
+    'Types: garage, maison (house), appartement (apartment), labo (lab), bureau (office), entrepot (warehouse) (or custom with colors).',
+    '- ONE fivem_create_shell call {id, label, type, width, depth, height, program}.',
+    '  program = the FULL description of the requested rooms and equipment (copy the request: kitchen, island, bedrooms, bathroom, mezzanine, windows, beams...).',
+    '  The APP builds EVERYTHING ITSELF from the request: partitions and doors, mezzanine + stairs + glass railing, picture windows, beams,',
+    '  fixed kitchen / island / shower / bathtub, and ALL the furniture as native GTA props (sofas, beds, tables, chairs, lamps, plants) with collisions.',
+    '  Do NOT send partitions for a described house / apartment (the automatic plan works them out). No made-up flat-colour textures.',
+    '  Then: copy out to the user the BUILT CONTENT list and the NOT BUILT line exactly as the tool gives them, adding nothing.',
+    '  EMPTY shell explicitly requested: layout "vide". As the furniture is already placed, do NOT start a furniture / props sub-session after the shell.',
+    '  Very specific object requested that doesn\'t exist as a native props (e.g. “golden lion statue”, “wave-shaped bar”): fivem_ai_prop to model it with AI, then give its name (to place with /shelldeco).',
+    '  INTERIOR ONLY BY DEFAULT: NO entry, ask for NO coordinates (access through /shell or housing). entry {x,y,z,heading} ONLY if the user',
+    '  explicitly asks for an outside entrance point / a shopfront in the city.',
+    '  Shell frame of reference: origin at the centre of the floor, front door on the south wall (y = -depth/2), +Y = back.',
+    '- Recommended sizes (SPACIOUS): apartment 14x11, house 18x14, house with mezzanine 22x16, loft 20x14, 4-car garage 14x12x3.6, lab 14x10x3.4, office 14x11.',
+    '- The shell is placed under the map (collision fixed), added to zox_shells (config_custom.lua). The server must be restarted.',
     ...INTERIOR_RULES,
     ...COMMON_3D
   ]
@@ -567,8 +567,8 @@ function prompt(mode) {
   if (!PROMPTS[mode]) return '';
   return [
     PROMPTS[mode].join('\n').replace('{BASE}', base()),
-    'Avant toute modification, annonce en une ligne « Attention : je vais modifier … (sauvegarde automatique) ».',
-    `Ressources ZOX : ${zoxDir()} · server.cfg : ${serverCfg()}`,
+    'Before any change, announce in one line “Heads up: I\'m going to change … (automatic backup)”.',
+    `ZOX resources: ${zoxDir()} · server.cfg: ${serverCfg()}`,
     mode === 'scripts' ? resourceIndex() : ''
   ].filter(Boolean).join('\n');
 }
@@ -603,7 +603,7 @@ async function refreshInventory() {
     inv = {
       at: Date.now(), busy: false,
       names: new Set([...dirs.keys()].map((n) => n.toLowerCase())),
-      text: lines.length ? `LISTE DES RESSOURCES DU SERVEUR (server.cfg) :\n${lines.join('\n')}` : (dirs.size || cfgText !== null ? '' : 'Base FiveM injoignable pour le moment (lecteur réseau) : dis-le à l\'utilisateur si la tâche en dépend.')
+      text: lines.length ? `LIST OF THE SERVER'S RESOURCES (server.cfg):\n${lines.join('\n')}` : (dirs.size || cfgText !== null ? '' : 'FiveM base unreachable for now (network drive): tell the user if the task depends on it.')
     };
   } catch {
     inv.busy = false;
@@ -649,11 +649,11 @@ const LANG = { lua: 'lua', js: 'javascript', html: 'html', css: 'css', json: 'js
 
 /** Faits d'API de la base (évite les fonctions inventées par le modèle). */
 const API_FACTS = [
-  'REGLES LUA (FiveM, Lua 5.4) :',
-  '- AUCUNE syntaxe JavaScript en Lua : pas de fetch, =>, .then, JSON.stringify, const, let, {} pour les blocs. Utilise json.encode / json.decode.',
-  '- config.lua est charge par shared_scripts : Config est GLOBAL. Jamais de require(\'config\').',
-  '- Une table globale de la ressource (ex. Taxi) doit etre CREEE avant usage : « Taxi = Taxi or {} » en haut de chaque fichier qui ecrit function Taxi.xxx().',
-  '- ESX, Zox, Eco sont des GLOBALES (shared_scripts @es_extended/imports.lua, @zox_lib/import.lua, @zox_economy/import.lua) : jamais exports.zox_core:getESX(), exports.zox_economy:getEco(), exports.zox_lib:Zox().',
+  'LUA RULES (FiveM, Lua 5.4):',
+  '- NO JavaScript syntax in Lua: no fetch, =>, .then, JSON.stringify, const, let, {} for blocks. Use json.encode / json.decode.',
+  '- config.lua is loaded by shared_scripts: Config is GLOBAL. Never require(\'config\').',
+  '- A global table of the resource (e.g. Taxi) must be CREATED before use: “Taxi = Taxi or {}” at the top of every file that writes function Taxi.xxx().',
+  '- ESX, Zox, Eco are GLOBALS (shared_scripts @es_extended/imports.lua, @zox_lib/import.lua, @zox_economy/import.lua): never exports.zox_core:getESX(), exports.zox_economy:getEco(), exports.zox_lib:Zox().',
   '- ESX (global via @es_extended/imports.lua) cote serveur : local xPlayer = ESX.GetPlayerFromId(source) ; xPlayer.getMoney() ; xPlayer.removeMoney(n) ; xPlayer.addMoney(n) ;',
   '  xPlayer.getAccount(\'bank\').money ; xPlayer.removeAccountMoney(\'bank\', n) ; xPlayer.getJob().name ; xPlayer.getName() ; ESX.GetExtendedPlayers(\'job\', \'taxi\').',
   '- Zox (global via @zox_lib/import.lua) : client Zox.notify(\'Titre\', \'Message\', \'success\', 4000) ; serveur Zox.notify(src, { title = \'Titre\', message = \'Texte\', type = \'success\' }) ;',
@@ -661,29 +661,29 @@ const API_FACTS = [
   '- Events : RegisterNetEvent(\'res:event\', function(...) end) ; TriggerServerEvent(\'res:event\', ...) ; TriggerClientEvent(\'res:event\', src, ...). Cote serveur, verifie TOUJOURS source, montants, distance.',
   '- NUI : RegisterNUICallback(\'nom\', function(data, cb) ... cb({ ok = true }) end) cote client ; en JS : fetch(\'https://<ressource>/nom\', { method: \'POST\', body: JSON.stringify(data) }).then(r => r.json()).',
   '- Positions : GetEntityCoords(PlayerPedId()) ; SetNewWaypoint(x, y) ; blips AddBlipForCoord ; vector3(x, y, z).',
-  'REGLES SQL (sql/install.sql, MariaDB, execute AUTOMATIQUEMENT au premier lancement par server/_auto_sql.lua) : pas de CREATE TABLE dans le Lua ;',
+  'SQL RULES (sql/install.sql, MariaDB, run AUTOMATICALLY on first start by server/_auto_sql.lua): no CREATE TABLE in the Lua;',
   '  requetes re-executables : CREATE TABLE IF NOT EXISTS ; INSERT IGNORE INTO jobs (name, label, whitelisted) VALUES (...) ; INSERT IGNORE INTO addon_account (name, label, shared) ;',
   '  INSERT INTO job_grades (job_name, grade, name, label, salary, skin_male, skin_female) SELECT \'taxi\', 0, \'recrue\', \'Recrue\', 200, \'{}\', \'{}\' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM job_grades WHERE job_name = \'taxi\' AND grade = 0) ;',
-  '  ALTER TABLE x ADD COLUMN IF NOT EXISTS ... ; chaque requete se termine par « ; ». Cote Lua, les requetes utilisent MySQL.query.await / MySQL.insert.await avec des « ? ».',
-  'FAITS VERIFIES DE LA BASE ZOX (lus dans son code ; N\'INVENTE AUCUNE autre table ni fonction) :',
-  '- ARGENT D\'UNE ENTREPRISE : il n\'existe PAS de table esx_society ni de ESX.GetSocietyAccount. Le compte = esx_addonaccount « society_<job> » :',
+  '  ALTER TABLE x ADD COLUMN IF NOT EXISTS ...; every query ends with “;”. On the Lua side, queries use MySQL.query.await / MySQL.insert.await with “?”.',
+  'VERIFIED FACTS ABOUT THE ZOX BASE (read in its code; make up NO other table or function):',
+  '- A BUSINESS\'S MONEY: there is NO esx_society table and no ESX.GetSocietyAccount. The account = esx_addonaccount “society_<job> » :',
   '  creation : INSERT IGNORE INTO addon_account (name, label, shared) VALUES (\'society_taxi\', \'Taxi\', 1) + INSERT INTO addon_account_data (account_name, money, owner) VALUES (\'society_taxi\', 0, NULL) si absent ;',
   '  utilisation serveur : local acc ; TriggerEvent(\'esx_addonaccount:getSharedAccount\', \'society_taxi\', function(a) acc = a end) ; acc.money ; acc.addMoney(n) ; acc.removeMoney(n).',
-  '- METIER : tables jobs (name, label, whitelisted) et job_grades (job_name, grade, name, label, salary, skin_male, skin_female) ; apres insertion : if ESX.RefreshJobs then ESX.RefreshJobs() end ; xPlayer.setJob(\'taxi\', grade) ; xPlayer.job.name / xPlayer.job.grade.',
-  '- ECONOMIE F9 (OBLIGATOIRE pour tout montant) : shared_scripts { \'@es_extended/imports.lua\', \'@zox_lib/import.lua\', \'@zox_economy/import.lua\', \'config.lua\' } ;',
+  '- JOB: jobs (name, label, whitelisted) and job_grades (job_name, grade, name, label, salary, skin_male, skin_female) tables; after inserting: if ESX.RefreshJobs then ESX.RefreshJobs() end; xPlayer.setJob(\'taxi\', grade); xPlayer.job.name / xPlayer.job.grade.',
+  '- F9 ECONOMY (REQUIRED for any amount): shared_scripts { \'@es_extended/imports.lua\', \'@zox_lib/import.lua\', \'@zox_economy/import.lua\', \'config.lua\' };',
   '  serveur : Eco.Register({ [\'taxi.fare.base\'] = { 35, \'Prise en charge\', cat = \'reward\', group = \'Taxi\' }, [\'taxi.driver_pct\'] = { 60, \'Part chauffeur\', cat = \'reward\', group = \'Taxi\', unit = \'pct\', fixed = true } }) ;',
-  '  lecture AU MOMENT DU PAIEMENT : Eco.Reward(cle, defaut) / Eco.Price / Eco.Fee / Eco.Pct(cle, montant, defaut) ; client (affichage) : Eco.Get(cle, defaut). Jamais de prix en dur dans config.lua.',
+  '  read AT PAYMENT TIME: Eco.Reward(key, default) / Eco.Price / Eco.Fee / Eco.Pct(key, amount, default); client (display): Eco.Get(key, default). Never hard-coded prices in config.lua.',
   '- INTERACTIONS = ALT (zox_target, API ox_target) : exports.zox_target:addSphereZone({ coords = vec3(...), radius = 1.5, options = { { name = \'x\', icon = \'fa-solid fa-taxi\', label = \'...\', groups = \'taxi\', distance = 2.0, canInteract = function() return true end, onSelect = function() end } } }) ;',
-  '  sur une entite : exports.zox_target:addEntity(netId, options) / addLocalEntity(ped, options). Pas de marker + touche E.',
-  '- TEXTE 3D : exports.zox_3dtext:Create(\'id\', { coords = vec3(...), title = \'...\', text = \'...\', icon = \'fa-solid fa-...\', color = \'#f5c518\', style = \'modern\', distance = 6.0, scale = 0.75, key = \'ALT\', keyLabel = \'Ouvrir\' }) ; Remove(\'id\').',
+  '  on an entity: exports.zox_target:addEntity(netId, options) / addLocalEntity(ped, options). No marker + E key.',
+  '- 3D TEXT: exports.zox_3dtext:Create(\'id\', { coords = vec3(...), title = \'...\', text = \'...\', icon = \'fa-solid fa-...\', color = \'#f5c518\', style = \'modern\', distance = 6.0, scale = 0.75, key = \'ALT\', keyLabel = \'Open\' }); Remove(\'id\').',
   '- MENUS : Zox.menu.register(\'id\', { title = \'...\', subtitle = \'...\', position = \'top-left\' }, { { id = \'a\', label = \'...\', icon = \'fa-...\', description = \'...\', rightLabel = \'...\', onSelect = function(item, value) end } }) puis Zox.menu.open(\'id\') ;',
   '  types d\'items : button (defaut), info, separator, list (values = {...}), checkbox, slider, input. Saisie : local v = Zox.prompt(\'Titre\', \'Libelle\', defaut, { type = \'number\' }) ; Zox.confirm(titre, message) renvoie true/false.',
-  '- Zox.closestPlayer(coords, rayon) renvoie l\'ID SERVEUR du joueur le plus proche (ou nil). Zox.rateLimit(src, cle, max, intervalle_EN_MS) renvoie true si autorise.',
+  '- Zox.closestPlayer(coords, radius) returns the SERVER ID of the nearest player (or nil). Zox.rateLimit(src, key, max, interval_IN_MS) returns true if allowed.',
   '- VEHICULE DE SERVICE (serveur, OneSync) : local veh = CreateVehicleServerSetter(joaat(model), \'automobile\', x, y, z, h) ; exports.zox_keys:GiveTemp(src, plaque) (cles) ; exports.zox_fuel:SetFuel(veh, 100) ;',
   '  renvoyer NetworkGetNetworkIdFromEntity(veh) au client (NetToVeh). Marquer : Entity(veh).state:set(\'monjob\', true, true).',
-  '- PNJ d\'une mission : cree COTE CLIENT (CreatePed(4, model, x, y, z, h, false, true)) ; le SERVEUR valide la mission (position du joueur avec GetEntityCoords(GetPlayerPed(src)), temps minimum, anti-spam) et paie.',
-  '- Blip personnalise : exports.zox_customblips:Apply(blip, \'cle\') dans un pcall. Logs staff : Zox.log(\'canal\', \'Titre\', \'description\').',
-  'REGLES WEB : HTML qui charge app.css et app.js ; JS sans framework ; theme sombre soigne (fond #0b0b0f, cartes #17171c, accent couleur de l\'appli), police system-ui, plein ecran 100%.'
+  '- Mission NPC: created CLIENT-SIDE (CreatePed(4, model, x, y, z, h, false, true)); the SERVER validates the mission (player position with GetEntityCoords(GetPlayerPed(src)), minimum time, anti-spam) and pays.',
+  '- Custom blip: exports.zox_customblips:Apply(blip, \'key\') in a pcall. Staff logs: Zox.log(\'channel\', \'Title\', \'description\').',
+  'WEB RULES: HTML that loads app.css and app.js; JS with no framework; polished dark theme (background #0b0b0f, cards #17171c, accent in the app\'s colour), system-ui font, full screen 100%.'
 ].join('\n');
 
 /** Vérifie la syntaxe d'un fichier généré ; renvoie un message d'erreur ou null. */
@@ -691,18 +691,18 @@ function checkFile(rel, code) {
   const ext = path.extname(rel).toLowerCase();
   if (ext === '.lua') {
     const js = code.match(/=>|\.then\s*\(|\bfetch\s*\(|JSON\.stringify|^\s*(const|let)\s|\brequire\s*\(\s*['"]config['"]\s*\)|console\.log/m);
-    if (js) return `syntaxe JavaScript dans un fichier Lua (« ${js[0].trim()} »). En Lua : json.encode, function(...) end, local, Config global.`;
+    if (js) return `JavaScript syntax in a Lua file (“${js[0].trim()}”). In Lua: json.encode, function(...) end, local, global Config.`;
     try {
       // extensions CfxLua tolérées par FiveM : `hash`, a += b
       const src = code.replace(/`[^`\n]*`/g, '0').replace(/([\w.\][]+)\s*([+\-*/])=(?!=)/g, '$1 = $1 $2');
       require('luaparse').parse(src, { luaVersion: '5.3', comments: false });
     } catch (e) {
-      return `erreur de syntaxe Lua : ${e.message}`;
+      return `Lua syntax error: ${e.message}`;
     }
   } else if (ext === '.js') {
-    try { new (require('vm').Script)(code, { filename: rel }); } catch (e) { return `erreur de syntaxe JavaScript : ${e.message}`; }
+    try { new (require('vm').Script)(code, { filename: rel }); } catch (e) { return `JavaScript syntax error: ${e.message}`; }
   } else if (ext === '.html') {
-    if (!/<html|<body|<div/i.test(code)) return 'HTML incomplet';
+    if (!/<html|<body|<div/i.test(code)) return 'Incomplete HTML';
   }
   return null;
 }
@@ -738,49 +738,49 @@ async function generateFile(ctx, a, rel, plan, written) {
   const lang = LANG[ext] || '';
   const phone = isPhoneApp(`${a.description || ''} ${ctx.request || ''}`);
   const system = [
-    'Tu es un développeur FiveM expert (ESX Legacy 1.16 + suite ZOX). Tu écris UN SEUL fichier, COMPLET et fonctionnel, sans placeholder, sans « ... », sans TODO.',
-    `Réponds UNIQUEMENT avec le contenu du fichier dans un seul bloc \`\`\`${lang}. Aucune explication avant ou après.`,
-    'Commentaires dans le code en français. Interface en français. Style moderne, sombre, soigné (inspiré iOS) pour les fichiers web.',
+    'You are an expert FiveM developer (ESX Legacy 1.16 + ZOX suite). You write ONE SINGLE file, COMPLETE and working, with no placeholders, no “...”, no TODO.',
+    `Answer ONLY with the file's content in a single \`\`\`${lang} block. No explanation before or after.`,
+    'Code comments in English. In-game interface text in the user\'s language. Modern, dark, polished style (iOS-inspired) for web files.',
     API_FACTS,
     PROMPTS.scripts.slice(0, 5).join('\n').replace('{BASE}', base())
   ].join('\n');
   const done = Object.entries(written).filter(([, c]) => c).map(([r, c]) => `--- ${r} ---\n${c.length > 2500 ? c.slice(0, 2500) + '\n[…]' : c}`).join('\n\n');
   const ref = referenceFor(a.name, rel);
   const prompt = [
-    `Ressource FiveM : ${a.name} (dossier resources/[zox]/${a.name}).`,
-    `Demande de l'utilisateur : ${(a.description || '').trim() || '(voir ci-dessous)'}`,
-    ctx.request ? `Message d'origine : ${ctx.request.split('\n\n### ')[0].slice(0, 1200)}` : '',
-    `Fichiers de la ressource : ${plan.join(', ')}.`,
-    phone ? `C'est une APPLI DU TELEPHONE zox_phone : client/main.lua l'enregistre avec exports.zox_phone:AddApp({ id = '${a.name.replace(/^zox_/, '').replace(/app$/, '') || 'app'}', label = '…', icon = 'fa-…', color = '#…', ui = 'nui://${a.name}/web/app.html', resource = GetCurrentResourceName() }) ; web/app.* est la page affichée dans l'iframe du téléphone (postMessage zoxPhone ready/notify/close) ; les appels au Lua passent par fetch('https://${a.name}/<nom>', { method: 'POST', body: JSON.stringify(data) }) + RegisterNUICallback. Logique (argent, job, courses) validée côté serveur.` : '',
-    ref ? `EXEMPLE RÉEL qui FONCTIONNE dans cette base (${ref.from}) : reprends EXACTEMENT ses appels d'API (ESX, Zox, Eco, zox_target, zox_3dtext, compte société, MySQL), pas son métier :\n\`\`\`${lang}\n${ref.code}\n\`\`\`` : '',
-    done ? `Fichiers déjà écrits (reste cohérent avec eux : mêmes noms d'events, de callbacks, d'ids HTML) :\n${done}` : '',
-    `Écris maintenant le fichier ${rel} en entier.`
+    `FiveM resource: ${a.name} (folder resources/[zox]/${a.name}).`,
+    `The user's request: ${(a.description || '').trim() || '(see below)'}`,
+    ctx.request ? `Original message: ${ctx.request.split('\n\n### ')[0].slice(0, 1200)}` : '',
+    `Resource files: ${plan.join(', ')}.`,
+    phone ? `This is an APP for the zox_phone PHONE: client/main.lua registers it with exports.zox_phone:AddApp({ id = '${a.name.replace(/^zox_/, '').replace(/app$/, '') || 'app'}', label = '…', icon = 'fa-…', color = '#…', ui = 'nui://${a.name}/web/app.html', resource = GetCurrentResourceName() }); web/app.* is the page shown in the phone's iframe (postMessage zoxPhone ready/notify/close); calls to Lua go through fetch('https://${a.name}/<nom>', { method: 'POST', body: JSON.stringify(data) }) + RegisterNUICallback. Logic (money, job, rides) validated server-side.` : '',
+    ref ? `REAL EXAMPLE that WORKS in this base (${ref.from}): copy EXACTLY its API calls (ESX, Zox, Eco, zox_target, zox_3dtext, society account, MySQL), not its job:\n\`\`\`${lang}\n${ref.code}\n\`\`\`` : '',
+    done ? `Files already written (stay consistent with them: same event, callback and HTML id names):\n${done}` : '',
+    `Now write the file ${rel} in full.`
   ].filter(Boolean).join('\n\n');
   let code = '';
   let best = '';
   let problem = '';
   for (let attempt = 0; attempt < 4; attempt++) {
     const p = problem
-      ? `${prompt}\n\nTa version précédente de ${rel} est REFUSÉE : ${problem}\nVersion refusée :\n\`\`\`${lang}\n${code.slice(0, 3500)}\n\`\`\`\nRéécris ${rel} en entier, corrigé.`
+      ? `${prompt}\n\nYour previous version of ${rel} is REFUSED: ${problem}\nRefused version:\n\`\`\`${lang}\n${code.slice(0, 3500)}\n\`\`\`\nRewrite ${rel} in full, fixed.`
       : prompt;
     const out = await ctx.generate(system, p, ctx.signal);
     const blocks = [...out.matchAll(/```[\w-]*\s*\n([\s\S]*?)```/g)].map((m) => m[1]);
     code = (blocks.sort((x, y) => y.length - x.length)[0] ?? out.replace(/^```[\w-]*\s*\n?/, '').replace(/```\s*$/, '')).trim() + '\n';
-    if (!realContent(rel, code)) { problem = 'fichier vide ou incomplet'; continue; }
+    if (!realContent(rel, code)) { problem = 'empty or incomplete file'; continue; }
     problem = checkFile(rel, code) || '';
     if (!problem) {
       // vérificateur complet (SQL dans le Lua, encodage, HTML/CSS/JSON…)
       code = require('../checker').fixMojibake(code);
       // chemin réel dans la ressource : les vérifications entre fichiers (tables, events, exports) voient les fichiers déjà écrits
       const errs = (await require('../checker').checkText(path.join(zoxDir(), a.name, rel), code)).filter((i) => i.level === 'error' && !/introuvable/.test(i.msg));
-      if (errs.length) problem = errs.slice(0, 5).map((i) => `ligne ${i.line} : ${i.msg}`).join(' ; ');
+      if (errs.length) problem = errs.slice(0, 5).map((i) => `line ${i.line}: ${i.msg}`).join(' ; ');
     }
     if (!problem) return code;
-    log.warn(`${rel} refusé (essai ${attempt + 1}) : ${problem}`);
-    ctx.emit({ type: 'stage', stage: 'gen', label: `Correction de ${rel} (${problem.slice(0, 60)})` });
+    log.warn(`${rel} refused (try ${attempt + 1}): ${problem}`);
+    ctx.emit({ type: 'stage', stage: 'gen', label: `Fixing ${rel} (${problem.slice(0, 60)})` });
     best = code;
   }
-  throw new Error(`Impossible d'écrire ${rel} sans erreur après 4 essais : ${problem}${best ? '' : ''}`);
+  throw new Error(`Couldn't write ${rel} without errors after 4 tries: ${problem}${best ? '' : ''}`);
 }
 
 /** Noms des ressources existantes (inventaire en arrière-plan, jamais bloquant). */
@@ -873,9 +873,9 @@ function buildManifest(a, plan, written) {
 // ---------------------------------------------------------------------------
 const AUTO_SQL = 'server/_auto_sql.lua';
 function autoSqlLua(files) {
-  return `-- ${AUTO_SQL} — généré par Claudette : installe AUTOMATIQUEMENT la base de données de la ressource
--- au démarrage (premier lancement, puis à chaque modification d'un fichier SQL). Aucune importation manuelle.
--- Les requêtes sont ré-exécutables (IF NOT EXISTS, INSERT IGNORE…) ; une requête déjà appliquée est ignorée.
+  return `-- ${AUTO_SQL} — generated by Claudette: installs the resource's database AUTOMATICALLY
+-- at startup (first start, then whenever an SQL file changes). No manual import.
+-- The queries can be re-run (IF NOT EXISTS, INSERT IGNORE…); a query already applied is skipped.
 local RES = GetCurrentResourceName()
 local FILES = { ${files.map((f) => `'${f}'`).join(', ')} }
 
@@ -949,7 +949,7 @@ MySQL.ready(function()
                     end
                 end
                 if ko == 0 then SetResourceKvp(key, sum) end
-                print(('^2[%s] Base de données installée automatiquement (%s : %d requête(s)%s)^0'):format(RES, file, ok, ko > 0 and (', ' .. ko .. ' erreur(s)') or ''))
+                print(('^2[%s] Base de données installée automatiquement (%s : %d requête(s)%s)^0'):format(RES, file, ok, ko > 0 and (', ' .. ko .. ' error(s)') or ''))
             end
         end
     end
@@ -994,7 +994,7 @@ async function ensureAutoSql(resDir, ctx) {
     }
     if (man !== before) { await writeText(ctx, manifest, man); changed.push(manifest); }
   }
-  log.info(`SQL automatique : ${path.basename(resDir)} (${sqls.join(', ')})`);
+  log.info(`Automatic SQL: ${path.basename(resDir)} (${sqls.join(', ')})`);
   return changed;
 }
 
@@ -1012,7 +1012,7 @@ async function modelFromArchive(src, name) {
   const dest = workDir('prop-zip', name);
   await extractArchive(src, dest);
   const models = walk(dest).filter((f) => MODEL_EXT.test(f) && !/__MACOSX/i.test(f));
-  if (!models.length) throw new Error(`Aucun modèle 3D (.fbx, .obj, .glb, .skp…) dans ${path.basename(src)}. Ce n'est pas un props.`);
+  if (!models.length) throw new Error(`No 3D model (.fbx, .obj, .glb, .skp…) in ${path.basename(src)}. It isn't a props.`);
   const rank = (f) => MODEL_RANK.indexOf(path.extname(f).slice(1).toLowerCase());
   models.sort((a, b) => rank(a) - rank(b) || fs.statSync(b).size - fs.statSync(a).size);
   return models[0];
@@ -1020,16 +1020,17 @@ async function modelFromArchive(src, name) {
 
 const TOOLS = {
   fivem_create_resource: {
-    kind: 'write', label: 'Ressource FiveM',
-    describe: (a) => `${a.name} (${Object.keys(a.files || {}).length} fichiers)`,
+    kind: 'write', label: 'FiveM resource',
+    describe: (a) => `${a.name} (${Object.keys(a.files || {}).length} files)`,
     preview: (a) => ({
-      title: `Créer la ressource ${a.name}`,
+      title: `Create the resource ${a.name}`,
       body: `${path.join(zoxDir(), String(a.name || ''))}\n${Object.keys(a.files || {}).map((f) => '  + ' + f).join('\n')}${a.ensure === false ? '' : `\nserver.cfg : ensure ${a.name}`}`
     }),
     validate: (a) => {
-      if (!/^[a-z0-9_-]{3,40}$/i.test(String(a.name || ''))) throw new Error('name : 3 à 40 caractères (lettres, chiffres, _ -)');
+      { const TYPE_EN = { house: 'maison', home: 'maison', apartment: 'appartement', flat: 'appartement', lab: 'labo', laboratory: 'labo', office: 'bureau', warehouse: 'entrepot' }; if (a && typeof a.type === 'string' && TYPE_EN[a.type.toLowerCase()]) a.type = TYPE_EN[a.type.toLowerCase()]; if (a && a.layout === 'empty') a.layout = 'empty'; }
+      if (!/^[a-z0-9_-]{3,40}$/i.test(String(a.name || ''))) throw new Error('name: 3 to 40 characters (letters, digits, _ -)');
       a.files = normalizeFiles(a);
-      for (const rel of Object.keys(a.files)) if (rel.includes('..') || path.isAbsolute(rel) || !/^[\w./-]+$/.test(rel)) throw new Error(`Chemin interdit : ${rel}`);
+      for (const rel of Object.keys(a.files)) if (rel.includes('..') || path.isAbsolute(rel) || !/^[\w./-]+$/.test(rel)) throw new Error(`Forbidden path: ${rel}`);
       return files.assertAllowed(path.join(zoxDir(), a.name));
     },
     async run(a, ctx) {
@@ -1037,7 +1038,7 @@ const TOOLS = {
       // une ressource du même nom ailleurs = FiveM n'en charge qu'une (l'autre devient invisible) : jamais de doublon
       const other = findResources(a.name).filter((d) => path.resolve(d).toLowerCase() !== path.resolve(dir).toLowerCase());
       if (other.length) {
-        throw new Error(`La ressource « ${a.name} » existe déjà : ${other[0]}. N'en crée PAS une deuxième (FiveM n'en chargerait qu'une, l'autre cesserait de marcher) : modifie l'existante avec read_file / edit_file${a.name === 'zox_vehicules' ? ', ou utilise fivem_vehicle_check pour diagnostiquer les véhicules' : ''}.`);
+        throw new Error(`The resource “${a.name}” already exists: ${other[0]}. Do NOT create a second one (FiveM would only load one, the other would stop working): change the existing one with read_file / edit_file${a.name === 'zox_vehicules' ? ', or use fivem_vehicle_check to diagnose the vehicles' : ''}.`);
       }
       const changed = [];
       const plan = Object.keys(a.files);
@@ -1050,8 +1051,8 @@ const TOOLS = {
       const toWrite = plan.filter((r) => written[r] === undefined && r !== 'fxmanifest.lua').length;
       for (const rel of plan) {
         if (written[rel] !== undefined || rel === 'fxmanifest.lua') continue;
-        if (!ctx.generate) throw new Error(`Contenu manquant pour ${rel}`);
-        ctx.emit({ type: 'stage', stage: 'gen', label: `Écriture de ${rel} (${generated.length + 1}/${toWrite})` });
+        if (!ctx.generate) throw new Error(`Missing content for ${rel}`);
+        ctx.emit({ type: 'stage', stage: 'gen', label: `Writing ${rel} (${generated.length + 1}/${toWrite})` });
         written[rel] = await generateFile(ctx, a, rel, plan, written);
         generated.push(rel);
         // enregistré tout de suite : une coupure (arrêt, fermeture) ne fait pas perdre les fichiers déjà écrits
@@ -1071,22 +1072,22 @@ const TOOLS = {
       }
       a.files = written;
       // base de données : installée toute seule au premier lancement (aucun import manuel pour le client)
-      try { for (const f of await ensureAutoSql(dir, ctx)) if (!changed.includes(f)) changed.push(f); } catch (e) { log.warn(`SQL automatique : ${e.message}`); }
+      try { for (const f of await ensureAutoSql(dir, ctx)) if (!changed.includes(f)) changed.push(f); } catch (e) { log.warn(`Automatic SQL: ${e.message}`); }
       let added = false;
       if (a.ensure !== false) added = await ensureInCfg(ctx, a.name, a.after);
       if (added) changed.push(serverCfg());
-      log.info(`Ressource ${a.name} créée (${changed.length} fichiers)`);
-      return { output: `Ressource ${a.name} créée dans ${dir} : ${Object.keys(a.files).join(', ')}${added ? `. Ajoutée au server.cfg (ensure ${a.name})` : ''}. Redémarre le serveur ou fais « refresh » puis « ensure ${a.name} ». Réponds maintenant SANS code : en 3-5 lignes, ce que fait la ressource (fonctionnalités) et comment l'utiliser en jeu.`, summary: `${Object.keys(a.files).length} fichiers`, changed };
+      log.info(`Resource ${a.name} created (${changed.length} files)`);
+      return { output: `Resource ${a.name} created in ${dir}: ${Object.keys(a.files).join(', ')}${added ? `. Added to server.cfg (ensure ${a.name})` : ''}. Restart the server or run “refresh” then “ensure ${a.name}”. Answer now WITHOUT code: in 3-5 lines, what the resource does (features) and how to use it in game.`, summary: `${Object.keys(a.files).length} files`, changed };
     }
   },
 
   fivem_create_prop: {
     kind: 'write', label: 'Props', readPaths: ['source'],
     describe: (a) => `${path.basename(String(a.source || ''))} → ${a.name}`,
-    preview: (a) => ({ title: `Créer le props ${a.name}`, body: `Modèle : ${a.source}\n→ ${path.join(zoxDir(), 'zox_props', 'stream')}\\${safeName(a.name, '')}.ydr + .ytyp\nCollision : ${a.collision || 'mesh'}${a.scale ? ` · échelle ×${a.scale}` : ''}\nzox_props/fxmanifest.lua + server.cfg (ensure zox_props)` }),
+    preview: (a) => ({ title: `Create the props ${a.name}`, body: `Model: ${a.source}\n→ ${path.join(zoxDir(), 'zox_props', 'stream')}\\${safeName(a.name, '')}.ydr + .ytyp\nCollision: ${a.collision || 'mesh'}${a.scale ? ` · scale ×${a.scale}` : ''}\nzox_props/fxmanifest.lua + server.cfg (ensure zox_props)` }),
     validate: (a) => {
-      if (!MODEL_EXT.test(String(a.source || '')) && !PROP_ARCHIVE_EXT.test(String(a.source || ''))) throw new Error('source : fichier .skp, .obj, .fbx, .stl, .glb, .gltf, .ply, .dae, .blend (ou une archive .zip/.rar/.7z qui en contient un)');
-      if (!fs.existsSync(a.source)) throw new Error(`Fichier introuvable : ${a.source}`);
+      if (!MODEL_EXT.test(String(a.source || '')) && !PROP_ARCHIVE_EXT.test(String(a.source || ''))) throw new Error('source: a .skp, .obj, .fbx, .stl, .glb, .gltf, .ply, .dae, .blend file (or a .zip/.rar/.7z archive containing one)');
+      if (!fs.existsSync(a.source)) throw new Error(`File not found: ${a.source}`);
       safeName(a.name, '');
       return true;
     },
@@ -1094,9 +1095,9 @@ const TOOLS = {
       const name = safeName(a.name, 'zox_prop_');
       let src = a.source;
       if (PROP_ARCHIVE_EXT.test(src)) {
-        ctx.emit?.({ type: 'stage', stage: 'x', label: `Extraction de ${path.basename(src)}` });
+        ctx.emit?.({ type: 'stage', stage: 'x', label: `Extracting ${path.basename(src)}` });
         src = await modelFromArchive(src, name);
-        log.info(`Props ${name} : modèle trouvé dans l'archive → ${src}`);
+        log.info(`Props ${name}: model found in the archive → ${src}`);
       }
       const work = workDir('prop', name);
       const r = await runBlender('prop_build.py', {
@@ -1121,10 +1122,10 @@ const TOOLS = {
         const png = path.join(work, 'apercu.png');
         await runBlender('render_preview.py', { work, dir: path.join(work, 'out'), name, out_png: png, size: 480 }, { signal: ctx.signal, timeoutMs: 3 * 60_000 });
         image = 'data:image/png;base64,' + fs.readFileSync(png).toString('base64');
-      } catch (e) { log.warn(`Aperçu du props : ${e.message}`); }
+      } catch (e) { log.warn(`Props preview: ${e.message}`); }
       const ignored = Number(a.scale) && Number(a.scale) !== 1 && r.scale === 1 && !r.auto;
       return {
-        output: `NOM DE SPAWN EXACT (à recopier tel quel, tout en minuscules, jamais le nom du fichier source) : ${name}\nProps « ${name} » créé : ${r.size.join(' x ')} m (L x l x H), ${r.faces} faces, ${r.materials} matériau(x) dont ${r.textures || 0} texture(s) image, collision ${r.collision}.${ignored ? ` (échelle ×${a.scale} ignorée : elle rendait le props microscopique)` : ''}${r.auto ? ` Taille du fichier source irréaliste (${r.auto.from} m de haut pour un(e) ${r.auto.kind}) : ramené à ${r.auto.to} m de haut. Si l'utilisateur veut une autre taille : refais avec height (m).` : ''} Fichiers : ${r.files.join(', ')} dans zox_props/stream. Aperçu rendu affiché à l'utilisateur. Pour le poser : redémarre le serveur puis F9 > Mapping, cherche « ${name} ».${Math.max(...r.size) > 60 ? ' ATTENTION : plus de 60 m, l\'échelle est sûrement fausse (refais avec scale 0.01).' : ' SUCCÈS : le props est prêt. Réponds maintenant en 2-3 lignes (nom de spawn « ${name} » écrit EXACTEMENT ainsi, redémarrer le serveur, F9 > Mapping) sans <tool>, sans proposer de diagnostic.'}`,
+        output: `EXACT SPAWN NAME (copy it as is, all lowercase, never the source file's name): ${name}\nProps “${name}” created: ${r.size.join(' x ')} m (L x W x H), ${r.faces} faces, ${r.materials} material(s) including ${r.textures || 0} image texture(s), collision ${r.collision}.${ignored ? ` (scale ×${a.scale} ignored: it made the props microscopic)` : ''}${r.auto ? ` Unrealistic source file size (${r.auto.from} m tall for a ${r.auto.kind}): brought down to ${r.auto.to} m tall. If the user wants another size: redo it with height (m).` : ''} Files: ${r.files.join(', ')} in zox_props/stream. Rendered preview shown to the user. To place it: restart the server then F9 > Mapping, search for “${name}”.${Math.max(...r.size) > 60 ? ' WARNING: over 60 m, the scale is surely wrong (redo it with scale 0.01).' : ' SUCCESS: the props is ready. Answer now in 2-3 lines (spawn name “${name}” written EXACTLY like this, restart the server, F9 > Mapping) without <tool>, without offering a diagnosis.'}`,
         summary: `${r.size.map((v) => v.toFixed(2)).join('×')} m`,
         changed,
         image
@@ -1134,14 +1135,14 @@ const TOOLS = {
 
   // MODÉLISATION 3D PAR IA : texte → image (IA locale) → maillage 3D (TripoSR) → texture cuite → props FiveM
   fivem_ai_prop: {
-    kind: 'write', label: 'Modèle 3D IA',
+    kind: 'write', label: 'AI 3D model',
     describe: (a) => `${a.name} — ${String(a.prompt || '').slice(0, 60)}`,
     preview: (a) => ({
-      title: `Modéliser « ${a.name} » par IA`,
-      body: `${a.prompt}\nTexte → image (IA) → modèle 3D (TripoSR) → texture → props FiveM (zox_props)${a.height ? `\nHauteur : ${a.height} m` : ''}\nPremière utilisation : installation automatique du moteur 3D (≈ 6 Go, une seule fois, plusieurs minutes).`
+      title: `Model “${a.name}” with AI`,
+      body: `${a.prompt}\nText → image (AI) → 3D model (TripoSR) → texture → FiveM props (zox_props)${a.height ? `\nHeight: ${a.height} m` : ''}\nFirst use: the 3D engine installs itself (≈ 6 GB, only once, several minutes).`
     }),
     validate: (a) => {
-      if (!String(a.prompt || '').trim()) throw new Error('prompt : description précise de l\'objet, en anglais (matière, couleur, style)');
+      if (!String(a.prompt || '').trim()) throw new Error('prompt: precise description of the object, in English (material, colour, style)');
       safeName(a.name, '');
       return true;
     },
@@ -1158,12 +1159,12 @@ const TOOLS = {
         const r = await TOOLS.fivem_create_prop.run({ source: m.path, name: a.name, height, collision: a.collision || 'mesh' }, ctx);
         return {
           ...r,
-          output: `MODÈLE 3D GÉNÉRÉ PAR IA (Hunyuan3D-2 : ${m.info}). Image de départ : ${m.image}. Modèle : ${m.path}. Hauteur : ${height} m.\n${r.output}`,
+          output: `3D MODEL GENERATED BY AI (Hunyuan3D-2: ${m.info}). Starting image: ${m.image}. Model: ${m.path}. Height: ${height} m.\n${r.output}`,
           summary: `${r.summary} (IA)`,
           model3d: m.path
         };
       }
-      stage('Moteur 3D : vérification');
+      stage('3D engine: checking');
       const p = await prereq.ensure3d(stage);
       const name = safeName(a.name, 'zox_prop_');
       const work = workDir('ia3d', name);
@@ -1172,7 +1173,7 @@ const TOOLS = {
         prompt: `${a.prompt}, the whole object seen from the front at a three-quarter angle, slightly from above, realistic materials`,
         out: path.join(work, 'concept.png'), width: 1024, height: 1024, transparent: true,
         quality: a.quality === 'qualite' ? 'qualite' : 'rapide', seed: a.seed
-      }, (s, n, what) => stage(s ? `Image du modèle : étape ${s}/${n}` : what === 'detourage' ? 'Détourage de l\'image' : 'Image du modèle'), ctx.signal);
+      }, (s, n, what) => stage(s ? `Model image: step ${s}/${n}` : what === 'detourage' ? 'Cutting out the image' : 'Model image'), ctx.signal);
       // 2. reconstruction 3D (TripoSR, carte graphique si disponible)
       const ply = path.join(work, 'ia_brut.ply');
       const cfgFile = path.join(work, 'tsr.json');
@@ -1182,23 +1183,23 @@ const TOOLS = {
         await prereq.runCmd(p.py, [path.join(pyDir(), 'triposr_run.py'), cfgFile], {
           env: { HF_HOME: p.hf }, timeoutMs: 45 * 60_000, signal: ctx.signal,
           onLine: (l) => {
-            if (l.startsWith('ETAPE ')) stage(`Modèle 3D : ${l.slice(6)}`);
+            if (l.startsWith('STEP ')) stage(`3D model: ${l.slice(6)}`);
             else if (l.startsWith('RESULT ')) { try { res = JSON.parse(l.slice(7)); } catch { /* */ } }
           }
         });
       } catch (e) { throw new Error(res && res.error ? `TripoSR : ${res.error}` : `TripoSR : ${e.message.split('\n').slice(-3).join(' ')}`); }
-      if (!res || !res.ok || !fs.existsSync(ply)) throw new Error(`TripoSR : ${res?.error || 'aucun maillage produit'}`);
+      if (!res || !res.ok || !fs.existsSync(ply)) throw new Error(`TripoSR : ${res?.error || 'no mesh produced'}`);
       // 3. nettoyage + orientation + échelle + texture cuite (Blender)
       const exp = expectedHeight(`${a.name} ${a.prompt}`);
       const height = Number(a.height) > 0 ? Number(a.height) : exp ? exp.typical : 1.0;
-      stage('Nettoyage du modèle et cuisson de la texture');
+      stage('Cleaning the model and baking the texture');
       const glb = path.join(work, `${name}_ia.glb`);
       await runBlender('ai3d_bake.py', { work, ply, out: glb, tex_size: 1024, faces: Number(a.faces) || 12000, height, turn: Number.isFinite(Number(a.turn)) ? Number(a.turn) : 90 }, { signal: ctx.signal, timeoutMs: 20 * 60_000 });
       // 4. props FiveM (même chaîne que les modèles fournis : .ydr + collision + .ytyp + zox_props)
       const r = await TOOLS.fivem_create_prop.run({ source: glb, name: a.name, height, collision: a.collision || 'mesh' }, ctx);
       return {
         ...r,
-        output: `MODÈLE 3D GÉNÉRÉ PAR IA (texte → image → TripoSR en ${res.seconds} s sur ${String(res.device).startsWith('cuda') ? 'la carte graphique' : 'le processeur'}, ${res.faces} faces avant réduction). Image de départ : ${img.path}. Hauteur : ${height} m.\n${r.output}\nSi l'objet est tourné du mauvais côté, refais l'appel avec turn (90 par défaut ; essaie -90, 0 ou 180). Pour plus de détails : quality "qualite".`,
+        output: `3D MODEL GENERATED BY AI (text → image → TripoSR in ${res.seconds} s on ${String(res.device).startsWith('cuda') ? 'the graphics card' : 'the processor'}, ${res.faces} faces before reduction). Starting image: ${img.path}. Height: ${height} m.\n${r.output}\nIf the object faces the wrong way, make the call again with turn (90 by default; try -90, 0 or 180). For more detail: quality "qualite".`,
         summary: `${r.summary} (IA)`
       };
     }
@@ -1206,43 +1207,43 @@ const TOOLS = {
 
   // ------------------------------------------------------------------ véhicules
   fivem_vehicle_analyze: {
-    kind: 'read', label: 'Analyse véhicule', readPaths: ['source'],
+    kind: 'read', label: 'Vehicle analysis', readPaths: ['source'],
     describe: (a) => path.basename(String(a.source || '')),
     async run(a) {
       const r = await require('./vehicles').analyze(a.source);
       const TYPE = {
-        dlc: 'DLC solo (dlc.rpf) : add-on, conversion FiveM automatique',
+        dlc: 'Single-player DLC (dlc.rpf): add-on, automatic FiveM conversion',
         addon: 'add-on (vehicles.meta fourni)',
-        fivem: 'ressource FiveM déjà prête',
-        replace: 'REMPLACEMENT d\'un véhicule du jeu (pas de vehicles.meta) : il écraserait le modèle d\'origine pour tout le monde',
-        inconnu: 'aucun véhicule reconnu'
+        fivem: 'FiveM resource already ready',
+        replace: 'REPLACES a game vehicle (no vehicles.meta): it would overwrite the original model for everyone',
+        inconnu: 'no vehicle recognised'
       };
       const lines = [
         `Source : ${a.source} (${r.sizeMb} Mo)`,
         `Type : ${TYPE[r.type]}`,
-        `Véhicules : ${r.vehicles.map((v) => `${v.model}${v.kind ? ` [${v.kind.toUpperCase()}]` : ''}${v.label ? ` « ${v.label} »` : ''}${v.make ? ` (marque ${v.make})` : ''}`).join(' ; ') || 'aucun'}`,
-        `Fichiers streamés : ${r.stream} (dont ${r.mods} pièces de tuning) · son moteur : ${r.audio.length ? 'oui' : 'non'} · kits : ${r.kits.join(', ') || 'aucun'}`,
+        `Vehicles: ${r.vehicles.map((v) => `${v.model}${v.kind ? ` [${v.kind.toUpperCase()}]` : ''}${v.label ? ` « ${v.label} »` : ''}${v.make ? ` (brand ${v.make})` : ''}`).join(' ; ') || 'none'}`,
+        `Streamed files: ${r.stream} (including ${r.mods} tuning parts) · engine sound: ${r.audio.length ? 'oui' : 'non'} · kits: ${r.kits.join(', ') || 'none'}`,
         r.brands.length
-          ? `VRAIES MARQUES TROUVÉES : ${r.brands.slice(0, 12).map((b) => `« ${b.text} » (${b.where}${b.gta ? ` → ${b.gta}` : ''})`).join(' ; ')}${r.logoTextures.length ? ` · textures de logos : ${r.logoTextures.slice(0, 8).map((t) => `${t.texture} (${t.ytd})`).join(', ')}` : ''}`
-          : 'Marques réelles : aucune trouvée (noms, marque, textures).',
-        r.notes.length ? `Remarques : ${r.notes.join(' ; ')}` : ''
+          ? `REAL BRANDS FOUND: ${r.brands.slice(0, 12).map((b) => `« ${b.text} » (${b.where}${b.gta ? ` → ${b.gta}` : ''})`).join(' ; ')}${r.logoTextures.length ? ` · logo textures: ${r.logoTextures.slice(0, 8).map((t) => `${t.texture} (${t.ytd})`).join(', ')}` : ''}`
+          : 'Real brands: none found (names, brand, textures).',
+        r.notes.length ? `Notes: ${r.notes.join(' ; ')}` : ''
       ].filter(Boolean);
       const ask = [];
-      if (r.type === 'replace') ask.push(`C'est un REMPLACEMENT de « ${r.replaced.join(', ')} » : DEMANDE à l'utilisateur s'il veut le convertir en ADD-ON (nouveau nom de spawn, ex. ${r.replaced[0]}z — le véhicule d'origine reste dans le jeu) ou l'installer tel quel en remplacement.`);
-      if (r.brands.length) ask.push('Des VRAIES MARQUES sont présentes : DEMANDE à l\'utilisateur s\'il faut les retirer (marque et noms remplacés par les équivalents GTA, logos effacés des textures).');
+      if (r.type === 'replace') ask.push(`It REPLACES “${r.replaced.join(', ')}”: ASK the user whether they want to convert it into an ADD-ON (new spawn name, e.g. ${r.replaced[0]}z — the original vehicle stays in the game) or install it as is, as a replacement.`);
+      if (r.brands.length) ask.push('REAL BRANDS are present: ASK the user whether to remove them (brand and names replaced by the GTA equivalents, logos erased from the textures).');
       lines.push(ask.length
-        ? 'Lance MAINTENANT fivem_vehicle_import {source} : l\'APPLICATION pose elle-même ces questions à l\'utilisateur avec des boutons (ne les pose pas toi-même, ne passe pas remove_brands / as_replace).'
+        ? 'Start fivem_vehicle_import {source} NOW: the APP itself asks the user these questions with buttons (don\'t ask them yourself, don\'t pass remove_brands / as_replace).'
         : 'Lance directement fivem_vehicle_import {source}.');
-      return { output: lines.join('\n'), summary: `${r.type} · ${r.vehicles.length} véhicule(s)${r.brands.length ? ' · marques réelles' : ''}`, gallery: r.gallery || [] };
+      return { output: lines.join('\n'), summary: `${r.type} · ${r.vehicles.length} vehicle(s)${r.brands.length ? ' · real brands' : ''}`, gallery: r.gallery || [] };
     }
   },
 
   fivem_vehicle_import: {
-    kind: 'write', label: 'Import véhicule', readPaths: ['source'], final: true,
+    kind: 'write', label: 'Vehicle import', readPaths: ['source'], final: true,
     describe: (a) => `${path.basename(String(a.source || ''))} → zox_vehicules`,
-    preview: (a) => ({ title: 'Importer un véhicule', body: `${a.source}\n→ ${path.join(zoxDir(), 'zox_vehicules')}\n${a.as_replace ? 'Installé en REMPLACEMENT (écrase le modèle du jeu)' : 'Installé en add-on'}${a.remove_brands ? ' · marques réelles retirées' : ''}\nfxmanifest + server.cfg (ensure zox_vehicules)` }),
+    preview: (a) => ({ title: 'Import a vehicle', body: `${a.source}\n→ ${path.join(zoxDir(), 'zox_vehicules')}\n${a.as_replace ? 'Installed as a REPLACEMENT (overwrites the game\'s model)' : 'Installed as an add-on'}${a.remove_brands ? ' · real brands removed' : ''}\nfxmanifest + server.cfg (ensure zox_vehicules)` }),
     validate: (a) => {
-      if (!a.source || !fs.existsSync(String(a.source))) throw new Error(`Source introuvable : ${a.source}`);
+      if (!a.source || !fs.existsSync(String(a.source))) throw new Error(`Source not found: ${a.source}`);
       return true;
     },
     async run(a, ctx) {
@@ -1270,14 +1271,14 @@ const TOOLS = {
         a.as_replace = an.type === 'replace' ? !!prev.as_replace : false;
         a.remove_brands = an.brands.length ? !!prev.remove_brands : false;
         a.names = { ...(prev.names || {}), ...(a.names || {}) };
-        ctx.emit?.({ type: 'stage', stage: 'vehicle', label: 'Réimport : réponses précédentes reprises' });
+        ctx.emit?.({ type: 'stage', stage: 'vehicle', label: 'Re-import: previous answers reused' });
       } else if (an.type !== 'replace') a.as_replace = false; // paramètre absurde du modèle : ignoré
       else {
         const suggested = Object.values(a.names || {})[0] || `${an.replaced[0]}z`.slice(0, 11);
         const convert = await ask(
-          `« ${an.replaced.join(', ')} » est un REMPLACEMENT`,
-          `Ce mod écrase le véhicule « ${an.replaced.join(', ')} » du jeu pour tout le monde.\nLe convertir en add-on ? Il aura son propre nom de spawn (${suggested}) et le véhicule d'origine reste dans le jeu.`,
-          `Convertir en add-on (${suggested})`, 'Garder en remplacement'
+          `“${an.replaced.join(', ')}” is a REPLACEMENT`,
+          `This mod overwrites the game's “${an.replaced.join(', ')}” vehicle for everyone.\nConvert it into an add-on? It will have its own spawn name (${suggested}) and the original vehicle stays in the game.`,
+          `Convert to add-on (${suggested})`, 'Keep as a replacement'
         );
         a.as_replace = !convert;
         if (convert) a.names = { [an.replaced[0]]: suggested };
@@ -1286,9 +1287,9 @@ const TOOLS = {
         const list = [...new Set(an.brands.map((b) => `${b.brand.toUpperCase()}${b.gta ? ` → ${b.gta}` : ''}`))].slice(0, 6).join(', ');
         const where = [...new Set(an.brands.map((b) => b.where.replace(/ \S+\.ytd$/, '')))].slice(0, 5).join(', ');
         a.remove_brands = await ask(
-          'Vraies marques trouvées',
-          `${list}\nPrésentes dans : ${where}${an.logoTextures.length ? ` (${an.logoTextures.length} texture(s) de logo)` : ''}.\nLes retirer ? Marque et noms remplacés par les équivalents GTA ; les textures de logos (vérifiées une à une) sont remplacées par des textures neutres, le modèle 3D n'est pas touché. Originaux et rapport sauvegardés.`,
-          'Retirer les marques', 'Garder les marques'
+          'Real brands found',
+          `${list}\nPresent in: ${where}${an.logoTextures.length ? ` (${an.logoTextures.length} logo texture(s))` : ''}.\nRemove them? Brand and names replaced by the GTA equivalents; logo textures (checked one by one) are replaced by neutral textures, the 3D model isn't touched. Originals and report saved.`,
+          'Remove the brands', 'Keep the brands'
         );
       } else a.remove_brands = false;
       // nom de spawn qui contient une marque (bmw4mw, audirs6…) : l'utilisateur choisit le nouveau nom (proposition : bm4mw)
@@ -1299,16 +1300,16 @@ const TOOLS = {
           if (!b) continue;
           const answer = await ctx.confirm({
             kind: 'question', tool: 'fivem_vehicle_import', level: 'question', input: b.suggest,
-            title: `Le nom « ${v.model} » contient la marque ${b.brand.toUpperCase()}`,
-            body: 'Nouveau nom de spawn (lettres et chiffres, 11 caractères max) :',
-            yes: 'Renommer', no: 'Garder ce nom'
+            title: `The name “${v.model}” contains the brand ${b.brand.toUpperCase()}`,
+            body: 'New spawn name (letters and digits, 11 characters max):',
+            yes: 'Rename', no: 'Keep this name'
           });
           const clean = typeof answer === 'string' ? answer.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 11) : '';
           if (clean && clean !== v.model && /^[a-z]/.test(clean)) a.names[v.model] = clean;
         }
       }
       memo.set({ as_replace: !!a.as_replace, remove_brands: !!a.remove_brands, names: a.names || {} });
-      ctx.emit?.({ type: 'stage', stage: 'vehicle', label: 'Conversion du véhicule' });
+      ctx.emit?.({ type: 'stage', stage: 'vehicle', label: 'Converting the vehicle' });
       // vision : les logos sont cherchés dans chaque texture (même au nom générique) et effacés
       const see = (file, prompt) => require('../vision').askJson(file, prompt, { http: require('../ollama').http, signal: ctx.signal });
       const onProgress = (label) => ctx.emit?.({ type: 'stage', stage: 'vehicle', label });
@@ -1327,13 +1328,13 @@ const TOOLS = {
         // marques réelles : textures du .ytd, des .yft / _hi.yft (textures intégrées), flancs de pneus, compteurs, atlas…
         try {
           const d = await require('./debadge').run([{ name: r.pack, streamDir: path.join(resDir, 'stream', r.pack), resDir: path.join(resDir, 'vehicules', r.pack) }], { base: base(), see, apply: true, onProgress, signal: ctx.signal });
-          const done = d.report.filter((x) => /remplacé|zone peinte/.test(x.action));
+          const done = d.report.filter((x) => /replaced|area painted/.test(x.action));
           r.cleared = [...new Set(done.map((x) => `${x.file} → ${x.texture}`))];
           r.logoBackup = d.backupRoot;
-          if (d.risks.length || d.encrypted.length) r.moved = [...(r.moved || []), `RISQUES (à voir avec l'utilisateur, non réglés) : ${[...d.risks, ...d.encrypted.map((x) => `${x} chiffré`)].join(' ; ')}`];
-          const todo = d.report.filter((x) => /à vérifier|à faire|erreur|annulé/.test(x.action));
-          if (todo.length) r.moved = [...(r.moved || []), `marques à reprendre : ${todo.slice(0, 10).map((x) => `${x.texture} (${x.detail})`).join(' ; ')}`];
-        } catch (e) { if (e.name === 'AbortError') throw e; log.warn(`Retrait des marques : ${e.message}`); }
+          if (d.risks.length || d.encrypted.length) r.moved = [...(r.moved || []), `RISKS (to go over with the user, not fixed): ${[...d.risks, ...d.encrypted.map((x) => `${x} encrypted`)].join(' ; ')}`];
+          const todo = d.report.filter((x) => /to check|to do|error|cancelled/.test(x.action));
+          if (todo.length) r.moved = [...(r.moved || []), `brands to redo: ${todo.slice(0, 10).map((x) => `${x.texture} (${x.detail})`).join(' ; ')}`];
+        } catch (e) { if (e.name === 'AbortError') throw e; log.warn(`Brand removal: ${e.message}`); }
       }
       // manifest du pack (globs) + lignes audio de ce véhicule
       const manifest = path.join(resDir, 'fxmanifest.lua');
@@ -1345,56 +1346,56 @@ const TOOLS = {
       try { added = await ensureInCfg(ctx, 'zox_vehicules', 'zox_vehicleshop'); } catch (e) { log.warn(`server.cfg : ${e.message}`); }
       // contrôle final : chaque modèle déclaré a son .yft (réparé automatiquement si le mod est livré incohérent)
       const audit = V.auditPack(resDir, r.pack);
-      if (audit.fixed.length) r.moved = [...(r.moved || []), ...audit.fixed.map((f) => `noms corrigés : ${f}`)];
-      if (where.merged.length) r.moved = [...(r.moved || []), `doublons de zox_vehicules regroupés : ${where.merged.join(', ')}`];
-      const broken = audit.missing.length ? ` ATTENTION : modèle(s) sans fichier 3D, ne spawneront pas : ${audit.missing.join(', ')}.` : '';
+      if (audit.fixed.length) r.moved = [...(r.moved || []), ...audit.fixed.map((f) => `names fixed: ${f}`)];
+      if (where.merged.length) r.moved = [...(r.moved || []), `zox_vehicules duplicates merged: ${where.merged.join(', ')}`];
+      const broken = audit.missing.length ? ` WARNING: model(s) with no 3D file, they won't spawn: ${audit.missing.join(', ')}.` : '';
       const spawn = r.vehicles.map((v) => v.model).join(', ');
       return {
-        output: `Véhicule(s) importé(s) dans ${r.dir} : ${r.vehicles.map((v) => `${v.model} « ${v.label} »`).join(' ; ')}. ${r.written.length} fichiers (stream, data, son).${r.cleared.length ? ` Logos de marques retirés (textures remplacées, modèle 3D intact) : ${r.cleared.join(', ')}.` : ''}${r.logoBackup ? ` Originaux + rapport.csv : ${r.logoBackup}. Après le redémarrage, vider le cache FiveM du client (FiveM Application Data\\data\\cache) pour voir le changement.` : ''}${r.shrunk?.length ? ` Textures trop lourdes allégées pour FiveM : ${r.shrunk.join(' ; ')}.` : ''}${r.moved?.length ? ` Ancien import en doublon mis de côté : ${r.moved.join(' ; ')}.` : ''}${a.remove_brands ? ' Marques réelles remplacées par les équivalents GTA.' : ''}${added ? ' Ajouté au server.cfg (ensure zox_vehicules).' : ''} Pour tester : redémarre le serveur (ou « refresh » puis « ensure zox_vehicules »), puis en jeu fais apparaître : ${spawn}. Pour le vendre : ajoute-le au catalogue de zox_vehicleshop (F9 > Concessions).${broken} Réponds en 3-4 lignes simples (noms de spawn, redémarrage, concession), sans <tool>.`,
-        summary: `${r.vehicles.length} véhicule(s) · ${r.written.length} fichiers`,
-        done: `C'est installé : ${r.vehicles.map((v) => `**${v.label || v.model}** (spawn : \`${v.model}\`)`).join(', ')} dans **zox_vehicules**${r.cleared.length ? `, logos effacés (${r.cleared.length})` : ''}.${r.moved?.length ? `\n\nAncien import en doublon mis de côté : ${r.moved.join(' ; ')}.` : ''}${r.shrunk?.length ? `\n\nTextures trop lourdes pour FiveM allégées : ${r.shrunk.join(' ; ')}.` : ''}\n\nRedémarre le serveur (ou \`refresh\` puis \`ensure zox_vehicules\`) pour l'avoir en jeu, puis ajoute-le à la concession dans F9 > Concessions.`,
+        output: `Vehicle(s) imported into ${r.dir}: ${r.vehicles.map((v) => `${v.model} « ${v.label} »`).join(' ; ')}. ${r.written.length} files (stream, data, sound).${r.cleared.length ? ` Brand logos removed (textures replaced, 3D model intact): ${r.cleared.join(', ')}.` : ''}${r.logoBackup ? ` Originals + rapport.csv: ${r.logoBackup}. After the restart, clear the client's FiveM cache (FiveM Application Data\\data\\cache) to see the change.` : ''}${r.shrunk?.length ? ` Textures too heavy for FiveM lightened: ${r.shrunk.join(' ; ')}.` : ''}${r.moved?.length ? ` Old duplicate import set aside: ${r.moved.join(' ; ')}.` : ''}${a.remove_brands ? ' Real brands replaced by the GTA equivalents.' : ''}${added ? ' Added to server.cfg (ensure zox_vehicules).' : ''} To test: restart the server (or “refresh” then “ensure zox_vehicules”), then spawn in game: ${spawn}. To sell it: add it to the zox_vehicleshop catalogue (F9 > Dealerships).${broken} Answer in 3-4 simple lines (spawn names, restart, dealership), without <tool>.`,
+        summary: `${r.vehicles.length} vehicle(s) · ${r.written.length} files`,
+        done: `It's installed: ${r.vehicles.map((v) => `**${v.label || v.model}** (spawn : \`${v.model}\`)`).join(', ')} in **zox_vehicules**${r.cleared.length ? `, logos erased (${r.cleared.length})` : ''}.${r.moved?.length ? `\n\nOld duplicate import set aside: ${r.moved.join(' ; ')}.` : ''}${r.shrunk?.length ? `\n\nTextures too heavy for FiveM lightened: ${r.shrunk.join(' ; ')}.` : ''}\n\nRestart the server (or \`refresh\` then \`ensure zox_vehicules\`) to get it in game, then add it to the dealership in F9 > Dealerships.`,
         changed: changed.slice(0, 40)
       };
     }
   },
 
   fivem_vehicle_debadge: {
-    kind: 'write', label: 'Retrait des marques',
-    describe: (a) => `véhicules : ${a.vehicle || 'tous'}`,
-    preview: (a) => ({ title: 'Retirer les marques réelles des véhicules', body: `Véhicule(s) : ${a.vehicle || 'tous'}\nCodeWalker (gen9) + vision : logos, flancs de pneus, compteurs, étriers, jantes…\nTravail sur des copies locales ; originaux sauvegardés dans _backups ; rapport.csv.\n${a.appliquer === false ? 'Analyse seulement (rien n\'est remplacé).' : 'Les fichiers modifiés remplacent ceux de stream/.'}` }),
+    kind: 'write', label: 'Brand removal',
+    describe: (a) => `vehicles: ${a.vehicle || 'tous'}`,
+    preview: (a) => ({ title: 'Remove real brands from vehicles', body: `Vehicle(s): ${a.vehicle || 'tous'}\nCodeWalker (gen9) + vision: logos, tyre sidewalls, gauges, calipers, rims…\nWorks on local copies; originals backed up in _backups; rapport.csv.\n${a.appliquer === false ? 'Analysis only (nothing is replaced).' : 'The changed files replace those in stream/.'}` }),
     async run(a, ctx) {
       const D = require('./debadge');
       const list = debadgeTargets();
       const want = String(a.vehicle || a.vehicule || 'tous').toLowerCase();
       const pick = /^(tous|all|\*|)$/.test(want) ? list : list.filter((v) => v.name.toLowerCase() === want || v.name.toLowerCase().includes(want));
-      if (!pick.length) throw new Error(`Aucun véhicule « ${want} ». Véhicules trouvés : ${list.map((v) => v.name).join(', ')}`);
+      if (!pick.length) throw new Error(`No vehicle “${want}”. Vehicles found: ${list.map((v) => v.name).join(', ')}`);
       const see = (file, prompt) => require('../vision').askJson(file, prompt, { http: require('../ollama').http, signal: ctx.signal });
       const onProgress = (label) => ctx.emit?.({ type: 'stage', stage: 'vehicle', label });
       const r = await D.run(pick, { base: base(), see, apply: a.appliquer !== false && a.apply !== false, onProgress, signal: ctx.signal });
       const rows = r.report;
-      const done = rows.filter((x) => /remplacé|zone peinte/.test(x.action));
-      const todo = rows.filter((x) => /à vérifier|à faire|erreur|annulé/.test(x.action));
+      const done = rows.filter((x) => /replaced|area painted/.test(x.action));
+      const todo = rows.filter((x) => /to check|to do|error|cancelled/.test(x.action));
       const lines = [
-        `${pick.length} véhicule(s) traité(s) avec CodeWalker (${r.codewalker})${r.python ? '' : ' — Python + Pillow absent : les zones d\'atlas ne sont pas peintes'}.`,
-        `${done.length} texture(s) traitée(s) : ${[...new Set(done.map((x) => `${x.vehicle}/${x.texture}`))].slice(0, 40).join(', ') || 'aucune'}.`,
-        todo.length ? `À reprendre : ${todo.slice(0, 15).map((x) => `${x.vehicle}/${x.file} ${x.texture} (${x.action} : ${x.detail})`).join(' ; ')}.` : '',
-        r.encrypted.length ? `Fichiers CHIFFRÉS (impossibles à modifier, marques non vérifiables) : ${r.encrypted.join(', ')}.` : '',
-        r.backupRoot ? `Originaux + rapport.csv${r.risks.length ? ' + risques.txt' : ''} : ${r.backupRoot}.` : 'Analyse seulement : rien n\'a été modifié.',
-        r.risks.length ? `RISQUES À SIGNALER (ne pas les régler sans l'utilisateur) : ${r.risks.slice(0, 25).join(' ; ')}.` : '',
-        'Ensuite : redémarrer le serveur, vider le cache FiveM du client, vérifier en jeu (extérieur, roues, intérieur, compteur, moteur). Retirer les logos ne rend pas un véhicule sous licence sans risque : le plus sûr reste des véhicules façon GTA.'
+        `${pick.length} vehicle(s) processed with CodeWalker (${r.codewalker})${r.python ? '' : ' — Python + Pillow missing: atlas areas aren\'t painted'}.`,
+        `${done.length} texture(s) processed: ${[...new Set(done.map((x) => `${x.vehicle}/${x.texture}`))].slice(0, 40).join(', ') || 'none'}.`,
+        todo.length ? `To redo: ${todo.slice(0, 15).map((x) => `${x.vehicle}/${x.file} ${x.texture} (${x.action} : ${x.detail})`).join(' ; ')}.` : '',
+        r.encrypted.length ? `ENCRYPTED files (can't be changed, brands can't be checked): ${r.encrypted.join(', ')}.` : '',
+        r.backupRoot ? `Originals + rapport.csv${r.risks.length ? ' + risques.txt' : ''}: ${r.backupRoot}.` : 'Analysis only: nothing was changed.',
+        r.risks.length ? `RISKS TO FLAG (don't fix them without the user): ${r.risks.slice(0, 25).join(' ; ')}.` : '',
+        'Then: restart the server, clear the client\'s FiveM cache, check in game (outside, wheels, inside, gauges, engine). Removing logos doesn\'t make a licensed vehicle risk-free: the safest is still GTA-style vehicles.'
       ].filter(Boolean);
-      return { output: `${lines.join('\n')}\nRésume en quelques lignes pour l'utilisateur, en signalant clairement les risques restants.`, summary: `${done.length} texture(s) · ${pick.length} véhicule(s)`, changed: r.changed.slice(0, 40) };
+      return { output: `${lines.join('\n')}\nSum up in a few lines for the user, clearly flagging the remaining risks.`, summary: `${done.length} texture(s) · ${pick.length} vehicle(s)`, changed: r.changed.slice(0, 40) };
     }
   },
 
   fivem_vehicle_check: {
-    kind: 'write', label: 'Diagnostic véhicules',
+    kind: 'write', label: 'Vehicle diagnosis',
     describe: () => 'zox_vehicules',
-    preview: () => ({ title: 'Diagnostiquer les véhicules', body: 'Vérifie zox_vehicules : doublons de la ressource (regroupés), modèles sans fichier 3D (renommés si possible), server.cfg. Rien n\'est supprimé : les doublons vont dans _sauvegardes.' }),
+    preview: () => ({ title: 'Diagnose the vehicles', body: 'Checks zox_vehicules: duplicate resources (merged), models with no 3D file (renamed if possible), server.cfg. Nothing is deleted: duplicates go to _sauvegardes.' }),
     async run(a, ctx) {
       const V = require('./vehicles');
       const where = vehicleResDir();
-      if (!fs.existsSync(where.dir)) throw new Error('Aucune ressource zox_vehicules : importe d\'abord un véhicule (fivem_vehicle_import).');
+      if (!fs.existsSync(where.dir)) throw new Error('No zox_vehicules resource: import a vehicle first (fivem_vehicle_import).');
       const rows = V.auditAll(where.dir);
       let cfgOk = false;
       try { cfgOk = /^\s*(ensure|start)\s+zox_vehicules\b/m.test(fs.readFileSync(path.join(base(), 'server.cfg'), 'utf8')); } catch { /* */ }
@@ -1403,16 +1404,16 @@ const TOOLS = {
       const spawn = ok.flatMap((r) => r.models);
       const problems = rows.filter((r) => r.missing.length || r.note);
       const lines = [
-        `Ressource : ${where.dir}`,
-        where.merged.length ? `Doublons de zox_vehicules trouvés et regroupés (FiveM n'en chargeait qu'un, d'où les véhicules qui ne spawnaient pas) : ${where.merged.join(', ')}` : 'Pas de doublon de la ressource.',
-        `server.cfg : ${cfgOk ? 'ensure zox_vehicules présent' : 'ensure zox_vehicules ABSENT'}`,
-        ...rows.filter((r) => r.fixed.length).map((r) => `Réparé ${r.pack} : ${r.fixed.join(' ; ')}`),
-        `Noms de spawn qui marchent (${spawn.length}) : ${spawn.join(', ') || 'aucun'}`,
-        ...problems.map((r) => `Problème ${r.pack} : ${r.note || `modèle(s) sans fichier 3D : ${r.missing.join(', ')}${r.orphans.length ? ` (fichiers présents : ${r.orphans.join(', ')})` : ''}`}`),
-        'Ensuite : redémarre le serveur (ou « refresh » puis « restart zox_vehicules ») et reconnecte-toi pour recharger les véhicules.'
+        `Resource: ${where.dir}`,
+        where.merged.length ? `zox_vehicules duplicates found and merged (FiveM only loaded one, hence the vehicles that didn't spawn): ${where.merged.join(', ')}` : 'No duplicate resource.',
+        `server.cfg : ${cfgOk ? 'ensure zox_vehicules present' : 'ensure zox_vehicules MISSING'}`,
+        ...rows.filter((r) => r.fixed.length).map((r) => `Repaired ${r.pack}: ${r.fixed.join(' ; ')}`),
+        `Working spawn names (${spawn.length}): ${spawn.join(', ') || 'none'}`,
+        ...problems.map((r) => `Problem ${r.pack}: ${r.note || `model(s) with no 3D file: ${r.missing.join(', ')}${r.orphans.length ? ` (files present: ${r.orphans.join(', ')})` : ''}`}`),
+        'Then: restart the server (or “refresh” then “restart zox_vehicules”) and reconnect to reload the vehicles.'
       ];
       const changed = where.merged.length || rows.some((r) => r.fixed.length);
-      return { output: `${lines.join('\n')}\nRéponds en quelques lignes : ce qui a été réparé, la liste des noms de spawn, et le redémarrage.`, summary: `${spawn.length} véhicule(s) OK${problems.length ? ` · ${problems.length} problème(s)` : ''}${changed ? ' · réparé' : ''}`, changed: changed ? [where.dir] : [] };
+      return { output: `${lines.join('\n')}\nAnswer in a few lines: what was repaired, the list of spawn names, and the restart.`, summary: `${spawn.length} vehicle(s) OK${problems.length ? ` · ${problems.length} problem(s)` : ''}${changed ? ' · repaired' : ''}`, changed: changed ? [where.dir] : [] };
     }
   },
 
@@ -1421,7 +1422,7 @@ const TOOLS = {
     describe: (a) => a.name,
     async run(a, ctx) {
       const name = String(a.name || '').trim().replace(/\.(ydr|ytyp)$/i, '');
-      if (!name) throw new Error('name : nom du modèle (ex. zox_prop_untitledprop)');
+      if (!name) throw new Error('name: model name (e.g. zox_prop_untitledprop)');
       // cherche le .ydr dans les ressources ZOX
       let dir = null;
       const stack = [zoxDir()];
@@ -1434,31 +1435,31 @@ const TOOLS = {
           else if (e.isFile() && e.name.toLowerCase() === `${name.toLowerCase()}.ydr`) { dir = d; break; }
         }
       }
-      if (!dir) throw new Error(`${name}.ydr introuvable dans ${zoxDir()} (vérifie le nom exact dans l'éditeur).`);
+      if (!dir) throw new Error(`${name}.ydr not found in ${zoxDir()} (check the exact name in the editor).`);
       const work = workDir('check', name);
       const png = path.join(work, 'diagnostic.png');
       const r = await runBlender('prop_check.py', { work, dir, name, out_png: png }, { signal: ctx.signal, timeoutMs: 4 * 60_000 });
       // vérifications côté ressource
       const issues = [...r.issues];
       const ytyp = path.join(dir, `${name}.ytyp`);
-      if (!fs.existsSync(ytyp)) issues.push(`${name}.ytyp absent : le jeu ne connaît pas le modèle.`);
+      if (!fs.existsSync(ytyp)) issues.push(`${name}.ytyp missing: the game doesn't know the model.`);
       const res = path.dirname(dir).endsWith('stream') ? path.dirname(path.dirname(dir)) : path.dirname(dir);
       const manifest = path.join(res, 'fxmanifest.lua');
-      if (fs.existsSync(manifest) && !fs.readFileSync(manifest, 'utf8').includes(`${name}.ytyp`)) issues.push(`fxmanifest.lua de ${path.basename(res)} ne déclare pas data_file 'DLC_ITYP_REQUEST' 'stream/${name}.ytyp'.`);
+      if (fs.existsSync(manifest) && !fs.readFileSync(manifest, 'utf8').includes(`${name}.ytyp`)) issues.push(`${path.basename(res)}'s fxmanifest.lua doesn't declare data_file 'DLC_ITYP_REQUEST' 'stream/${name}.ytyp'.`);
       try {
-        if (!new RegExp(`^\\s*ensure\\s+${path.basename(res)}\\b`, 'm').test(fs.readFileSync(serverCfg(), 'utf8'))) issues.push(`server.cfg ne démarre pas ${path.basename(res)} (ensure manquant).`);
+        if (!new RegExp(`^\\s*ensure\\s+${path.basename(res)}\\b`, 'm').test(fs.readFileSync(serverCfg(), 'utf8'))) issues.push(`server.cfg doesn't start ${path.basename(res)} (ensure missing).`);
       } catch { /* pas de server.cfg */ }
       let image = null;
       try { image = 'data:image/png;base64,' + fs.readFileSync(png).toString('base64'); } catch { /* pas d'aperçu */ }
       return {
         output: [
-          `Diagnostic de ${name} (${dir}) :`,
-          `taille réelle du maillage ${r.size.join(' x ')} m, ${r.verts} sommets, ${r.faces} faces, ${Math.round(r.inward * 100)} % de faces orientées vers l'intérieur, collision : ${r.bounds ? 'oui' : 'non'}.`,
-          `Matériaux : ${r.materials.join(' ; ') || 'aucun'}.`,
-          issues.length ? `PROBLÈMES TROUVÉS :\n- ${issues.join('\n- ')}` : 'Aucun problème détecté dans le fichier : vérifier le redémarrage du serveur et les erreurs de la console F8.',
-          'Un rendu du modèle est affiché à l\'utilisateur.'
+          `Diagnosis of ${name} (${dir}):`,
+          `real mesh size ${r.size.join(' x ')} m, ${r.verts} vertices, ${r.faces} faces, ${Math.round(r.inward * 100)} % of faces pointing inwards, collision: ${r.bounds ? 'oui' : 'non'}.`,
+          `Materials: ${r.materials.join(' ; ') || 'none'}.`,
+          issues.length ? `PROBLEMS FOUND:\n- ${issues.join('\n- ')}` : 'No problem found in the file: check the server restart and the errors in the F8 console.',
+          'A render of the model is shown to the user.'
         ].join('\n'),
-        summary: issues.length ? `${issues.length} problème(s)` : 'aucun problème',
+        summary: issues.length ? `${issues.length} problem(s)` : 'no problems',
         image
       };
     }
@@ -1471,14 +1472,14 @@ const TOOLS = {
     final: (a, ctx) => !/\.(skp|obj|fbx|glb|gltf)\b|mes (props|mod[eè]les)|mapping|\bouvr(ir|e le|e la|e un|e une)\b|ouverture dans/i.test(ctx?.request || ''),
     describe: (a) => `${a.label || a.id} (${a.type || 'appartement'} ${a.width}x${a.depth})`,
     preview: (a) => ({
-      title: `Créer le shell ${a.label || a.id}`,
-      body: `Type : ${a.type || 'appartement'} · ${a.width} x ${a.depth} x ${a.height || 3.2} m · ${(a.partitions || []).length} cloison(s)\nPlacement : ${a.placement === 'world' ? 'dans le monde (entrée à pied)' : 'sous la map, accès par TP'}\nEntrée (monde) : ${a.entry ? `${a.entry.x}, ${a.entry.y}, ${a.entry.z} (cap ${a.entry.heading || 0})` : '?'}\n→ zox_shells/stream/zox_shell_${safeName(a.id, '')}.ydr/.ytyp/_col.ybn + config_custom.lua + fxmanifest`
+      title: `Create the shell ${a.label || a.id}`,
+      body: `Type: ${a.type || 'appartement'} · ${a.width} x ${a.depth} x ${a.height || 3.2} m · ${(a.partitions || []).length} partition(s)\nPlacement: ${a.placement === 'world' ? 'in the world (walk-in entrance)' : 'under the map, reached by teleport'}\nEntrance (world): ${a.entry ? `${a.entry.x}, ${a.entry.y}, ${a.entry.z} (cap ${a.entry.heading || 0})` : '?'}\n→ zox_shells/stream/zox_shell_${safeName(a.id, '')}.ydr/.ytyp/_col.ybn + config_custom.lua + fxmanifest`
     }),
     validate: (a) => {
       for (const k of Object.keys(a)) if (k !== k.trim() && a[k.trim()] === undefined) { a[k.trim()] = a[k]; delete a[k]; }   // " depth" → depth
       safeName(a.id, '');
-      for (const k of ['width', 'depth']) if (!(Number(a[k]) >= 3 && Number(a[k]) <= 80)) throw new Error(`${k} : entre 3 et 80 m`);
-      if (a.height && !(Number(a.height) >= 2.4 && Number(a.height) <= 20)) throw new Error('height : entre 2.4 et 20 m');
+      for (const k of ['width', 'depth']) if (!(Number(a[k]) >= 3 && Number(a[k]) <= 80)) throw new Error(`${k}: between 3 and 80 m`);
+      if (a.height && !(Number(a.height) >= 2.4 && Number(a.height) <= 20)) throw new Error('height: between 2.4 and 20 m');
       // INTÉRIEUR SEUL par défaut (accès /shell, logements) : un point d'entrée dans le monde n'est créé que si
       // l'utilisateur le demande explicitement (sinon une devanture apparaît n'importe où dans la ville)
       const e = a.entry;
@@ -1497,7 +1498,7 @@ const TOOLS = {
       // PLAN AUTOMATIQUE : pièces, mezzanine, escalier, baies, éléments fixes + mobilier en props natifs,
       // déduits de la demande (le modèle n'invente aucune coordonnée)
       const want = shellplan.detect(`${ctx?.request || ''}\n${a.program || ''}\n${a.label || ''}`, a.type);
-      const plan = a.layout === 'vide' ? null : shellplan.plan(want, { W, D, H, doorX: a.door_x });
+      const plan = a.layout === 'empty' ? null : shellplan.plan(want, { W, D, H, doorX: a.door_x });
       if (plan) { W = plan.W; D = plan.D; H = plan.H; doorX = plan.doorX; }
       const work = workDir('shell', id);
       const preview = path.join(work, 'apercu.png');
@@ -1521,16 +1522,16 @@ const TOOLS = {
       try { if (r.preview) image = 'data:image/png;base64,' + fs.readFileSync(r.preview).toString('base64'); } catch { /* pas d'aperçu */ }
       const rep = plan ? shellplan.report(want, plan) : null;
       const contenu = rep ? [
-        `\nCONTENU CONSTRUIT (structure + éléments fixes dans le modèle, mobilier = ${plan.props.length} props GTA natifs avec collisions, posés par zox_shells) :`,
+        `\nBUILT CONTENT (structure + fixed elements in the model, furniture = ${plan.props.length} native GTA props with collisions, placed by zox_shells):`,
         ...rep.lines,
-        plan.notes.length ? `Ajustements automatiques : ${plan.notes.join(' ; ')}.` : '',
-        `Vérification demande → shell : ${rep.check.join(' · ')}`,
-        rep.missing.length ? `NON CONSTRUIT (dis-le clairement à l'utilisateur, ne prétends pas que c'est fait) : ${rep.missing.join(', ')}.` : 'Tout ce qui est demandé est construit.',
-        'Les meubles se retouchent en jeu : /shelldeco puis ALT sur l\'objet. Un aperçu du modèle est affiché à l\'utilisateur.'
+        plan.notes.length ? `Automatic adjustments: ${plan.notes.join(' ; ')}.` : '',
+        `Request → shell check: ${rep.check.join(' · ')}`,
+        rep.missing.length ? `NOT BUILT (tell the user clearly, don't pretend it's done): ${rep.missing.join(', ')}.` : 'Everything requested is built.',
+        'The furniture can be adjusted in game: /shelldeco then ALT on the object. A preview of the model is shown to the user.'
       ].filter(Boolean).join('\n') : '';
       return {
-        output: `Shell « ${a.label || id} » créé (${r.type}, ${W}x${D}x${H} m, ${r.partitions} cloison(s), ${r.lights} lumières, ${r.collisions || '?'} collisions). Posé ${a.placement === 'world' ? 'dans le monde' : 'sous la map'} en ${world.map((v) => v.toFixed(1)).join(', ')}. ${entry ? `Entrée : ALT/E en ${entry.x}, ${entry.y}, ${entry.z} → TP à l'intérieur ; sortie par la porte.` : 'INTÉRIEUR SEUL : aucun point d\'entrée dans le monde (accès par /shell ou par un logement) — ne parle pas de point d\'entrée extérieur.'} Config : zox_shells/config_custom.lua (Config.Shells.${id}). Redémarre le serveur (pas de ensure à chaud de zox_shells). COMMANDE EXACTE pour le visiter en jeu (staff) : /shell ${id} — donne-la telle quelle à l'utilisateur, avec ce nom exact (« ${id} »), jamais un autre nom.${contenu}`,
-        summary: plan ? `${W}x${D}x${H} m, ${plan.props.length} meubles` : `${W}x${D} m`,
+        output: `Shell “${a.label || id}” created (${r.type}, ${W}x${D}x${H} m, ${r.partitions} partition(s), ${r.lights} lights, ${r.collisions || '?'} collisions). Placed ${a.placement === 'world' ? 'in the world' : 'under the map'} at ${world.map((v) => v.toFixed(1)).join(', ')}. ${entry ? `Entrance: ALT/E at ${entry.x}, ${entry.y}, ${entry.z} → teleport inside; exit through the door.` : 'INTERIOR ONLY: no entrance point in the world (access through /shell or housing) — don\'t talk about an outside entrance point.'} Config: zox_shells/config_custom.lua (Config.Shells.${id}). Restart the server (no hot ensure of zox_shells). EXACT COMMAND to visit it in game (staff): /shell ${id} — give it to the user as is, with this exact name (“${id}”), never another name.${contenu}`,
+        summary: plan ? `${W}x${D}x${H} m, ${plan.props.length} pieces of furniture` : `${W}x${D} m`,
         changed,
         image
       };
@@ -1539,13 +1540,13 @@ const TOOLS = {
 
   // sonde : OÙ sont les murs du bâtiment (avant de placer une ouverture)
   fivem_probe_building: {
-    kind: 'read', label: 'Sonde bâtiment', readPaths: ['source_dir'],
-    describe: (a) => `${a.ydr || ''} le long de ${a.axis || 'x'} à [${a.at}]`,
+    kind: 'read', label: 'Building probe', readPaths: ['source_dir'],
+    describe: (a) => `${a.ydr || ''} along ${a.axis || 'x'} at [${a.at}]`,
     async run(a, ctx) {
-      if (/\.(skp|obj|fbx|stl|glb|gltf|ply|dae|blend)$/i.test(String(a.source_dir || a.ydr || ''))) throw new Error('Ce n\'est pas un bâtiment GTA : pour un modèle 3D (.skp, .obj, .fbx…) appelle DIRECTEMENT fivem_create_prop {source}.');
-      if (!a.source_dir || !fs.existsSync(path.join(a.source_dir, String(a.ydr || '')))) throw new Error('source_dir + ydr : modèle extrait avec CodeWalker requis');
-      if (!Array.isArray(a.entity) || a.entity.length !== 3) throw new Error('entity : position [x, y, z] de l\'entité (fichier .ymap)');
-      if (!Array.isArray(a.at) || a.at.length !== 3) throw new Error('at : point [x, y, z] (monde) par lequel passe la ligne de sonde, à hauteur de la future ouverture');
+      if (/\.(skp|obj|fbx|stl|glb|gltf|ply|dae|blend)$/i.test(String(a.source_dir || a.ydr || ''))) throw new Error('This isn\'t a GTA building: for a 3D model (.skp, .obj, .fbx…) call fivem_create_prop {source} DIRECTLY.');
+      if (!a.source_dir || !fs.existsSync(path.join(a.source_dir, String(a.ydr || '')))) throw new Error('source_dir + ydr: model extracted with CodeWalker required');
+      if (!Array.isArray(a.entity) || a.entity.length !== 3) throw new Error('entity: the entity\'s [x, y, z] position (.ymap file)');
+      if (!Array.isArray(a.at) || a.at.length !== 3) throw new Error('at: [x, y, z] point (world) the probe line goes through, at the height of the future opening');
       // façade demandée → axe et mur choisis ICI (GTA : +x = est, +y = nord) : le modèle n'a pas à raisonner l'orientation
       const FAC = { ouest: ['x', 'min'], west: ['x', 'min'], est: ['x', 'max'], east: ['x', 'max'], sud: ['y', 'min'], south: ['y', 'min'], nord: ['y', 'max'], north: ['y', 'max'] };
       const fac = FAC[String(a.facade || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')] || null;
@@ -1556,7 +1557,7 @@ const TOOLS = {
       }, { signal: ctx.signal, timeoutMs: 4 * 60_000 });
       const other = axis === 'x' ? 'y' : 'x';
       const walls = r.walls || [];
-      const list = walls.map(([s, e, n]) => `${axis} ${s}${e !== s ? ` → ${e}` : ''} (${n} sommets)`).join(' ; ');
+      const list = walls.map(([s, e, n]) => `${axis} ${s}${e !== s ? ` → ${e}` : ''} (${n} vertices)`).join(' ; ');
       // façade donnée : mur extérieur de ce côté (le premier / dernier rencontré) et ouverture prête à l'emploi
       let ready = '';
       if (fac && walls.length) {
@@ -1567,13 +1568,13 @@ const TOOLS = {
         const max = [0, 0, Math.round((Number(a.at[2]) + height) * 100) / 100];
         min[ai] = Math.round((w[0] - 1) * 100) / 100; max[ai] = Math.round((w[1] + 1) * 100) / 100;
         min[oi] = Math.round((Number(a.at[oi]) - width / 2) * 100) / 100; max[oi] = Math.round((Number(a.at[oi]) + width / 2) * 100) / 100;
-        ready = `\nOUVERTURE PRÊTE (façade ${a.facade}, mur ${axis} ${w[0]} → ${w[1]}) : {"min": [${min.join(', ')}], "max": [${max.join(', ')}]} — passe-la TELLE QUELLE dans openings de fivem_open_building.`;
-      } else if (fac) ready = `\nAucun mur trouvé sur cette ligne : rapproche « at » de la façade ${a.facade} (dans les limites du modèle) et sonde à nouveau.`;
+        ready = `\nREADY OPENING (facade ${a.facade}, wall ${axis} ${w[0]} → ${w[1]}): {"min": [${min.join(', ')}], "max": [${max.join(', ')}]} — pass it AS IS in fivem_open_building's openings.`;
+      } else if (fac) ready = `\nNo wall found on this line: move “at” closer to the ${a.facade} facade (within the model's bounds) and probe again.`;
       return {
-        output: `Limites du modèle (monde) : x ${r.bounds[0][0]} → ${r.bounds[1][0]}, y ${r.bounds[0][1]} → ${r.bounds[1][1]}, z ${r.bounds[0][2]} → ${r.bounds[1][2]}. Repère GTA : +x = est, +y = nord.\n`
-          + `Surfaces (murs, façades) le long de ${axis}, à ${other} = ${a.at[axis === 'x' ? 1 : 0]} ± ${Number(a.half) || 2} : ${list || 'aucune'}.`
-          + (ready || `\nPour une porte dans un de ces murs : rectangle ${axis} de (début du mur − 1) à (fin du mur + 1), ${other} = centre ± 0,6 (porte de 1,2 m), z = sol + 0,05 → sol + 2,3. Puis fivem_open_building.`),
-        summary: `${walls.length} mur(s)`
+        output: `Model bounds (world): x ${r.bounds[0][0]} → ${r.bounds[1][0]}, y ${r.bounds[0][1]} → ${r.bounds[1][1]}, z ${r.bounds[0][2]} → ${r.bounds[1][2]}. GTA frame: +x = east, +y = north.\n`
+          + `Surfaces (walls, facades) along ${axis}, at ${other} = ${a.at[axis === 'x' ? 1 : 0]} ± ${Number(a.half) || 2}: ${list || 'none'}.`
+          + (ready || `\nFor a door in one of these walls: rectangle ${axis} from (wall start − 1) to (wall end + 1), ${other} = centre ± 0.6 (1.2 m door), z = floor + 0.05 → floor + 2.3. Then fivem_open_building.`),
+        summary: `${walls.length} wall(s)`
       };
     }
   },
@@ -1582,16 +1583,16 @@ const TOOLS = {
     kind: 'write', label: 'Mapping', readPaths: ['source_dir'],
     // ouverture faite = demande faite (pas de shell / props non demandés ensuite), sauf si la demande les inclut
     final: (a, ctx) => !/shell|int[ée]rieur|meuble|mobilier|props?\b|d[ée]co/i.test(ctx?.request || ''),
-    describe: (a) => `${a.ydr || ''} (${(a.openings || []).length} ouverture(s))`,
+    describe: (a) => `${a.ydr || ''} (${(a.openings || []).length} opening(s))`,
     preview: (a) => ({
-      title: `Ouvrir le bâtiment ${a.ydr}`,
-      body: `Source : ${a.source_dir}\nModèle : ${a.ydr}\nCollisions : ${(a.ybns || []).join(', ') || 'aucune'}\nOuvertures (monde) :\n${(a.openings || []).map((o) => `  [${o.min}] → [${o.max}]`).join('\n')}\n→ zox_shells/stream/mapping_${safeName(a.name || a.ydr.replace(/\.ydr$/i, ''), '')}/ (remplace les fichiers du jeu)`
+      title: `Open the building ${a.ydr}`,
+      body: `Source: ${a.source_dir}\nModel: ${a.ydr}\nCollisions: ${(a.ybns || []).join(', ') || 'none'}\nOpenings (world):\n${(a.openings || []).map((o) => `  [${o.min}] → [${o.max}]`).join('\n')}\n→ zox_shells/stream/mapping_${safeName(a.name || a.ydr.replace(/\.ydr$/i, ''), '')}/ (replaces the game's files)`
     }),
     validate: (a) => {
-      if (!a.source_dir || !fs.existsSync(a.source_dir)) throw new Error('source_dir : dossier des fichiers extraits avec CodeWalker introuvable');
-      if (a.ydr && !fs.existsSync(path.join(a.source_dir, a.ydr))) throw new Error(`${a.ydr} absent de ${a.source_dir}`);
-      if (!Array.isArray(a.openings) || !a.openings.length) throw new Error('openings : au moins un rectangle {min:[x,y,z], max:[x,y,z]} (coordonnées monde)');
-      if (!Array.isArray(a.entity) || a.entity.length !== 3) throw new Error('entity : position [x, y, z] de l\'entité (fichier .ymap)');
+      if (!a.source_dir || !fs.existsSync(a.source_dir)) throw new Error('source_dir: folder of the files extracted with CodeWalker not found');
+      if (a.ydr && !fs.existsSync(path.join(a.source_dir, a.ydr))) throw new Error(`${a.ydr} missing from ${a.source_dir}`);
+      if (!Array.isArray(a.openings) || !a.openings.length) throw new Error('openings: at least one {min:[x,y,z], max:[x,y,z]} rectangle (world coordinates)');
+      if (!Array.isArray(a.entity) || a.entity.length !== 3) throw new Error('entity: the entity\'s [x, y, z] position (.ymap file)');
       return true;
     },
     async run(a, ctx) {
@@ -1606,7 +1607,7 @@ const TOOLS = {
       const lim = Object.entries(r.bounds || {}).map(([k, b]) => `${k} : ${fmtB(b)}`).join(' ; ');
       // RIEN n'a été ouvert : surtout ne pas annoncer un succès (ni remplacer les fichiers du jeu par des copies identiques)
       if (!total) {
-        throw new Error(`l'ouverture ne touche PAS le bâtiment (0 face retirée) : rien n'a été modifié. Limites réelles (coordonnées monde) : ${lim || 'inconnues'}. Ouverture demandée : ${openings.map((o) => `[${o.min}] → [${o.max}]`).join(' ; ')}. Vérifie la position de l'entité (.ymap) et place le rectangle DANS ces limites, à travers le mur, puis refais l'appel.`);
+        throw new Error(`the opening does NOT touch the building (0 faces removed): nothing was changed. Real bounds (world coordinates): ${lim || 'unknown'}. Requested opening: ${openings.map((o) => `[${o.min}] → [${o.max}]`).join(' ; ')}. Check the entity's position (.ymap) and place the rectangle INSIDE these bounds, through the wall, then make the call again.`);
       }
       const dest = path.join(zoxDir(), 'zox_shells', 'stream', `mapping_${name}`);
       const changed = [];
@@ -1616,8 +1617,8 @@ const TOOLS = {
         changed.push(dst);
       }
       return {
-        output: `Bâtiment ouvert : ${Object.entries(r.report).map(([k, v]) => `${k} (${v} morceaux retirés)`).join(', ')}. Fichiers streamés dans ${dest} (ils remplacent ceux du jeu ; supprime ce dossier pour annuler).${r.warning ? ` ATTENTION : ${r.warning} — modèle et collision doivent être ouverts TOUS LES DEUX (sinon mur invisible ou trou sans collision) : corrige et refais l'appel. Limites : ${lim}` : ''} Redémarre le serveur.`,
-        summary: `${Object.values(r.report).reduce((x, y) => x + y, 0)} morceaux`,
+        output: `Building opened: ${Object.entries(r.report).map(([k, v]) => `${k} (${v} pieces removed)`).join(', ')}. Files streamed in ${dest} (they replace the game's ones; delete this folder to undo).${r.warning ? ` WARNING: ${r.warning} — model and collision must BOTH be opened (otherwise an invisible wall or a hole with no collision): fix it and make the call again. Bounds: ${lim}` : ''} Restart the server.`,
+        summary: `${Object.values(r.report).reduce((x, y) => x + y, 0)} pieces`,
         changed
       };
     }

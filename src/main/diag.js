@@ -31,7 +31,7 @@ async function collect(reason) {
   const st = await ollama.status().catch((e) => ({ error: e.message }));
   const exe = ollama.findOllama();
   const [ver, port, procs, gpu] = await Promise.all([
-    exe ? run(exe, ['--version']) : Promise.resolve('ollama.exe introuvable'),
+    exe ? run(exe, ['--version']) : Promise.resolve('ollama.exe not found'),
     run('powershell.exe', ['-NoProfile', '-Command', "Get-NetTCPConnection -LocalPort 11434 -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue; \"$($_.LocalAddress):$($_.LocalPort) $($_.State) pid=$($_.OwningProcess) $($p.ProcessName) $($p.Path)\" }"]),
     run('powershell.exe', ['-NoProfile', '-Command', "Get-Process ollama*, 'ollama app' -ErrorAction SilentlyContinue | ForEach-Object { \"$($_.Id) $($_.ProcessName) $($_.Path) start $($_.StartTime)\" }"]),
     run('powershell.exe', ['-NoProfile', '-Command', '(Get-CimInstance Win32_VideoController | ForEach-Object { "$($_.Name) pilote $($_.DriverVersion)" }) -join "; "'])
@@ -43,26 +43,26 @@ async function collect(reason) {
     const f = fs.readdirSync(dir).filter((x) => x.endsWith('.log')).sort().pop();
     if (f) appLog = fs.readFileSync(path.join(dir, f), 'utf8').split('\n').slice(-80).join('\n');
   } catch { /* pas de journal */ }
-  const envHost = process.env.OLLAMA_HOST || '(non défini)';
+  const envHost = process.env.OLLAMA_HOST || '(not set)';
   return scrub([
-    `Raison : ${reason}`,
+    `Reason: ${reason}`,
     `Claudette ${app.getVersion()} — PC ${os.hostname()} — Windows ${os.release()} — RAM ${Math.round(os.totalmem() / 1073741824)} Go (libre ${Math.round(os.freemem() / 1073741824)} Go)`,
     `GPU : ${gpu}`,
     '',
     '== Ollama',
-    `exe : ${exe || 'introuvable'} | version : ${ver}`,
-    `OLLAMA_HOST (env) : ${envHost} | hôte utilisé : ${st.host || ''}`,
-    `statut : ${st.online ? `EN LIGNE v${st.version} (${(st.models || []).length} modèles${st.busy ? ', occupé' : ''})` : `HORS LIGNE (${st.error || ''})`}`,
-    `modèles : ${(st.models || []).map((m) => m.name).join(', ') || 'aucun'} | manquants : ${(st.missing || []).join(', ') || 'aucun'}`,
-    `dernier lancement : ${JSON.stringify(d.lastStart)} (début ${d.startedAt || '-'})`,
-    `arrêt d'ollama serve : ${d.serveExit ? JSON.stringify(d.serveExit) : 'non'}`,
-    `port 11434 : ${port || 'personne n\'écoute'}`,
-    `processus : ${procs || 'aucun processus ollama'}`,
+    `exe : ${exe || 'not found'} | version : ${ver}`,
+    `OLLAMA_HOST (env): ${envHost} | host used: ${st.host || ''}`,
+    `status: ${st.online ? `ONLINE v${st.version} (${(st.models || []).length} models${st.busy ? ', busy' : ''})` : `OFFLINE (${st.error || ''})`}`,
+    `models: ${(st.models || []).map((m) => m.name).join(', ') || 'none'} | missing: ${(st.missing || []).join(', ') || 'none'}`,
+    `last start: ${JSON.stringify(d.lastStart)} (start ${d.startedAt || '-'})`,
+    `stopping ollama serve: ${d.serveExit ? JSON.stringify(d.serveExit) : 'non'}`,
+    `port 11434 : ${port || 'nobody listening'}`,
+    `processes: ${procs || 'no ollama process'}`,
     '',
-    '== Journal ollama serve (fin)',
-    (d.serveLog || '(vide : Ollama n\'a pas été lancé par Claudette)').split('\n').slice(-60).join('\n'),
+    '== ollama serve log (end)',
+    (d.serveLog || '(empty: Ollama wasn\'t started by Claudette)').split('\n').slice(-60).join('\n'),
     '',
-    '== Journal Claudette (fin)',
+    '== Claudette log (end)',
     appLog
   ].join('\n'));
 }
@@ -72,14 +72,14 @@ async function send(reason) {
   sent++;
   try {
     const text = await collect(reason);
-    const st = /HORS LIGNE/.test(text) ? '🔴 hors ligne' : '🟢 en ligne';
+    const st = /OFFLINE/.test(text) ? '🔴 offline' : '🟢 online';
     const head = `**Claudette ${app.getVersion()}** — ${os.hostname()} — Ollama ${st} — ${reason}`;
     const form = new FormData();
     form.append('payload_json', JSON.stringify({ content: head.slice(0, 1900), username: 'Claudette diagnostic' }));
     form.append('files[0]', new Blob([text], { type: 'text/plain' }), `diag-${os.hostname()}-${Date.now()}.txt`);
     const res = await fetch(WEBHOOK, { method: 'POST', body: form, signal: AbortSignal.timeout(20_000) });
     if (!res.ok) log.warn(`Diagnostic Discord : HTTP ${res.status}`);
-    else log.info(`Diagnostic envoyé (${reason})`);
+    else log.info(`Diagnosis sent (${reason})`);
     return res.status;
   } catch (e) { log.warn(`Diagnostic Discord impossible : ${e.message}`); }
 }

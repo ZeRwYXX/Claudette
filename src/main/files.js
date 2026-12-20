@@ -53,8 +53,8 @@ function roots() {
 
 function assertAllowed(p) {
   const abs = path.resolve(String(p || ''));
-  if (guard.isProtectedPath(abs)) throw new Error(`Chemin système protégé : ${abs}`);
-  if (!roots().some((r) => guard.isInside(abs, r))) throw new Error(`Hors de l'espace de travail : ${abs}`);
+  if (guard.isProtectedPath(abs)) throw new Error(`Protected system path: ${abs}`);
+  if (!roots().some((r) => guard.isInside(abs, r))) throw new Error(`Outside the workspace: ${abs}`);
   return abs;
 }
 
@@ -77,9 +77,9 @@ async function list(dir) {
 async function read(p) {
   const abs = assertAllowed(p);
   const st = await fs.stat(abs);
-  if (st.size > MAX_READ) throw new Error(`Fichier trop volumineux (${(st.size / 1048576).toFixed(1)} Mo, max 2 Mo).`);
+  if (st.size > MAX_READ) throw new Error(`File too large (${(st.size / 1048576).toFixed(1)} MB, max 2 MB).`);
   const buf = await fs.readFile(abs);
-  if (buf.subarray(0, 8000).includes(0)) throw new Error('Fichier binaire — aperçu impossible.');
+  if (buf.subarray(0, 8000).includes(0)) throw new Error('Binary file — no preview.');
   return { path: abs, name: path.basename(abs), size: st.size, lang: LANG[path.extname(abs).toLowerCase()] || 'plaintext', content: buf.toString('utf8') };
 }
 
@@ -93,7 +93,7 @@ const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.i
 async function readPicked(p) {
   const { nativeImage } = require('electron');
   const abs = path.resolve(String(p || ''));
-  if (guard.isProtectedPath(abs)) throw new Error(`Chemin système protégé : ${abs}`);
+  if (guard.isProtectedPath(abs)) throw new Error(`Protected system path: ${abs}`);
   const st = await fs.stat(abs);
   const ext = path.extname(abs).toLowerCase();
   if (IMAGE_EXT.has(ext)) {
@@ -104,7 +104,7 @@ async function readPicked(p) {
       width = size.width;
       height = size.height;
     }
-    log.info(`Image jointe : ${abs} (${width}×${height})`);
+    log.info(`Attached image: ${abs} (${width}×${height})`);
     let thumb = null;
     try {
       const img = nativeImage.createFromPath(abs);
@@ -114,16 +114,16 @@ async function readPicked(p) {
   }
   // archive / pack de véhicule GTA (mod solo, add-on, remplacement) : passé par son chemin, jamais lu comme du texte
   if (/\.(zip|rar|7z|oiv|rpf|yft)$/i.test(abs)) {
-    log.info(`Archive / véhicule joint : ${abs}`);
+    log.info(`Attached archive / vehicle: ${abs}`);
     return { kind: 'vehicle', path: abs, name: path.basename(abs), size: st.size, ext: ext.slice(1) };
   }
   if (/\.(skp|obj|fbx|stl|glb|gltf|ply|dae|blend|ydr|ybn|ytyp|ymap|ytd)$/i.test(abs)) {
-    log.info(`Modèle 3D joint : ${abs}`);
+    log.info(`Attached 3D model: ${abs}`);
     return { kind: 'model', path: abs, name: path.basename(abs), size: st.size, ext: ext.slice(1) };
   }
-  if (st.size > MAX_READ) throw new Error(`Fichier trop volumineux (${(st.size / 1048576).toFixed(1)} Mo, max 2 Mo).`);
+  if (st.size > MAX_READ) throw new Error(`File too large (${(st.size / 1048576).toFixed(1)} MB, max 2 MB).`);
   const buf = await fs.readFile(abs);
-  if (buf.subarray(0, 8000).includes(0)) throw new Error('Fichier binaire — impossible de le joindre en texte.');
+  if (buf.subarray(0, 8000).includes(0)) throw new Error('Binary file — can\'t attach it as text.');
   return { kind: 'text', path: abs, name: path.basename(abs), size: st.size, lang: LANG[ext] || 'plaintext', content: buf.toString('utf8') };
 }
 
@@ -143,7 +143,7 @@ async function write(p, content) {
   // Sauvegarde .bak de la version précédente (filet de sécurité)
   try { await fs.copyFile(abs, abs + '.bak'); } catch { /* nouveau fichier */ }
   await fs.writeFile(abs, String(content), 'utf8');
-  log.info(`Fichier enregistré : ${abs}`);
+  log.info(`File saved: ${abs}`);
   return { ok: true, path: abs };
 }
 

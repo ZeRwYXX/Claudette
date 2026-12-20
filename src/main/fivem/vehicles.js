@@ -161,7 +161,7 @@ function clearTextures(ytd, shouldClear) {
   // dictionnaire de textures en tête du segment virtuel : hashes des noms à +0x20, pointeurs des textures à +0x30
   const listPtr = V(ptr(0x30));
   const count = body.readUInt16LE(0x38);
-  if (listPtr < 0 || count > 4096) throw new Error('structure de .ytd inattendue');
+  if (listPtr < 0 || count > 4096) throw new Error('unexpected .ytd structure');
   for (let i = 0; i < count; i++) {
     const t = V(ptr(listPtr + i * 8));
     if (t < 0) continue;
@@ -220,7 +220,7 @@ async function extractArchive(src, dest) {
 /** Tous les fichiers utiles : { rel, base, data } (les .rpf sont ouverts). */
 async function collect(source) {
   const src = path.resolve(source);
-  if (!fs.existsSync(src)) throw new Error(`Introuvable : ${src}`);
+  if (!fs.existsSync(src)) throw new Error(`Not found: ${src}`);
   const work = path.join(os.tmpdir(), 'zox-vehicules', `${path.basename(src).replace(/[^\w.-]+/g, '_')}-${Date.now().toString(36)}`);
   let roots = [];
   const st = fs.statSync(src);
@@ -264,7 +264,7 @@ async function analyze(source) {
   const isFiveM = items.some((i) => /^(fxmanifest\.lua|__resource\.lua)$/i.test(i.base));
   const isDlc = items.some((i) => i.fromRpf) && models.length > 0;
   // un remplacement n'apporte PAS de vehicles.meta : il écrase un modèle du jeu du même nom
-  let type = models.length ? (isDlc ? 'dlc' : isFiveM ? 'fivem' : 'addon') : yfts.length ? 'replace' : 'inconnu';
+  let type = models.length ? (isDlc ? 'dlc' : isFiveM ? 'fivem' : 'addon') : yfts.length ? 'replace' : 'unknown';
   // modèles principaux : ceux du vehicles.meta, sinon les .yft hors pièces de tuning (vehiclemods)
   const mods = new Set(by(/\.yft$/i).filter((i) => /vehiclemods|_mods\.rpf|\/mods?\//i.test(i.rel)).map((i) => i.base));
   const mainModels = models.length ? models : [...new Set(yfts.filter((n) => !mods.has(`${n}.yft`)))];
@@ -275,7 +275,7 @@ async function analyze(source) {
   const gameNames = tag(vehiclesMeta, 'gameName');
   const makes = tag(vehiclesMeta, 'vehicleMakeName');
   const types = tag(vehiclesMeta, 'type');
-  const KIND = { VEHICLE_TYPE_TRAILER: 'remorque', VEHICLE_TYPE_BIKE: 'moto', VEHICLE_TYPE_QUADBIKE: 'quad', VEHICLE_TYPE_BOAT: 'bateau', VEHICLE_TYPE_HELI: 'hélicoptère', VEHICLE_TYPE_PLANE: 'avion', VEHICLE_TYPE_BICYCLE: 'vélo', VEHICLE_TYPE_SUBMARINE: 'sous-marin' };
+  const KIND = { VEHICLE_TYPE_TRAILER: 'trailer', VEHICLE_TYPE_BIKE: 'moto', VEHICLE_TYPE_QUADBIKE: 'quad', VEHICLE_TYPE_BOAT: 'boat', VEHICLE_TYPE_HELI: 'helicopter', VEHICLE_TYPE_PLANE: 'plane', VEHICLE_TYPE_BICYCLE: 'bicycle', VEHICLE_TYPE_SUBMARINE: 'submarine' };
   const vehicles = mainModels.map((m, i) => {
     const gn = gameNames[i] || m;
     return { model: m, gameName: gn, label: texts.get(joaat(gn)) || '', make: makes[i] || '', makeLabel: texts.get(joaat(makes[i] || '')) || '', kind: KIND[String(types[i] || '').trim()] || '' };
@@ -293,13 +293,13 @@ async function analyze(source) {
   };
   for (const v of vehicles) {
     addBrand('marque (vehicles.meta)', v.make);
-    addBrand('marque affichée', v.makeLabel);
-    addBrand('nom affiché', v.label);
-    addBrand('nom du modèle', v.model);
+    addBrand('displayed brand', v.makeLabel);
+    addBrand('displayed name', v.label);
+    addBrand('model name', v.model);
     const bm = brandInModel(v.model);
-    if (bm && !brands.some((b) => b.text === v.model)) brands.push({ where: 'nom de spawn', text: v.model, brand: bm.brand, gta: bm.gta });
+    if (bm && !brands.some((b) => b.text === v.model)) brands.push({ where: 'spawn name', text: v.model, brand: bm.brand, gta: bm.gta });
   }
-  for (const t of texts.values()) addBrand('texte du jeu', t);
+  for (const t of texts.values()) addBrand('game text', t);
   const logoTextures = [];
   for (const it of by(/\.ytd$/i)) {
     const body = rpf.resourceBody(it.data);
@@ -571,7 +571,7 @@ function variationsFor(name) {
 async function importVehicles(o) {
   const a = await analyze(o.source);
   const { items } = await collect(o.source);
-  if (a.type === 'inconnu') throw new Error('Aucun véhicule trouvé (ni .yft ni vehicles.meta). Vérifie l\'archive.');
+  if (a.type === 'unknown') throw new Error('No vehicle found (no .yft and no vehicles.meta). Check the archive.');
   const rename = new Map(Object.entries(o.names || {}).map(([k, v]) => [k.toLowerCase(), String(v).toLowerCase().replace(/[^a-z0-9_]/g, '')]));
   if (a.type === 'replace') {
     for (const m of a.replaced) if (!rename.get(m.toLowerCase())) rename.set(m.toLowerCase(), `${m.toLowerCase()}z`.slice(0, 11));
@@ -607,9 +607,9 @@ async function importVehicles(o) {
         fs.rmSync(from, { recursive: true, force: true });
       }
       moved.push(`${d} → ${bk}`);
-      log.info(`Doublon ${d} mis de côté : ${bk}`);
+      log.info(`Duplicate ${d} set aside: ${bk}`);
     }
-  } catch (e) { if (e.code !== 'ENOENT') log.warn(`Recherche de doublons : ${e.message}`); }
+  } catch (e) { if (e.code !== 'ENOENT') log.warn(`Looking for duplicates: ${e.message}`); }
   const cleared = [];
   const shrunk = [];
   const logoReport = [];     // rapport de chaque texture examinée (rapport.csv)
@@ -640,13 +640,13 @@ async function importVehicles(o) {
           see: o.see || null, onProgress: o.onProgress, signal: o.signal, memo, deadline
         });
         logoReport.push(...r.report);
-        if (r.skipped) log.warn(`${base} : logos non retirés (${r.skipped})`);
+        if (r.skipped) log.warn(`${base}: logos not removed (${r.skipped})`);
         if (r.data) {
           logoOriginals.push({ base, data });
           data = r.data;
           cleared.push(...r.cleared.map((n) => `${base} → ${n}`));
         }
-      } catch (e) { if (e.name === 'AbortError') throw e; log.warn(`${base} : retrait des logos impossible (${e.message})`); logoReport.push({ file: base, texture: '*', type: '', action: 'erreur', detail: e.message }); }
+      } catch (e) { if (e.name === 'AbortError') throw e; log.warn(`${base}: logo removal failed (${e.message})`); logoReport.push({ file: base, texture: '*', type: '', action: 'error', detail: e.message }); }
     }
     // .ytd trop lourd (FiveM : « Oversized assets … models not loading/rendering » → pièces invisibles, carrosserie grise) :
     // textures réduites (extérieur prioritaire) et recompressées jusqu'à tenir sous 32 Mo
@@ -656,12 +656,12 @@ async function importVehicles(o) {
         if (s) {
           data = s.data;
           shrunk.push(`${base} : ${Math.round(s.before / 1048576)} → ${Math.round(s.after / 1048576)} Mo (textures ≤ ${s.limit} px)`);
-          log.info(`${base} allégé : ${Math.round(s.before / 1048576)} → ${Math.round(s.after / 1048576)} Mo`);
+          log.info(`${base} lightened: ${Math.round(s.before / 1048576)} → ${Math.round(s.after / 1048576)} MB`);
         }
-      } catch (e) { log.warn(`${base} : allègement impossible (${e.message})`); shrunk.push(`${base} : TROP LOURD, allègement impossible (${e.message})`); }
+      } catch (e) { log.warn(`${base}: can't be lightened (${e.message})`); shrunk.push(`${base}: TOO HEAVY, can't be lightened (${e.message})`); }
     }
     // garde-fou : un .yft / .ytd invalide fait CRASHER le client FiveM (« Invalid fixup ») → jamais installé
-    if (/\.(yft|ytd)$/i.test(base) && !require('./rpf').resourceBody(data)) throw new Error(`${base} n'est pas une ressource RSC7 valide (extraction ratée) : import annulé pour ne pas faire crasher les joueurs`);
+    if (/\.(yft|ytd)$/i.test(base) && !require('./rpf').resourceBody(data)) throw new Error(`${base} isn't a valid RSC7 resource (extraction failed): import cancelled so players don't crash`);
     // FiveM ne streame que le dossier stream/ à la RACINE de la ressource (sous-dossiers permis)
     const sf = path.join(o.resDir, 'stream', pack, /vehiclemods|_mods\.rpf/i.test(it.rel) ? 'mods' : '', base);
     await o.write(sf, data);
@@ -681,7 +681,7 @@ async function importVehicles(o) {
     metas['carvariations.meta'] = variationsFor(to);
     if (metas['handling.meta']) metas['handling.meta'] = metas['handling.meta'].replace(/<handlingName>[^<]*<\/handlingName>/, `<handlingName>${to.toUpperCase()}</handlingName>`);
     else metas['handling.meta'] = handlingFor(to);
-    log.info(`Remplacement ${from} converti en add-on ${to}`);
+    log.info(`Replacement ${from} converted to add-on ${to}`);
   }
   for (const [k, txt] of Object.entries(metas)) {
     if (!txt) continue;
@@ -736,7 +736,7 @@ async function importVehicles(o) {
   }
   const extrasLua = required.length ? [
     '',
-    '-- Extras obligatoires (requiredExtras) forcés : sinon pièces invisibles sur un véhicule créé par le serveur',
+    '-- Required extras (requiredExtras) forced: otherwise parts are invisible on a vehicle spawned by the server',
     'local REQUIRED = {', ...required, '}',
     'CreateThread(function()',
     '  while true do',
@@ -752,7 +752,7 @@ async function importVehicles(o) {
     '  end',
     'end)'
   ] : [];
-  const lua = ['-- Noms affichés des véhicules (généré par Claudette)', 'CreateThread(function()', ...names.filter((n) => n.gameName && !GENERIC.test(n.gameName)).map((n) => `  AddTextEntry('${n.gameName}', '${String(n.label).replace(/'/g, "\\'")}')`), 'end)', ...extrasLua, ''].join('\n');
+  const lua = ['-- Vehicle display names (generated by Claudette)', 'CreateThread(function()', ...names.filter((n) => n.gameName && !GENERIC.test(n.gameName)).map((n) => `  AddTextEntry('${n.gameName}', '${String(n.label).replace(/'/g, "\\'")}')`), 'end)', ...extrasLua, ''].join('\n');
   await put('names.lua', lua);
 
   // logos : originaux des .ytd modifiés + rapport.csv (quelle texture, remplacée par quoi, ou gardée et pourquoi)
@@ -763,8 +763,8 @@ async function importVehicles(o) {
       fs.mkdirSync(logoBackup, { recursive: true });
       for (const x of logoOriginals) fs.writeFileSync(path.join(logoBackup, x.base), x.data);
       fs.writeFileSync(path.join(logoBackup, 'rapport.csv'), '﻿' + require('./textures').reportCsv(logoReport));
-      log.info(`Logos ${pack} : ${cleared.length} texture(s) remplacée(s), originaux + rapport dans ${logoBackup}`);
-    } catch (e) { log.warn(`Sauvegarde des logos : ${e.message}`); logoBackup = ''; }
+      log.info(`Logos ${pack}: ${cleared.length} texture(s) replaced, originals + report in ${logoBackup}`);
+    } catch (e) { log.warn(`Logo backup: ${e.message}`); logoBackup = ''; }
   }
 
   return { analysis: a, pack, dir: vdir, vehicles: names.filter((n) => n.model), written, cleared, audioLines, moved, shrunk, logoBackup, logoReport };
@@ -832,8 +832,8 @@ function auditPack(resDir, pack, { fix = true } = {}) {
       // noms affichés : l'entrée de texte suit le nouveau nom
       const nl = path.join(resDir, 'vehicules', pack, 'names.lua');
       try { const t = fs.readFileSync(nl, 'utf8'); fs.writeFileSync(nl, t.replace(new RegExp(`AddTextEntry\\('${f}'`, 'gi'), `AddTextEntry('${m}'`)); } catch { /* pas de names.lua */ }
-      fixed.push(`${f} → ${m} (${n} fichier(s) renommé(s))`);
-      log.info(`Véhicule ${pack} : fichiers ${f}* renommés en ${m}* pour correspondre à vehicles.meta`);
+      fixed.push(`${f} → ${m} (${n} file(s) renamed)`);
+      log.info(`Vehicle ${pack}: files ${f}* renamed to ${m}* to match vehicles.meta`);
       orphans = orphans.filter((o) => o !== f);
       missing = missing.filter((x) => x !== m);
       all.splice(0, all.length, ...listFiles(sdir));
@@ -850,8 +850,8 @@ function auditAll(resDir, opts) {
   return [...packs].sort().map((p) => {
     const hasMeta = fs.existsSync(path.join(resDir, 'vehicules', p, 'data', 'vehicles.meta'));
     const hasStream = fs.existsSync(path.join(resDir, 'stream', p));
-    if (!hasMeta) return { pack: p, models: [], fixed: [], missing: [], orphans: [], note: 'fichiers 3D seuls, sans vehicles.meta : remplacement d\'un véhicule du jeu, ou import incomplet (ne spawn pas sous ce nom)' };
-    if (!hasStream) return { pack: p, models: metaModels(path.join(resDir, 'vehicules', p, 'data', 'vehicles.meta')), fixed: [], missing: [], orphans: [], note: 'metas sans fichiers 3D (stream/ manquant) : ne spawn pas' };
+    if (!hasMeta) return { pack: p, models: [], fixed: [], missing: [], orphans: [], note: '3D files only, no vehicles.meta: replaces a game vehicle, or incomplete import (won\'t spawn under this name)' };
+    if (!hasStream) return { pack: p, models: metaModels(path.join(resDir, 'vehicules', p, 'data', 'vehicles.meta')), fixed: [], missing: [], orphans: [], note: 'metas with no 3D files (stream/ missing): won\'t spawn' };
     return auditPack(resDir, p, opts);
   });
 }
@@ -865,7 +865,7 @@ function packManifest(audioLines) {
     '',
     "name 'zox_vehicules'",
     "author 'ZOX'",
-    "description 'Véhicules add-on importés par Claudette (un dossier par véhicule dans vehicules/)'",
+    "description 'Add-on vehicles imported by Claudette (one folder per vehicle in vehicules/)'",
     "version '1.0.0'",
     '',
     "client_scripts { 'vehicules/*/names.lua' }",
@@ -882,7 +882,7 @@ function packManifest(audioLines) {
     "data_file 'VEHICLE_VARIATION_FILE'   'vehicules/**/data/carvariations.meta'",
     "data_file 'VEHICLE_LAYOUTS_FILE'     'vehicules/**/data/vehiclelayouts.meta'",
     '',
-    '-- sons moteur personnalisés (ajoutés automatiquement à chaque import)',
+    '-- custom engine sounds (added automatically with every import)',
     ...audioLines,
     ''
   ].join('\n');

@@ -33,10 +33,10 @@ async function freeGpu() {
     for (const m of ps.models || []) {
       await fetch(`${base}/api/generate`, { method: 'POST', body: JSON.stringify({ model: m.name, keep_alive: 0 }), signal: AbortSignal.timeout(10000) }).catch(() => {});
     }
-    if ((ps.models || []).length) log.info(`Carte graphique libérée (${ps.models.length} modèle(s) Ollama déchargé(s))`);
+    if ((ps.models || []).length) log.info(`Graphics card freed (${ps.models.length} Ollama model(s) unloaded)`);
   } catch { /* Ollama absent */ }
   // serveur MoE (llama.cpp) : arrêté pendant la 3D, relancé tout seul au prochain message
-  try { const moe = require('./moe'); if (moe.running()) { moe.stop(); log.info('Serveur MoE arrêté le temps de la 3D'); } } catch { /* */ }
+  try { const moe = require('./moe'); if (moe.running()) { moe.stop(); log.info('MoE server stopped during the 3D'); } } catch { /* */ }
 }
 
 function slug(s) {
@@ -56,7 +56,7 @@ function defaultOut(label) {
  */
 function generate(o, onStage = () => {}, signal) {
   return queue(async () => {
-    if (!o.prompt && !o.image) throw new Error('donne une description (prompt) ou une image');
+    if (!o.prompt && !o.image) throw new Error('give a description (prompt) or an image');
     const p = paths();
     const out = o.out || defaultOut(o.prompt || path.basename(o.image, path.extname(o.image)));
     const work = path.join(path.dirname(out), '.travail', path.basename(out, '.glb'));
@@ -64,12 +64,12 @@ function generate(o, onStage = () => {}, signal) {
     let image = o.image;
     // TEXTE → image de référence : objet seul, entier, centré, fond blanc (détouré ensuite)
     if (!image) {
-      onStage('Image de référence de l\'objet');
+      onStage('Reference image of the object');
       const r = await require('./imagegen').generate({
         prompt: `${o.prompt}, single object, the whole object fully visible and centered, three-quarter front view, slightly from above, studio lighting, realistic materials, plain white background`,
         out: path.join(work, 'reference.png'), width: 1024, height: 1024, transparent: true,
         quality: o.quality === 'qualite' ? 'qualite' : 'rapide', seed: o.seed
-      }, (s, n, what) => onStage(s ? `Image de référence : étape ${s}/${n}` : what === 'detourage' ? 'Détourage de l\'image' : 'Image de référence'), signal);
+      }, (s, n, what) => onStage(s ? `Reference image: step ${s}/${n}` : what === 'detourage' ? 'Cutting out the image' : 'Reference image'), signal);
       image = r.path;
     }
     await freeGpu();
@@ -88,12 +88,12 @@ function generate(o, onStage = () => {}, signal) {
     fs.writeFileSync(script, fs.readFileSync(path.join(__dirname, 'fivem', 'py', 'hunyuan3d_run.py')));
     let res = null;
     const t0 = Date.now();
-    onStage('Moteur 3D : démarrage');
+    onStage('3D engine: starting');
     try {
       await require('./prereq').runCmd(p.py, [script, cfgFile], {
         cwd: p.repo, env: { HF_HOME: p.hf, PYTORCH_CUDA_ALLOC_CONF: 'expandable_segments:True' }, timeoutMs: 40 * 60_000, signal,
         onLine: (l) => {
-          if (l.startsWith('ETAPE ')) onStage(`3D : ${l.slice(6)}`);
+          if (l.startsWith('STEP ')) onStage(`3D : ${l.slice(6)}`);
           else if (l.startsWith('RESULT ')) { try { res = JSON.parse(l.slice(7)); } catch { /* */ } }
         }
       });
@@ -101,12 +101,12 @@ function generate(o, onStage = () => {}, signal) {
       if (e.name === 'AbortError') throw e;
       throw new Error(`Hunyuan3D : ${res?.error || e.message.split('\n').slice(-3).join(' ')}`);
     }
-    if (!res?.ok || !fs.existsSync(out)) throw new Error(`Hunyuan3D : ${res?.error || 'aucun modèle produit'}`);
-    if (res.tex_error) log.warn(`Texture non appliquée : ${res.tex_error}`);
-    log.info(`Modèle 3D créé : ${out} (${res.faces} faces, ${res.textured ? 'texturé' : 'sans texture'}, ${Math.round((Date.now() - t0) / 1000)} s)`);
+    if (!res?.ok || !fs.existsSync(out)) throw new Error(`Hunyuan3D : ${res?.error || 'no model produced'}`);
+    if (res.tex_error) log.warn(`Texture not applied: ${res.tex_error}`);
+    log.info(`3D model created: ${out} (${res.faces} faces, ${res.textured ? 'textured' : 'untextured'}, ${Math.round((Date.now() - t0) / 1000)} s)`);
     return {
       path: out, image, faces: res.faces, textured: res.textured, seconds: res.seconds, texError: res.tex_error || '',
-      info: `${res.faces} faces, ${res.textured ? 'texturé' : 'sans texture'}, ${res.seconds} s`
+      info: `${res.faces} faces, ${res.textured ? 'textured' : 'untextured'}, ${res.seconds} s`
     };
   });
 }
@@ -125,7 +125,7 @@ async function blender(script, conf, { signal, onLine, timeoutMs = 15 * 60_000 }
   const prereq = require('./prereq');
   let exe = prereq.findBlender();
   if (!exe) { await prereq.ensureBlender(null); exe = prereq.findBlender(); }
-  if (!exe) throw new Error('Blender n\'a pas pu être installé automatiquement');
+  if (!exe) throw new Error('Blender couldn\'t be installed automatically');
   const cfgFile = path.join(conf.work || os.tmpdir(), `cfg-${Date.now()}.json`);
   fs.mkdirSync(path.dirname(cfgFile), { recursive: true });
   fs.writeFileSync(cfgFile, JSON.stringify(conf, null, 2));
@@ -142,8 +142,8 @@ async function blender(script, conf, { signal, onLine, timeoutMs = 15 * 60_000 }
     if (e.name === 'AbortError') throw e;
     if (!res) throw new Error(`Blender : ${e.message.split('\n').slice(-4).join(' ')}`);
   }
-  if (!res) throw new Error('Blender : aucun résultat');
-  if (!res.ok) throw new Error(`Blender : ${res.error || 'échec'}`);
+  if (!res) throw new Error('Blender: no result');
+  if (!res.ok) throw new Error(`Blender : ${res.error || 'failed'}`);
   return res;
 }
 
@@ -151,13 +151,13 @@ async function blender(script, conf, { signal, onLine, timeoutMs = 15 * 60_000 }
 async function viaTripo(o, onStage, signal) {
   const prereq = require('./prereq');
   const t0 = Date.now();
-  onStage('Moteur 3D (TripoSR) : vérification, installé à la première utilisation');
+  onStage('3D engine (TripoSR): checking, installed on first use');
   const p = await prereq.ensure3d((t) => onStage(t));
   let image = o.image;
   // l'objet doit être détouré (fond transparent) : on le fait si l'image n'a pas déjà de transparence
   if (!/reference\.png$/i.test(image)) {
-    onStage('Détourage de l\'objet');
-    try { image = (await require('./imagegen').cutout({ src: image, out: path.join(o.work, 'detoure.png'), trim: true })).path || image; } catch (e) { log.warn(`Détourage impossible : ${e.message}`); }
+    onStage('Cutting out the object');
+    try { image = (await require('./imagegen').cutout({ src: image, out: path.join(o.work, 'detoure.png'), trim: true })).path || image; } catch (e) { log.warn(`Cut-out failed: ${e.message}`); }
   }
   const ply = path.join(o.work, 'ia_brut.ply');
   const cfgFile = path.join(o.work, 'tsr.json');
@@ -167,7 +167,7 @@ async function viaTripo(o, onStage, signal) {
     await prereq.runCmd(p.py, [path.join(pyDir(), 'triposr_run.py'), cfgFile], {
       env: { HF_HOME: p.hf }, timeoutMs: 45 * 60_000, signal,
       onLine: (l) => {
-        if (l.startsWith('ETAPE ')) onStage(`3D : ${l.slice(6)}`);
+        if (l.startsWith('STEP ')) onStage(`3D : ${l.slice(6)}`);
         else if (l.startsWith('RESULT ')) { try { res = JSON.parse(l.slice(7)); } catch { /* */ } }
       }
     });
@@ -175,14 +175,14 @@ async function viaTripo(o, onStage, signal) {
     if (e.name === 'AbortError') throw e;
     throw new Error(`TripoSR : ${res?.error || e.message.split('\n').slice(-3).join(' ')}`);
   }
-  if (!res?.ok || !fs.existsSync(ply)) throw new Error(`TripoSR : ${res?.error || 'aucun maillage produit'}`);
-  onStage('Nettoyage du modèle et cuisson de la texture (Blender)');
+  if (!res?.ok || !fs.existsSync(ply)) throw new Error(`TripoSR : ${res?.error || 'no mesh produced'}`);
+  onStage('Cleaning the model and baking the texture (Blender)');
   const b = await blender('ai3d_bake.py', { work: o.work, ply, out: o.out, tex_size: 1024, faces: Number(o.faces) || 20000, height: Number(o.height) || 0, turn: 0 }, { signal });
-  if (!fs.existsSync(o.out)) throw new Error('Blender : le .glb n\'a pas été écrit');
+  if (!fs.existsSync(o.out)) throw new Error('Blender: the .glb wasn\'t written');
   const faces = b.faces || res.faces;
   const seconds = Math.round((Date.now() - t0) / 1000);
-  log.info(`Modèle 3D créé (TripoSR) : ${o.out} (${faces} faces, ${seconds} s)`);
-  return { path: o.out, image, faces, textured: true, seconds, texError: '', info: `${faces} faces, texturé, TripoSR, ${seconds} s` };
+  log.info(`3D model created (TripoSR): ${o.out} (${faces} faces, ${seconds} s)`);
+  return { path: o.out, image, faces, textured: true, seconds, texError: '', info: `${faces} faces, textured, TripoSR, ${seconds} s` };
 }
 
 module.exports = { generate, ready, paths, freeGpu, blender, pyDir };

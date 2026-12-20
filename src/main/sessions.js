@@ -10,7 +10,7 @@ function dir() {
 }
 
 function fileOf(id) {
-  if (!/^[a-z0-9-]{4,64}$/i.test(String(id))) throw new Error('Identifiant de session invalide');
+  if (!/^[a-z0-9-]{4,64}$/i.test(String(id))) throw new Error('Invalid session ID');
   return path.join(dir(), `${id}.json`);
 }
 

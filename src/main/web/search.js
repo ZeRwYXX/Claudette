@@ -33,7 +33,7 @@ async function duckduckgo(query, max) {
   const r = await get(url);
   const results = parseDuckHtml(r.body);
   if (!results.length && /anomaly|challenge|captcha/i.test(r.body)) {
-    const e = new Error('DuckDuckGo a renvoyé un défi anti-bot');
+    const e = new Error('DuckDuckGo returned an anti-bot challenge');
     e.code = 'CHALLENGE';
     throw e;
   }
@@ -42,7 +42,7 @@ async function duckduckgo(query, max) {
 
 async function searxng(query, max) {
   const base = String(webSettings().searxngUrl || '').replace(/\/+$/, '');
-  if (!base) throw new Error('URL SearXNG non configurée (Paramètres → Web).');
+  if (!base) throw new Error('SearXNG URL not set (Settings → Web).');
   const r = await get(`${base}/search?q=${encodeURIComponent(query)}&format=json&language=fr`, { accept: 'application/json' });
   const j = JSON.parse(r.body);
   return (j.results || []).slice(0, max).map((x) => ({ title: x.title, url: x.url, snippet: x.content || '' }));
@@ -56,7 +56,7 @@ async function search(query, { max } = {}) {
   const s = webSettings();
   const n = max || s.maxResults || 6;
   const t0 = Date.now();
-  log.info(`Recherche « ${q} » (${s.engine === 'searxng' ? 'SearXNG' : 'DuckDuckGo'})`);
+  log.info(`Search “${q}” (${s.engine === 'searxng' ? 'SearXNG' : 'DuckDuckGo'})`);
   let results;
   try {
     results = s.engine === 'searxng' ? await searxng(q, n) : await duckduckgo(q, n);
@@ -64,11 +64,11 @@ async function search(query, { max } = {}) {
     // Repli : la même recherche via Chrome piloté (si autorisé)
     const browser = require('./browser');
     if (s.engine !== 'searxng' && browser.isEnabled()) {
-      log.warn(`${e.message} — repli via Chrome…`);
+      log.warn(`${e.message} — falling back to Chrome…`);
       results = (await browser.searchDuck(q, s.region)).slice(0, n);
     } else throw e;
   }
-  log.info(`   ${results.length} résultat(s) en ${Date.now() - t0} ms${results[0] ? ' — 1er : ' + results[0].url : ''}`);
+  log.info(`   ${results.length} result(s) in ${Date.now() - t0} ms${results[0] ? ' — 1er : ' + results[0].url : ''}`);
   return results;
 }
 

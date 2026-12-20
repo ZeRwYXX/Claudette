@@ -24,26 +24,26 @@ const DL_DIR = () => path.join(LOCAL(), 'telechargements');
 const HF = (repo, file) => `https://huggingface.co/${repo}/resolve/main/${file}`;
 /** Modèles d'images (licences Apache 2.0 / MIT, sans compte). */
 const MODELS = {
-  zimage: { file: 'z_image_turbo-Q4_K.gguf', url: HF('leejet/Z-Image-Turbo-GGUF', 'z_image_turbo-Q4_K.gguf'), size: 3864e6, label: 'Z-Image Turbo (textures, images rapides)' },
-  zvae: { file: 'zimage_ae.safetensors', url: HF('Comfy-Org/z_image_turbo', 'split_files/vae/ae.safetensors'), size: 335e6, label: 'décodeur Z-Image' },
-  qwen: { file: 'Qwen3-4B-Q4_K_M.gguf', url: HF('unsloth/Qwen3-4B-GGUF', 'Qwen3-4B-Q4_K_M.gguf'), size: 2497e6, label: 'encodeur de texte Qwen3 4B' },
-  klein: { file: 'flux-2-klein-4b-Q4_K_M.gguf', url: HF('unsloth/FLUX.2-klein-4B-GGUF', 'flux-2-klein-4b-Q4_K_M.gguf'), size: 2604e6, label: 'FLUX.2 klein 4B (qualité, retouche)' },
-  kvae: { file: 'flux2_vae.safetensors', url: HF('Comfy-Org/Flux-2-Klein-4B', 'split_files/vae/flux2-vae.safetensors'), size: 336e6, label: 'décodeur FLUX.2' },
-  cutout: { file: 'isnet-general-use.onnx', url: 'https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx', size: 178e6, label: 'IS-Net (détourage)' }
+  zimage: { file: 'z_image_turbo-Q4_K.gguf', url: HF('leejet/Z-Image-Turbo-GGUF', 'z_image_turbo-Q4_K.gguf'), size: 3864e6, label: 'Z-Image Turbo (textures, quick images)' },
+  zvae: { file: 'zimage_ae.safetensors', url: HF('Comfy-Org/z_image_turbo', 'split_files/vae/ae.safetensors'), size: 335e6, label: 'Z-Image decoder' },
+  qwen: { file: 'Qwen3-4B-Q4_K_M.gguf', url: HF('unsloth/Qwen3-4B-GGUF', 'Qwen3-4B-Q4_K_M.gguf'), size: 2497e6, label: 'Qwen3 4B text encoder' },
+  klein: { file: 'flux-2-klein-4b-Q4_K_M.gguf', url: HF('unsloth/FLUX.2-klein-4B-GGUF', 'flux-2-klein-4b-Q4_K_M.gguf'), size: 2604e6, label: 'FLUX.2 klein 4B (quality, retouching)' },
+  kvae: { file: 'flux2_vae.safetensors', url: HF('Comfy-Org/Flux-2-Klein-4B', 'split_files/vae/flux2-vae.safetensors'), size: 336e6, label: 'FLUX.2 decoder' },
+  cutout: { file: 'isnet-general-use.onnx', url: 'https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx', size: 178e6, label: 'IS-Net (cut-out)' }
 };
 
 // ---------------------------------------------------------------------------
 // État (affiché sur l'écran de chargement, dans l'app et en Paramètres)
 // ---------------------------------------------------------------------------
 const state = {
-  blender: { status: 'inconnu', text: '' },
-  sollumz: { status: 'inconnu', text: '' },
-  images: { status: 'inconnu', text: '', pct: null }
+  blender: { status: 'unknown', text: '' },
+  sollumz: { status: 'unknown', text: '' },
+  images: { status: 'unknown', text: '', pct: null }
 };
 let listener = null;
 function set(key, patch) {
   // composants découverts au fil des versions (components.js) : entrée créée à la volée
-  if (!state[key]) state[key] = { status: 'inconnu', text: '' };
+  if (!state[key]) state[key] = { status: 'unknown', text: '' };
   Object.assign(state[key], patch);
   try { listener?.(key, state[key]); } catch { /* */ }
   for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('prereq:status', { key, ...state[key] });
@@ -77,13 +77,13 @@ async function download(url, dest, onProgress, expectedSize = 0) {
           if (Date.now() - last > 250) { last = Date.now(); onProgress?.(got, total); }
         }
       } finally { await new Promise((res) => out.end(res)); }
-      if (total && got < total) throw new Error('connexion interrompue');
+      if (total && got < total) throw new Error('connection interrupted');
       fs.renameSync(part, dest);
       onProgress?.(got, total);
       return dest;
     } catch (e) {
       if (e.fatal || attempt >= 30) throw e;
-      log.warn(`Téléchargement ${path.basename(dest)} interrompu à ${(got / 1048576).toFixed(0)} Mo (${e.message}) : reprise…`);
+      log.warn(`Download of ${path.basename(dest)} interrupted at ${(got / 1048576).toFixed(0)} MB (${e.message}): resuming…`);
       await new Promise((res) => setTimeout(res, Math.min(10_000, 1000 * (attempt + 1))));
       got = fs.existsSync(part) ? fs.statSync(part).size : 0;
     }
@@ -109,7 +109,7 @@ async function githubLatest(repo, assetRe) {
     const a = (rel.assets || []).find((x) => assetRe.test(x.name));
     if (a) return { tag: rel.tag_name, name: a.name, url: a.browser_download_url, size: a.size };
   }
-  throw new Error(`aucune version téléchargeable pour ${repo}`);
+  throw new Error(`no downloadable version for ${repo}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -134,7 +134,7 @@ function blenderVersion(exe) {
   return null;
 }
 async function installBlender(progress) {
-  set('blender', { status: 'install', text: 'Recherche de la dernière version de Blender…' });
+  set('blender', { status: 'install', text: 'Looking for the latest Blender version…' });
   const idx = await (await net.fetch('https://download.blender.org/release/')).text();
   const vers = [...idx.matchAll(/href="Blender(\d+)\.(\d+)\/"/g)].map((m) => [+m[1], +m[2]]).filter(([a, b]) => a > 4 || (a === 4 && b >= 2)).sort((x, y) => y[0] - x[0] || y[1] - x[1]);
   let pick = null;
@@ -143,18 +143,18 @@ async function installBlender(progress) {
     const zips = [...page.matchAll(/href="(blender-(\d+)\.(\d+)\.(\d+)-windows-x64\.zip)"/g)].sort((x, y) => +y[4] - +x[4]);
     if (zips.length) { pick = { file: zips[0][1], url: `https://download.blender.org/release/Blender${a}.${b}/${zips[0][1]}`, ver: `${a}.${b}` }; break; }
   }
-  if (!pick) throw new Error('version Windows de Blender introuvable sur download.blender.org');
-  if (freeBytes(LOCAL()) < 1.5e9) throw new Error('espace disque insuffisant pour Blender (1,5 Go)');
+  if (!pick) throw new Error('Windows build of Blender not found on download.blender.org');
+  if (freeBytes(LOCAL()) < 1.5e9) throw new Error('not enough disk space for Blender (1.5 GB)');
   const zip = path.join(DL_DIR(), pick.file);
-  await download(pick.url, zip, (g, t) => { const p = t ? (g / t) * 100 : null; set('blender', { status: 'install', text: `Téléchargement de Blender ${pick.ver}… ${t ? `${mo(g)} / ${mo(t)}` : mo(g)}`, pct: p }); progress?.(p, state.blender.text); });
-  set('blender', { status: 'install', text: `Installation de Blender ${pick.ver}…`, pct: null });
+  await download(pick.url, zip, (g, t) => { const p = t ? (g / t) * 100 : null; set('blender', { status: 'install', text: `Downloading Blender ${pick.ver}… ${t ? `${mo(g)} / ${mo(t)}` : mo(g)}`, pct: p }); progress?.(p, state.blender.text); });
+  set('blender', { status: 'install', text: `Installing Blender ${pick.ver}…`, pct: null });
   progress?.(null, state.blender.text);
   await extract(zip, BLENDER_DIR());
   try { fs.unlinkSync(zip); } catch { /* */ }
   const exe = findBlender();
-  if (!exe) throw new Error('Blender extrait mais blender.exe introuvable');
+  if (!exe) throw new Error('Blender extracted but blender.exe not found');
   settings.set({ fivem: { blender: exe } });
-  log.info(`Blender ${pick.ver} installé : ${exe}`);
+  log.info(`Blender ${pick.ver} installed: ${exe}`);
   return exe;
 }
 
@@ -201,19 +201,19 @@ function sollumzState(exe) {
   };
 }
 async function installSollumz(exe, progress) {
-  set('sollumz', { status: 'install', text: 'Téléchargement de Sollumz…' });
+  set('sollumz', { status: 'install', text: 'Downloading Sollumz…' });
   progress?.(null, state.sollumz.text);
   const rel = await githubLatest('Sollumz/Sollumz', /^Sollumz\.zip$/i);
   const zip = path.join(DL_DIR(), `Sollumz-${rel.tag}.zip`);
   if (!fs.existsSync(zip)) await download(rel.url, zip, null, rel.size);
-  set('sollumz', { status: 'install', text: `Installation de Sollumz ${rel.tag} dans Blender…` });
+  set('sollumz', { status: 'install', text: `Installing Sollumz ${rel.tag} into Blender…` });
   progress?.(null, state.sollumz.text);
   const r = await runBlender(exe, ['-b', '--command', 'extension', 'install-file', '-r', 'user_default', '-e', zip], 5 * 60_000);
-  if (!sollumzState(exe).installed) throw new Error(`installation de Sollumz échouée : ${r.out.split('\n').filter((l) => /error|erreur/i.test(l)).slice(-2).join(' ') || `code ${r.code}`}`);
-  log.info(`Sollumz ${rel.tag} installé`);
+  if (!sollumzState(exe).installed) throw new Error(`Sollumz installation failed: ${r.out.split('\n').filter((l) => /error|erreur/i.test(l)).slice(-2).join(' ') || `code ${r.code}`}`);
+  log.info(`Sollumz ${rel.tag} installed`);
 }
 async function installSollumzDeps(exe, withPymateria, progress) {
-  set('sollumz', { status: 'install', text: withPymateria ? 'Installation des composants de Sollumz (szio, PyMateria)…' : 'Installation des composants de Sollumz (szio)…' });
+  set('sollumz', { status: 'install', text: withPymateria ? 'Installing Sollumz\'s components (szio, PyMateria)…' : 'Installing Sollumz\'s components (szio)…' });
   progress?.(null, state.sollumz.text);
   const py = [
     'import sys, importlib, json',
@@ -228,7 +228,7 @@ async function installSollumzDeps(exe, withPymateria, progress) {
   const r = await runBlender(exe, ['-b', '--online-mode', '--python-expr', py], 10 * 60_000);
   const m = r.out.match(/RESULT (\{.*\})/);
   const res = m ? JSON.parse(m[1]) : { ok: false, error: `code ${r.code}` };
-  if (!res.ok) throw new Error(`dépendances de Sollumz : ${res.error || 'échec de pip'}`);
+  if (!res.ok) throw new Error(`Sollumz dependencies: ${res.error || 'pip failed'}`);
 }
 
 /** Blender + Sollumz : vérifiés à chaque lancement, réparés si besoin. progress(pct|null, texte) → écran de chargement. */
@@ -236,14 +236,14 @@ async function ensureBlender(progress) {
   let exe = findBlender();
   try {
     if (!exe) exe = await installBlender(progress);
-    set('blender', { status: 'ok', text: `Blender ${blenderVersion(exe) || ''} prêt`, pct: null });
+    set('blender', { status: 'ok', text: `Blender ${blenderVersion(exe) || ''} ready`, pct: null });
   } catch (e) {
-    set('blender', { status: 'erreur', text: `Blender : ${e.message}` });
+    set('blender', { status: 'error', text: `Blender : ${e.message}` });
     log.warn(`Blender : ${e.message}`);
     return;
   }
   try {
-    progress?.(null, 'Vérification de Sollumz…');
+    progress?.(null, 'Checking Sollumz…');
     let st = sollumzState(exe);
     if (!st.installed) { await installSollumz(exe, progress); st = sollumzState(exe); }
     // PyMateria (export binaire .ydr / .ybn) : licence Cfx.re acceptée une fois par l'utilisateur ;
@@ -252,13 +252,13 @@ async function ensureBlender(progress) {
     if (st.pymateriaPresent && !fc.pymateriaAccepted) settings.set({ fivem: { pymateriaAccepted: true } });
     const wantPym = !!(settings.get().fivem || {}).pymateriaAccepted;
     if (!st.deps || (wantPym && !st.pymateria)) { await installSollumzDeps(exe, wantPym, progress); st = sollumzState(exe); }
-    if (!st.deps) throw new Error('composant szio absent après installation');
+    if (!st.deps) throw new Error('szio component missing after installation');
     set('sollumz', {
       status: wantPym && st.pymateria ? 'ok' : 'licence',
-      text: wantPym && st.pymateria ? 'Sollumz prêt' : 'Sollumz prêt — accepte la licence PyMateria pour exporter les modèles (.ydr / .ybn)'
+      text: wantPym && st.pymateria ? 'Sollumz ready' : 'Sollumz ready — accept the PyMateria licence to export models (.ydr / .ybn)'
     });
   } catch (e) {
-    set('sollumz', { status: 'erreur', text: `Sollumz : ${e.message}` });
+    set('sollumz', { status: 'error', text: `Sollumz : ${e.message}` });
     log.warn(`Sollumz : ${e.message}`);
   }
 }
@@ -301,37 +301,37 @@ let imagesJob = null;
 function ensureImages() {
   if (imagesJob) return imagesJob;
   const ig = settings.get().imagegen || {};
-  if (ig.enabled === false || ig.autoDownload === false) { set('images', { status: 'off', text: 'Génération d\'images désactivée' }); return Promise.resolve(); }
+  if (ig.enabled === false || ig.autoDownload === false) { set('images', { status: 'off', text: 'Image generation turned off' }); return Promise.resolve(); }
   imagesJob = (async () => {
     try {
       if (!sdExe()) {
-        set('images', { status: 'install', text: 'Moteur d\'images : téléchargement…' });
+        set('images', { status: 'install', text: 'Image engine: downloading…' });
         const rel = await githubLatest('leejet/stable-diffusion.cpp', /bin-win-vulkan-x64\.zip$/i);
         const zip = path.join(DL_DIR(), rel.name);
-        await download(rel.url, zip, (g, t) => set('images', { status: 'install', text: `Moteur d'images… ${mo(g)} / ${mo(t || rel.size)}`, pct: t ? (g / t) * 100 : null }), rel.size);
+        await download(rel.url, zip, (g, t) => set('images', { status: 'install', text: `Image engine… ${mo(g)} / ${mo(t || rel.size)}`, pct: t ? (g / t) * 100 : null }), rel.size);
         await extract(zip, IMG_DIR());
         try { fs.unlinkSync(zip); } catch { /* */ }
         fs.writeFileSync(path.join(IMG_DIR(), 'version.txt'), rel.tag);
-        log.info(`Moteur d'images installé (${rel.tag})`);
+        log.info(`Image engine installed (${rel.tag})`);
       }
       const order = ['cutout', 'qwen', 'zvae', 'zimage', 'kvae', 'klein'];
       const todo = order.filter((k) => !haveModel(k));
       const need = todo.reduce((s, k) => s + MODELS[k].size, 0);
-      if (need && freeBytes(MODELS_DIR()) < need + 2e9) throw new Error(`espace disque insuffisant (${go(need)} nécessaires sur ${MODELS_DIR().slice(0, 2)})`);
+      if (need && freeBytes(MODELS_DIR()) < need + 2e9) throw new Error(`not enough disk space (${go(need)} needed on ${MODELS_DIR().slice(0, 2)})`);
       let doneBytes = 0;
       for (const k of todo) {
         const m = MODELS[k];
         await download(m.url, modelPath(k), (g) => {
           const pct = need ? ((doneBytes + g) / need) * 100 : null;
-          set('images', { status: 'install', text: `Modèles d'images : ${m.label}… ${go(doneBytes + g)} / ${go(need)}`, pct });
+          set('images', { status: 'install', text: `Image models: ${m.label}… ${go(doneBytes + g)} / ${go(need)}`, pct });
         }, m.size);
         doneBytes += m.size;
-        log.info(`Modèle téléchargé : ${m.file}`);
+        log.info(`Model downloaded: ${m.file}`);
       }
-      set('images', { status: 'ok', text: 'Génération d\'images prête (Z-Image Turbo, FLUX.2 klein, détourage)', pct: null });
+      set('images', { status: 'ok', text: 'Image generation ready (Z-Image Turbo, FLUX.2 klein, cut-out)', pct: null });
     } catch (e) {
-      set('images', { status: 'erreur', text: `Images : ${e.message}`, pct: null });
-      log.warn(`Moteur d'images : ${e.message}`);
+      set('images', { status: 'error', text: `Images : ${e.message}`, pct: null });
+      log.warn(`Image engine: ${e.message}`);
     } finally { imagesJob = null; }
   })();
   return imagesJob;
@@ -351,7 +351,7 @@ const ai3dPaths = () => {
   };
 };
 const ai3dReady = () => fs.existsSync(ai3dPaths().ok);
-state.ai3d = { status: ai3dReady() ? 'ok' : 'absent', text: ai3dReady() ? 'Moteur 3D par IA prêt (TripoSR)' : 'Moteur 3D par IA : installé à la première utilisation' };
+state.ai3d = { status: ai3dReady() ? 'ok' : 'absent', text: ai3dReady() ? 'AI 3D engine ready (TripoSR)' : 'AI 3D engine: installed on first use' };
 
 function runCmd(exe, args, { cwd, timeoutMs = 60 * 60_000, onLine, env, signal } = {}) {
   return new Promise((resolve, reject) => {
@@ -371,7 +371,7 @@ function runCmd(exe, args, { cwd, timeoutMs = 60 * 60_000, onLine, env, signal }
     };
     child.stdout.on('data', mk());
     child.stderr.on('data', mk());
-    const t = setTimeout(() => { child.kill(); reject(new Error(`${path.basename(exe)} : délai dépassé`)); }, timeoutMs);
+    const t = setTimeout(() => { child.kill(); reject(new Error(`${path.basename(exe)}: timed out`)); }, timeoutMs);
     child.on('error', (e) => { clearTimeout(t); reject(e); });
     child.on('close', (code) => { clearTimeout(t); code === 0 ? resolve(tail) : reject(new Error(`${path.basename(exe)} ${args.slice(0, 3).join(' ')} : code ${code}\n${tail.slice(-1500)}`)); });
   });
@@ -386,27 +386,27 @@ function ensure3d(progress) {
   ai3dJob = (async () => {
     const p = ai3dPaths();
     try {
-      if (freeBytes(p.dir) < 9e9) throw new Error(`espace disque insuffisant : 9 Go libres nécessaires sur ${p.dir.slice(0, 2)}`);
+      if (freeBytes(p.dir) < 9e9) throw new Error(`not enough disk space: 9 GB free needed on ${p.dir.slice(0, 2)}`);
       if (!fs.existsSync(p.base)) {
-        say('Moteur 3D : téléchargement de Python 3.11 (python.org)…');
+        say('3D engine: downloading Python 3.11 (python.org)…');
         const zip = path.join(DL_DIR(), 'python-3.11.9.nupkg.zip');
-        await download('https://www.nuget.org/api/v2/package/python/3.11.9', zip, (g, t) => say(`Moteur 3D : Python… ${mo(g)}`, t ? (g / t) * 100 : null));
+        await download('https://www.nuget.org/api/v2/package/python/3.11.9', zip, (g, t) => say(`3D engine: Python… ${mo(g)}`, t ? (g / t) * 100 : null));
         await extract(zip, path.join(p.dir, 'python'));
         try { fs.unlinkSync(zip); } catch { /* */ }
       }
       if (!fs.existsSync(p.py)) {
-        say('Moteur 3D : création de l\'environnement Python…');
+        say('3D engine: creating the Python environment…');
         await runCmd(p.base, ['-m', 'venv', path.join(p.dir, 'venv')]);
       }
-      const pip = (args, label) => runCmd(p.py, ['-m', 'pip', 'install', '--no-input', ...args], { onLine: (l) => { if (/^(Collecting|Downloading|Installing|Successfully)/.test(l)) say(`Moteur 3D : ${label} — ${l.slice(0, 90)}`); } });
+      const pip = (args, label) => runCmd(p.py, ['-m', 'pip', 'install', '--no-input', ...args], { onLine: (l) => { if (/^(Collecting|Downloading|Installing|Successfully)/.test(l)) say(`3D engine: ${label} — ${l.slice(0, 90)}`); } });
       if (!fs.existsSync(path.join(p.dir, 'venv', 'Lib', 'site-packages', 'torch'))) {
-        say('Moteur 3D : PyTorch (≈ 2,5 Go, plusieurs minutes)…');
+        say('3D engine: PyTorch (≈ 2.5 GB, several minutes)…');
         await pip(['torch==2.5.1', '--index-url', 'https://download.pytorch.org/whl/cu121'], 'PyTorch');
       }
-      say('Moteur 3D : dépendances…');
-      await pip(['numpy<2', 'omegaconf==2.3.0', 'einops', 'transformers==4.35.0', 'trimesh', 'huggingface-hub<0.26', 'imageio', 'scikit-image', 'Pillow'], 'dépendances');
+      say('3D engine: dependencies…');
+      await pip(['numpy<2', 'omegaconf==2.3.0', 'einops', 'transformers==4.35.0', 'trimesh', 'huggingface-hub<0.26', 'imageio', 'scikit-image', 'Pillow'], 'dependencies');
       if (!fs.existsSync(path.join(p.src, 'tsr'))) {
-        say('Moteur 3D : code TripoSR (GitHub)…');
+        say('3D engine: TripoSR code (GitHub)…');
         const zip = path.join(DL_DIR(), 'TripoSR-main.zip');
         await download('https://github.com/VAST-AI-Research/TripoSR/archive/refs/heads/main.zip', zip);
         await extract(zip, p.dir);
@@ -415,16 +415,16 @@ function ensure3d(progress) {
       const W = (f) => path.join(p.weights, f);
       if (!fs.existsSync(W('config.yaml'))) await download(HF('stabilityai/TripoSR', 'config.yaml'), W('config.yaml'));
       if (!fs.existsSync(W('model.ckpt'))) {
-        await download(HF('stabilityai/TripoSR', 'model.ckpt'), W('model.ckpt'), (g, t) => say(`Moteur 3D : poids TripoSR… ${mo(g)} / ${mo(t || 1680e6)}`, t ? (g / t) * 100 : null), 1680e6);
+        await download(HF('stabilityai/TripoSR', 'model.ckpt'), W('model.ckpt'), (g, t) => say(`3D engine: TripoSR weights… ${mo(g)} / ${mo(t || 1680e6)}`, t ? (g / t) * 100 : null), 1680e6);
       }
       // l'encodeur d'image (DINO) est téléchargé au premier lancement dans p.hf
       fs.writeFileSync(p.ok, new Date().toISOString());
-      set('ai3d', { status: 'ok', text: 'Moteur 3D par IA prêt (TripoSR)', pct: null });
-      log.info('Moteur 3D par IA installé');
+      set('ai3d', { status: 'ok', text: 'AI 3D engine ready (TripoSR)', pct: null });
+      log.info('AI 3D engine installed');
       return p;
     } catch (e) {
-      set('ai3d', { status: 'erreur', text: `Moteur 3D : ${e.message.split('\n')[0]}`, pct: null });
-      log.warn(`Moteur 3D : ${e.message}`);
+      set('ai3d', { status: 'error', text: `3D engine: ${e.message.split('\n')[0]}`, pct: null });
+      log.warn(`3D engine: ${e.message}`);
       throw e;
     } finally { ai3dJob = null; }
   })();
@@ -437,17 +437,17 @@ async function startup(progress) {
   checkComponents();
   try { await ensureBlender(progress); } catch (e) { log.warn(e.message); }
   const r = imagesReady();
-  if (r.fast && r.quality && r.cutout) set('images', { status: 'ok', text: 'Génération d\'images prête', pct: null });
+  if (r.fast && r.quality && r.cutout) set('images', { status: 'ok', text: 'Image generation ready', pct: null });
   else {
     const missing = Object.keys(MODELS).filter((k) => !haveModel(k)).reduce((s, k) => s + MODELS[k].size, 0);
-    progress?.(null, `Modèles d'images : téléchargement en arrière-plan (${go(missing)})…`);
+    progress?.(null, `Image models: downloading in the background (${go(missing)})…`);
     ensureImages();
   }
 }
 
 /** Vérifie (et répare si besoin) tous les composants déclarés dans components.js. */
 function checkComponents() {
-  return require('./components').checkAll(set).catch((e) => log.warn(`Composants : ${e.message}`));
+  return require('./components').checkAll(set).catch((e) => log.warn(`Components: ${e.message}`));
 }
 
 module.exports = { checkComponents, startup, status, ensureBlender, ensureImages, ensure3d, ai3dPaths, ai3dReady, runCmd, acceptPymateria, findBlender, blenderVersion, sollumzState, sdExe, modelPath, imagesReady, MODELS, onStatus: (fn) => { listener = fn; } };

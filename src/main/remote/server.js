@@ -52,7 +52,7 @@ function deviceName(ua, hint) {
     else if (/Android/.test(u)) dev = 'Android';
     else if (/Windows/.test(u)) dev = 'PC Windows';
     else if (/Macintosh/.test(u)) dev = 'Mac';
-    else dev = 'Appareil';
+    else dev = 'Device';
   }
   const br = /SamsungBrowser/.test(u) ? 'Samsung Internet' : /EdgA?\//.test(u) ? 'Edge' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /CriOS|Chrome/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : '';
   return [dev, hint === 'app' ? 'appli' : br].filter(Boolean).join(' · ').slice(0, 60);
@@ -64,7 +64,7 @@ function devices() {
 }
 function removeDevice(id) {
   const tk = loadTokens();
-  for (const k of [...tk.keys()]) if (tokenId(k) === id) { log.info(`Appareil retiré : ${tk.get(k).name || tk.get(k).device}`); tk.delete(k); }
+  for (const k of [...tk.keys()]) if (tokenId(k) === id) { log.info(`Device removed: ${tk.get(k).name || tk.get(k).device}`); tk.delete(k); }
   saveTokens();
   // ses notifications s'arrêtent aussi
   try { require('./push').prune(new Set([...tk.keys()].map(tokenId))); } catch { /* */ }
@@ -132,10 +132,10 @@ function mainWindow() {
 }
 function call(op, args = {}, timeoutMs = 20000) {
   const w = mainWindow();
-  if (!w) return Promise.reject(new Error('fenêtre principale fermée'));
+  if (!w) return Promise.reject(new Error('main window closed'));
   return new Promise((resolve, reject) => {
     const rid = `r${++seq}`;
-    const t = setTimeout(() => { pending.delete(rid); reject(new Error('pas de réponse de l\'application')); }, timeoutMs);
+    const t = setTimeout(() => { pending.delete(rid); reject(new Error('no answer from the app')); }, timeoutMs);
     pending.set(rid, { resolve, reject, t });
     w.webContents.send('remote:req', { rid, op, args });
   });
@@ -145,7 +145,7 @@ ipcMain.handle('remote:reply', (_e, { rid, ok, result, error }) => {
   if (!p) return;
   pending.delete(rid);
   clearTimeout(p.t);
-  if (ok) p.resolve(result); else p.reject(new Error(error || 'erreur'));
+  if (ok) p.resolve(result); else p.reject(new Error(error || 'error'));
 });
 
 // ---------------------------------------------------------------------------
@@ -187,8 +187,8 @@ function readBody(req, max = 25 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
-    req.on('data', (c) => { size += c.length; if (size > max) { reject(new Error('trop volumineux')); req.destroy(); } else chunks.push(c); });
-    req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch { reject(new Error('JSON invalide')); } });
+    req.on('data', (c) => { size += c.length; if (size > max) { reject(new Error('too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch { reject(new Error('invalid JSON')); } });
     req.on('error', reject);
   });
 }
@@ -207,18 +207,18 @@ async function api(req, res, url) {
   const ip = req.socket.remoteAddress;
   const p = url.pathname;
   const post = req.method === 'POST';
-  if (post && req.headers['x-claudette'] !== '1') return send(res, 403, { error: 'requête refusée' });
+  if (post && req.headers['x-claudette'] !== '1') return send(res, 403, { error: 'request refused' });
 
   if (p === '/api/login' && post) {
     const f = fails.get(ip) || { n: 0, until: 0 };
-    if (f.until > Date.now()) return send(res, 429, { error: `Trop d'essais : réessaie dans ${Math.ceil((f.until - Date.now()) / 1000)} s` });
+    if (f.until > Date.now()) return send(res, 429, { error: `Too many tries: try again in ${Math.ceil((f.until - Date.now()) / 1000)} s` });
     const { pin, uid, mode } = await readBody(req, 4096);
     const ok = /^\d{6}$/.test(String(pin)) && crypto.timingSafeEqual(Buffer.from(String(pin)), Buffer.from(ensurePin()));
     if (!ok) {
       f.n++;
       if (f.n >= 5) { f.until = Date.now() + 60_000; f.n = 0; }
       fails.set(ip, f);
-      log.warn(`Code PIN incorrect depuis ${ip}`);
+      log.warn(`Wrong PIN from ${ip}`);
       return send(res, 401, { error: 'Code incorrect' });
     }
     fails.delete(ip);
@@ -231,12 +231,12 @@ async function api(req, res, url) {
     if (u) for (const [k, t] of [...tk]) if (t.uid === u) { name = t.name || name; at = t.at || at; tk.delete(k); }
     tk.set(tok, { uid: u, name, at, seen: Date.now(), refreshed: Date.now() });
     saveTokens();
-    log.info(`Appareil autorisé : ${name}`);
+    log.info(`Device allowed: ${name}`);
     setTok(res, tok);
     return send(res, 200, { ok: true, name });
   }
   const me = authed(req, res);
-  if (!me) return send(res, 401, { error: 'non connecté' });
+  if (!me) return send(res, 401, { error: 'not connected' });
 
   if (p === '/api/logout' && post) {
     loadTokens().delete(me);
@@ -277,22 +277,28 @@ async function api(req, res, url) {
     const small = img.getSize().width > w ? img.resize({ width: w, quality: 'good' }) : img;
     return send(res, 200, small.toJPEG(70), 'image/jpeg');
   }
-  return send(res, 404, { error: 'introuvable' });
+  return send(res, 404, { error: 'not found' });
 }
 
 function serveStatic(req, res, url) {
   let p = url.pathname === '/' ? '/index.html' : url.pathname;
   if (p === '/icon-192.png') return send(res, 200, icon(192), 'image/png');
   if (p === '/icon-512.png' || p === '/apple-touch-icon.png') return send(res, 200, icon(p === '/apple-touch-icon.png' ? 180 : 512), 'image/png');
+  // langue de l'interface : dictionnaire + traducteur partagé avec l'app
+  if (p === '/lang.js') {
+    const body = `window.api = window.api || {}; window.api.i18n = { get: () => (${JSON.stringify(require('../i18n').payload())}) };`;
+    return send(res, 200, body, 'text/javascript; charset=utf-8');
+  }
   let file;
-  if (p === '/lib/marked.js') file = path.join(NODE_MODULES, 'marked', 'lib', 'marked.umd.js');
+  if (p === '/lib/i18n.js') file = path.join(__dirname, '..', '..', 'renderer', 'js', 'i18n.js');
+  else if (p === '/lib/marked.js') file = path.join(NODE_MODULES, 'marked', 'lib', 'marked.umd.js');
   else if (p === '/lib/purify.js') file = path.join(NODE_MODULES, 'dompurify', 'dist', 'purify.min.js');
   else {
     file = path.normalize(path.join(STATIC, p));
-    if (!file.startsWith(STATIC)) return send(res, 403, 'interdit', 'text/plain');
+    if (!file.startsWith(STATIC)) return send(res, 403, 'forbidden', 'text/plain');
   }
   fs.readFile(file, (err, data) => {
-    if (err) return send(res, 404, 'introuvable', 'text/plain');
+    if (err) return send(res, 404, 'not found', 'text/plain');
     res.writeHead(200, { ...HEADERS, 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': p === '/sw.js' ? 'no-cache' : 'no-cache' });
     res.end(data);
   });
@@ -300,7 +306,7 @@ function serveStatic(req, res, url) {
 
 function handler(req, res) {
   if (!isLocal(req.socket.remoteAddress)) {
-    log.warn(`Accès refusé (hors réseau local) : ${req.socket.remoteAddress}`);
+    log.warn(`Access refused (outside the local network): ${req.socket.remoteAddress}`);
     res.writeHead(403); return res.end();
   }
   const url = new URL(req.url, 'http://local');
@@ -318,7 +324,7 @@ function stop() {
   try { server.close(); } catch { /* */ }
   server = null;
   current = { port: 0 };
-  log.info('Accès web arrêté');
+  log.info('Web access stopped');
 }
 let retryTimer = null;
 function apply(attempt = 0) {
@@ -338,17 +344,17 @@ function apply(attempt = 0) {
     current = { port: 0, error: e.message };
     // port encore tenu (ancien Claudette qui se ferme après une mise à jour, fermeture pas finie…) : on réessaie
     if (e.code === 'EADDRINUSE' && attempt < 15) {
-      log.warn(`Accès web : port ${c.port} occupé, nouvel essai (${attempt + 1}/15)`);
+      log.warn(`Web access: port ${c.port} busy, retrying (${attempt + 1}/15)`);
       retryTimer = setTimeout(() => apply(attempt + 1), 2000);
       return;
     }
-    log.error(`Accès web : ${e.code === 'EADDRINUSE' ? `le port ${c.port} est déjà utilisé par un autre programme, choisis-en un autre` : e.message}`);
+    log.error(`Web access: ${e.code === 'EADDRINUSE' ? `port ${c.port} is already used by another program, choose another one` : e.message}`);
   });
   // uniquement sur ce PC : le téléphone passe par le relais configuré, rien n'est ouvert sur le réseau local
   srv.listen(c.port, '127.0.0.1', () => {
     if (server !== srv) return;
     current = { port: c.port };
-    log.info(`Accès web actif (local 127.0.0.1:${c.port}, à distance via le relais)`);
+    log.info(`Web access on (local 127.0.0.1:${c.port}, remote through the relay)`);
   });
 }
 
@@ -365,7 +371,7 @@ async function info() {
 
 function init() {
   apply();
-  try { require('./tunnel').init(); } catch (e) { log.warn(`Relais : ${e.message}`); }
+  try { require('./tunnel').init(); } catch (e) { log.warn(`Relay: ${e.message}`); }
   let last = JSON.stringify(cfg());
   settings.onChange(() => {
     const now = JSON.stringify(cfg());

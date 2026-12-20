@@ -45,12 +45,12 @@ function display(n) {
   const list = displays();
   if (n === undefined || n === null || n === '') return list.find((d) => d.primary) || list[0];
   const d = list.find((x) => x.n === Number(n));
-  if (!d) throw new Error(`Écran ${n} inexistant (écrans disponibles : ${list.map((x) => x.n).join(', ')})`);
+  if (!d) throw new Error(`Screen ${n} doesn't exist (available screens: ${list.map((x) => x.n).join(', ')})`);
   return d;
 }
 
 function listText() {
-  return displays().map((d) => `Écran ${d.n} : ${d.phys.width}x${d.phys.height}${d.primary ? ' (principal)' : ''}`).join('\n');
+  return displays().map((d) => `Screen ${d.n}: ${d.phys.width}x${d.phys.height}${d.primary ? ' (principal)' : ''}`).join('\n');
 }
 
 /** Capture d'un écran (nativeImage en pixels physiques). Les indicateurs sont exclus (setContentProtection). */
@@ -58,7 +58,7 @@ async function capture(n) {
   const d = display(n);
   const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: d.phys.width, height: d.phys.height } });
   const src = sources.find((s) => String(s.display_id) === String(d.id)) || sources[d.n - 1] || sources[0];
-  if (!src) throw new Error('Capture d\'écran impossible');
+  if (!src) throw new Error('Screenshot failed');
   let img = src.thumbnail;
   const sz = img.getSize();
   if (sz.width !== d.phys.width) img = img.resize({ width: d.phys.width, height: d.phys.height, quality: 'best' });
@@ -99,7 +99,7 @@ function ensureHelper() {
       }
     }
   });
-  helper.stderr.on('data', (d) => log.warn(`pilote : ${d.toString().slice(0, 200)}`));
+  helper.stderr.on('data', (d) => log.warn(`driver: ${d.toString().slice(0, 200)}`));
   helper.on('exit', () => { helper = null; });
   return helper;
 }
@@ -108,7 +108,7 @@ function send(cmd, timeoutMs = 15000) {
   const h = ensureHelper();
   const id = `c${++seq}`;
   return new Promise((resolve, reject) => {
-    const t = setTimeout(() => { waiting.delete(id); reject(new Error('Pilote souris/clavier : pas de réponse')); }, timeoutMs);
+    const t = setTimeout(() => { waiting.delete(id); reject(new Error('Mouse/keyboard driver: no answer')); }, timeoutMs);
     waiting.set(id, { resolve: (v) => { clearTimeout(t); resolve(v); }, reject: (e) => { clearTimeout(t); reject(e); } });
     h.stdin.write(JSON.stringify({ ...cmd, id }) + '\n');
   });
@@ -117,8 +117,8 @@ function send(cmd, timeoutMs = 15000) {
 /** Coordonnées de capture (écran n) → pixels physiques de l'écran virtuel. */
 function toPhys(d, x, y) {
   const X = Number(x); const Y = Number(y);
-  if (!Number.isFinite(X) || !Number.isFinite(Y)) throw new Error('x et y doivent être des nombres (pixels de la capture)');
-  if (X < 0 || Y < 0 || X > d.phys.width || Y > d.phys.height) throw new Error(`(${X}, ${Y}) hors de l'écran ${d.n} (${d.phys.width}x${d.phys.height})`);
+  if (!Number.isFinite(X) || !Number.isFinite(Y)) throw new Error('x and y must be numbers (pixels of the capture)');
+  if (X < 0 || Y < 0 || X > d.phys.width || Y > d.phys.height) throw new Error(`(${X}, ${Y}) outside screen ${d.n} (${d.phys.width}x${d.phys.height})`);
   return { x: Math.round(d.phys.x + X), y: Math.round(d.phys.y + Y) };
 }
 
@@ -150,7 +150,7 @@ function keysToSendKeys(spec) {
 // ---------------------------------------------------------------------------
 // Indicateur à l'écran
 // ---------------------------------------------------------------------------
-function showOverlay(label = 'Claudette contrôle cet écran') {
+function showOverlay(label = 'Claudette is controlling this screen') {
   clearTimeout(hideTimer);
   if (!overlays.length) {
     for (const d of displays()) {
@@ -168,7 +168,7 @@ function showOverlay(label = 'Claudette contrôle cet écran') {
       overlays.push({ w, d });
     }
     try { globalShortcut.register('Control+Alt+Escape', emergencyStop); } catch { /* raccourci déjà pris */ }
-    log.info('Contrôle du PC : indicateur affiché (Ctrl+Alt+Échap pour arrêter).');
+    log.info('PC control: indicator shown (Ctrl+Alt+Esc to stop).');
   }
   for (const o of overlays) o.w.webContents.send?.('noop');
   overlayEval(`window.zoxSetLabel && window.zoxSetLabel(${JSON.stringify(label)})`);
@@ -197,7 +197,7 @@ function hideOverlay(delay = 1500) {
 }
 
 function emergencyStop() {
-  log.warn('ARRÊT D\'URGENCE (Ctrl+Alt+Échap) : contrôle du PC interrompu.');
+  log.warn('EMERGENCY STOP (Ctrl+Alt+Esc): PC control interrupted.');
   for (const fn of stopHandlers) { try { fn(); } catch { /* ignore */ } }
   hideOverlay(0);
 }
@@ -211,9 +211,9 @@ async function click(n, x, y, { button = 'left', double = false } = {}) {
   const d = display(n);
   const p = toPhys(d, x, y);
   showOverlay();
-  pulse(d, x, y, double ? 'double clic' : button === 'right' ? 'clic droit' : 'clic');
+  pulse(d, x, y, double ? 'double click' : button === 'right' ? 'right click' : 'click');
   await send({ op: 'click', x: p.x, y: p.y, button, double: !!double });
-  return `Clic ${button}${double ? ' double' : ''} en (${Math.round(x)}, ${Math.round(y)}) sur l'écran ${d.n}`;
+  return `Click ${button}${double ? ' double' : ''} at (${Math.round(x)}, ${Math.round(y)}) on screen ${d.n}`;
 }
 
 async function move(n, x, y) {
@@ -222,7 +222,7 @@ async function move(n, x, y) {
   showOverlay();
   pulse(d, x, y, '');
   await send({ op: 'move', x: p.x, y: p.y });
-  return `Souris en (${Math.round(x)}, ${Math.round(y)}) sur l'écran ${d.n}`;
+  return `Mouse at (${Math.round(x)}, ${Math.round(y)}) on screen ${d.n}`;
 }
 
 async function drag(n, x, y, x2, y2) {
@@ -230,31 +230,31 @@ async function drag(n, x, y, x2, y2) {
   const a = toPhys(d, x, y);
   const b = toPhys(d, x2, y2);
   showOverlay();
-  pulse(d, x, y, 'glisser');
+  pulse(d, x, y, 'drag');
   await send({ op: 'drag', x: a.x, y: a.y, x2: b.x, y2: b.y }, 20000);
-  return `Glisser de (${x}, ${y}) à (${x2}, ${y2}) sur l'écran ${d.n}`;
+  return `Drag from (${x}, ${y}) to (${x2}, ${y2}) on screen ${d.n}`;
 }
 
 async function scroll(amount) {
   showOverlay();
   await send({ op: 'scroll', amount: Math.max(-30, Math.min(30, Number(amount) || -3)) });
-  return `Défilement de ${amount} cran(s)`;
+  return `Scrolling ${amount} notch(es)`;
 }
 
 async function typeText(text) {
   const t = String(text || '');
-  if (!t) throw new Error('text vide');
-  if (t.length > 2000) throw new Error('2000 caractères maximum par saisie');
+  if (!t) throw new Error('empty text');
+  if (t.length > 2000) throw new Error('2000 characters max per input');
   showOverlay();
-  overlayEval('window.zoxPulse && window.zoxPulse(-1, -1, "saisie clavier")');
+  overlayEval('window.zoxPulse && window.zoxPulse(-1, -1, "keyboard input")');
   // les retours à la ligne deviennent Entrée
   await send({ op: 'type', text: t.split('\n').map(escapeKeys).join('{ENTER}') }, 60000);
-  return `Texte tapé (${t.length} caractères)`;
+  return `Text typed (${t.length} characters)`;
 }
 
 async function pressKeys(spec) {
   const k = keysToSendKeys(spec);
-  if (/^%\{F4\}$/.test(k.text)) throw new Error('alt+f4 interdit (fermerait la fenêtre active sans contrôle)');
+  if (/^%\{F4\}$/.test(k.text)) throw new Error('alt+f4 forbidden (would close the active window without control)');
   showOverlay();
   overlayEval(`window.zoxPulse && window.zoxPulse(-1, -1, ${JSON.stringify(spec)})`);
   await send({ op: 'keys', text: k.text, win: k.win });
@@ -273,19 +273,19 @@ function fit28(img, maxW = 1288) {
 }
 
 async function look(n, question, { http, signal }) {
-  showOverlay('Claudette regarde cet écran');
+  showOverlay('Claudette is looking at this screen');
   const { img, d } = await capture(n);
   const f = saveTmp(fit28(img).img, `ecran${d.n}`);
-  const text = await require('../vision').describe(f, question || 'Décris l\'écran : fenêtres ouvertes, application active, texte lisible, boutons.', { http, signal });
+  const text = await require('../vision').describe(f, question || 'Describe the screen: open windows, active app, readable text, buttons.', { http, signal });
   return { text, image: thumb(img), d };
 }
 
 async function askLocate(file, W, H, target, { http, signal }) {
   const vision = require('../vision');
   const raw = await vision.ask(file, [
-    `Trouve dans cette capture d'écran (${W}x${H} pixels) l'élément : « ${target} ».`,
-    'Réponds UNIQUEMENT en JSON : {"found": true|false, "x": entier, "y": entier, "confidence": 0.0-1.0, "label": "texte de l\'élément"}',
-    `x, y = CENTRE de l'élément en pixels de cette image (0 <= x < ${W}, 0 <= y < ${H}). found false si tu n'es pas sûr.`
+    `In this screenshot (${W}x${H} pixels), find the element: “${target}”.`,
+    'Answer ONLY in JSON: {"found": true|false, "x": integer, "y": integer, "confidence": 0.0-1.0, "label": "the element\'s text"}',
+    `x, y = CENTRE of the element in pixels of this image (0 <= x < ${W}, 0 <= y < ${H}). found false if you're not sure.`
   ].join('\n'), { http, signal, json: true });
   let j = null;
   try { j = JSON.parse(raw); } catch { const m = String(raw).match(/\{[\s\S]*\}/); if (m) { try { j = JSON.parse(m[0]); } catch { /* ignore */ } } }
@@ -298,17 +298,17 @@ async function askLocate(file, W, H, target, { http, signal }) {
  * analyse approfondie par zones (4 quarts zoomés x2, avec chevauchement).
  */
 async function find(n, target, { http, signal, onStage }) {
-  showOverlay('Claudette cherche sur cet écran');
+  showOverlay('Claudette is searching this screen');
   const { img, d } = await capture(n);
   const full = fit28(img);
-  onStage?.('Analyse rapide de l\'écran');
+  onStage?.('Quick screen analysis');
   const f1 = saveTmp(full.img, `find${d.n}`);
   let hit = await askLocate(f1, full.W, full.H, target, { http, signal });
   let pass = 'rapide';
   if (hit) hit = { ...hit, x: hit.x * full.sx, y: hit.y * full.sy };
   if (!hit || hit.confidence < 0.6) {
-    pass = 'approfondie';
-    onStage?.('Analyse approfondie (zoom par zones)');
+    pass = 'deep';
+    onStage?.('Deep analysis (zooming by areas)');
     const { width, height } = img.getSize();
     const tw = Math.round(width * 0.58); const th = Math.round(height * 0.58);
     const zones = [[0, 0], [width - tw, 0], [0, height - th], [width - tw, height - th]];
@@ -324,7 +324,7 @@ async function find(n, target, { http, signal, onStage }) {
     }
     hit = best;
   }
-  if (hit) pulse(d, hit.x, hit.y, 'trouvé');
+  if (hit) pulse(d, hit.x, hit.y, 'found');
   return { hit: hit && { ...hit, x: Math.round(hit.x), y: Math.round(hit.y) }, pass, d, image: thumb(img) };
 }
 

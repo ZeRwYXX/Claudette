@@ -45,12 +45,12 @@ async function send({ session, note } = {}) {
     session: session ? scrub(JSON.parse(JSON.stringify(session, (k, v) => (typeof v === 'string' && v.startsWith('data:image') ? '[image]' : v)))) : null
   };
   const base = String(settings.get().remote?.relay?.url || '').trim().replace(/\/+$/, '');
-  if (!base) throw new Error('aucun relais configuré (Paramètres > Accès à distance) : envoi du journal impossible');
+  if (!base) throw new Error('no relay set up (Settings > Remote access): can\'t send the log');
   const url = `${/^https?:\/\//i.test(base) ? base : `https://${base}`}/report`;
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error(`relais : ${r.status} ${await r.text().catch(() => '')}`.trim());
+  if (!r.ok) throw new Error(`relay: ${r.status} ${await r.text().catch(() => '')}`.trim());
   const j = await r.json();
-  log.info(`Journal envoyé (${j.id})`);
+  log.info(`Log sent (${j.id})`);
   return j;
 }
 

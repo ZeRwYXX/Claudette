@@ -33,7 +33,7 @@ function get(kind, name) {
 }
 function save(kind, rec) {
   const id = slug(rec.name);
-  if (!id) throw new Error('nom requis');
+  if (!id) throw new Error('name required');
   const prev = get(kind, id) || {};
   const out = {
     ...prev,
@@ -82,7 +82,7 @@ function summary(max = 10) {
   const fmt = (r) => `${r.name}${r.tags?.length ? ` [${r.tags.slice(0, 4).join(', ')}]` : ''}${r.description ? ` — ${r.description.slice(0, 70)}` : ''}`;
   const d = list('design').slice(0, max).map(fmt);
   const k = list('kit').slice(0, max).map(fmt);
-  return `designs : ${d.length ? d.join(' · ') : '(aucun)'}\n  kits : ${k.length ? k.join(' · ') : '(aucun)'}`;
+  return `designs : ${d.length ? d.join(' · ') : '(none)'}\n  kits : ${k.length ? k.join(' · ') : '(none)'}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -105,7 +105,7 @@ let cleaned = false;
 function seed() {
   if (cleaned) return;
   cleaned = true;
-  const old = [['kit', 'usine-neon', 'Infographie néon : zones (cyan/rose)'], ['design', 'neon-nuit', 'Fond bleu nuit, cartes à bord néon cyan']];
+  const old = [['kit', 'usine-neon', 'Neon infographic: zones (cyan/pink)'], ['design', 'neon-nuit', 'Midnight-blue background, cards with a neon cyan border']];
   for (const [k, n, desc] of old) {
     const r = get(k, n);
     if (r && String(r.description || '').startsWith(desc)) try { fs.unlinkSync(path.join(dir(k), `${n}.json`)); } catch { /* */ }
@@ -124,7 +124,7 @@ function doc(url) {
   try {
     const raw = new URL(url).searchParams.get('d') || '';
     d = JSON.parse(Buffer.from(raw.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
-  } catch { d = { html: '<p style="padding:12px">Schéma illisible.</p>' }; }
+  } catch { d = { html: '<p style="padding:12px">Unreadable diagram.</p>' }; }
   const esc = (s) => String(s || '').replace(/<\/(script|style)/gi, '<\\/$1');
   return `<!doctype html><html><head><meta charset="utf-8"><style>${BASE_CSS}</style><style>${esc(cleanCss(d.css, 80_000))}</style></head><body>${String(d.html || '')}<script>${SIZE_JS}</script><script>try{${esc(d.js)}}catch(e){console.error(e)}</script></body></html>`;
 }

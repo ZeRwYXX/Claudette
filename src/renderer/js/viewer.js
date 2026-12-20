@@ -24,7 +24,7 @@ App.viewer = (() => {
       : App.util.esc(file.content);
     $('#viewerEdit').classList.add('hidden');
     $('.viewer-code').classList.remove('hidden');
-    $('#vEdit span').textContent = 'Éditer';
+    $('#vEdit span').textContent = 'Edit';
     $('#vSave').classList.add('hidden');
   }
 
@@ -36,7 +36,7 @@ App.viewer = (() => {
       ta.value = file.content;
       ta.classList.remove('hidden');
       $('.viewer-code').classList.add('hidden');
-      $('#vEdit span').textContent = 'Aperçu';
+      $('#vEdit span').textContent = 'Preview';
       $('#vSave').classList.remove('hidden');
       ta.focus();
     } else {
@@ -51,7 +51,7 @@ App.viewer = (() => {
     try {
       await window.api.files.write(file.path, content);
       file.content = content;
-      toast(`Enregistré (${file.name}), copie .bak créée`, 'ok');
+      toast(`Saved (${file.name}), .bak copy created`, 'ok');
     } catch (e) { toast(e.message, 'err', 6000); }
   }
 
@@ -63,7 +63,7 @@ App.viewer = (() => {
       if (!file) return;
       App.chat.addAttachment({ name: file.name, icon: 'file-code', content: App.chat.fileBlock(file) });
       App.ui.showTab('chat');
-      $('#input').value = `Analyse ${file.name} : bugs, failles de sécurité (events non validés), problèmes de performance. Propose les correctifs.`;
+      $('#input').value = `Analyse ${file.name}: bugs, security holes (unvalidated events), performance problems. Suggest the fixes.`;
       $('#input').focus();
     });
     $('#vExternal').addEventListener('click', () => file && window.api.files.openExternal(file.path));

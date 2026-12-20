@@ -48,6 +48,7 @@ Use it like any coding agent, on any project: scripts, web apps, tools, config f
 | 🛡️ **Guard rails** | Five permission levels including a Plan mode, a command guard that blocks dangerous patterns, and a checkpoint for every edit. |
 | 🖥️ **Control center** | Terminal, file browser, process manager for FXServer and backups, network checks, virtual drive. |
 | 📱 **Phone access** | Pair your phone with a QR code and a PIN, and follow or approve the agent from anywhere. |
+| 🌍 **Six languages** | English by default, plus Français, Español, Deutsch, Italiano and Português. The AI answers in the language you pick. |
 
 ---
 
@@ -121,6 +122,10 @@ The **Atelier** draws live diagrams and infographics while the AI works. Next to
     <td><img src="docs/images/terminal.png" alt="Integrated terminal"></td>
   </tr>
 </table>
+
+### Your language
+
+The interface and the AI's answers follow the language you pick in **Settings → Language**: English (default), French, Spanish, German, Italian or Portuguese. The windows reload straight away, and the agent writes its replies in that language.
 
 👉 Every feature is described in the **[feature guide](docs/features.md)**.
 

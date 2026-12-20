@@ -1,7 +1,7 @@
 /* sw.js — Service worker : interface mise en cache (ouverture rapide, « Installer l'application » sur Android),
  * données (/api) toujours par le réseau, et NOTIFICATIONS (tâche terminée, question / autorisation en attente). */
-const CACHE = 'claudette-v5';
-const SHELL = ['/', '/app.css', '/app.js', '/lib/marked.js', '/lib/purify.js', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest'];
+const CACHE = 'claudette-v6';
+const SHELL = ['/', '/app.css', '/app.js', '/lib/marked.js', '/lib/purify.js', '/lib/i18n.js', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

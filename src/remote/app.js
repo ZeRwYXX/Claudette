@@ -53,14 +53,14 @@
   // ---------- API ----------
   async function api(path, body) {
     const r = await fetch(path, body === undefined ? { credentials: 'same-origin' } : { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Claudette': '1' }, body: JSON.stringify(body) });
-    if (r.status === 401 && path !== '/api/login') { renderLogin(); throw new Error('non connecté'); }
+    if (r.status === 401 && path !== '/api/login') { renderLogin(); throw new Error('not connected'); }
     const j = r.headers.get('content-type')?.includes('json') ? await r.json() : null;
-    if (!r.ok) throw new Error(j?.error || `erreur ${r.status}`);
+    if (!r.ok) throw new Error(j?.error || `error ${r.status}`);
     return j;
   }
 
   // ---------- État ----------
-  const MODES = [['', 'Agent', 'code'], ['scripts', 'Scripts', 'gamepad'], ['vehicules', 'Véhicules', 'gamepad'], ['props', 'Props', 'gamepad'], ['mapping', 'Mapping', 'gamepad'], ['shell', 'Shell', 'gamepad']];
+  const MODES = [['', 'Agent', 'code'], ['scripts', 'Scripts', 'gamepad'], ['vehicules', 'Vehicles', 'gamepad'], ['props', 'Props', 'gamepad'], ['mapping', 'Mapping', 'gamepad'], ['shell', 'Shell', 'gamepad']];
   const S = { pcName: '', version: '', assistants: [], recents: [], convId: null, conv: null, pick: { space: 'code', fivem: '', assistant: null }, images: [], lastSig: '' };
   let pollT = null;
   let recentT = null;
@@ -74,9 +74,9 @@
     box.innerHTML = DOMPurify.sanitize(marked.parse(String(text || ''), { breaks: true, gfm: true }));
     for (const pre of box.querySelectorAll('pre')) {
       const code = pre.querySelector('code');
-      const lang = (code?.className.match(/language-([\w-]+)/) || [])[1] || 'texte';
+      const lang = (code?.className.match(/language-([\w-]+)/) || [])[1] || 'text';
       const raw = code ? code.textContent : pre.textContent;
-      const wrap = h(`<div class="code"><div class="bar"><span>${esc(lang)} · ${[...raw.replace(/\n+$/, '')].length} car.</span><button>${ic('copy')}<span>Copier</span></button></div></div>`);
+      const wrap = h(`<div class="code"><div class="bar"><span>${esc(lang)} · ${[...raw.replace(/\n+$/, '')].length} chars</span><button>${ic('copy')}<span>Copy</span></button></div></div>`);
       const p2 = document.createElement('pre');
       p2.textContent = raw;
       wrap.append(p2);
@@ -84,8 +84,8 @@
         try { await navigator.clipboard.writeText(raw); } catch {
           const ta = document.createElement('textarea'); ta.value = raw; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
         }
-        wrap.querySelector('button span').textContent = 'Copié';
-        setTimeout(() => { const s = wrap.querySelector('button span'); if (s) s.textContent = 'Copier'; }, 1500);
+        wrap.querySelector('button span').textContent = 'Copied';
+        setTimeout(() => { const s = wrap.querySelector('button span'); if (s) s.textContent = 'Copy'; }, 1500);
       };
       pre.replaceWith(wrap);
     }
@@ -100,10 +100,10 @@
     $app.replaceChildren(h(`<div class="login">
       <div class="mark"><i></i></div>
       <h2>Claudette</h2>
-      <p>Entre le code PIN affiché sur ton PC (Paramètres &gt; Accès web).</p>
+      <p>Enter the PIN shown on your PC (Settings &gt; Web access).</p>
       <input class="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" />
       <div class="err"></div>
-      <button class="bigbtn">Se connecter</button>
+      <button class="bigbtn">Sign in</button>
     </div>`));
     const input = $app.querySelector('.pin');
     const go = async () => {
@@ -130,7 +130,7 @@
       h('<div class="hello"><div class="mark"><i></i></div><h2></h2><p></p></div>'),
       h('<div class="modes"></div>'),
       h(`<div class="composer"><div class="att"></div><div class="pill">
-          <label class="rb">${ic('plus')}<input type="file" accept="image/*" multiple hidden /></label>
+          <label class="rb">${ic('more')}<input type="file" accept="image/*" multiple hidden /></label>
           <textarea rows="1" placeholder="Écris à Claudette…"></textarea>
           <button class="rb ghost mic hidden">${ic('mic')}</button>
           <button class="rb go send">${ic('up')}</button>
@@ -139,7 +139,7 @@
       h(`<aside class="drawer">
           <div class="dr-head"><h3>Claudette</h3><button class="round" data-a="screen">${ic('screen')}</button><button class="round" data-a="settings">${ic('gear')}</button></div>
           <div class="dr-body"></div>
-          <div class="dr-foot"><button class="avatar" data-a="settings"></button><button class="newbtn" data-a="new">${ic('plus')}<span>Nouvelle session</span></button></div>
+          <div class="dr-foot"><button class="avatar" data-a="settings"></button><button class="newbtn" data-a="new">${ic('more')}<span>New session</span></button></div>
         </aside>`)
     );
     $app.querySelectorAll('[data-a]').forEach((b) => {
@@ -175,7 +175,7 @@
     const navs = [
       h(`<button class="nav">${ic('code')}<span>Agent (code)</span></button>`),
       ...S.assistants.map((a) => h(`<button class="nav" data-as="${esc(a.id)}">${ic(a.icon)}<span>${esc(a.name)}</span></button>`)),
-      h(`<button class="nav">${ic('screen')}<span>Écran du PC</span></button>`)
+      h(`<button class="nav">${ic('screen')}<span>PC screen</span></button>`)
     ];
     navs[0].onclick = () => { closeDrawer(); newConv({ space: 'code', fivem: '', assistant: null }); };
     navs.slice(1, -1).forEach((b) => { b.onclick = () => { closeDrawer(); newConv({ space: 'chat', fivem: '', assistant: b.dataset.as }); }; });
@@ -185,7 +185,7 @@
       b.onclick = () => { closeDrawer(); openConv(s.id); };
       return b;
     });
-    body.replaceChildren(...navs, h('<div class="dr-label">Récents</div>'), ...(list.length ? list : [h('<div class="dr-label" style="color:var(--text-4)">Aucune conversation</div>')]));
+    body.replaceChildren(...navs, h('<div class="dr-label">Recent</div>'), ...(list.length ? list : [h('<div class="dr-label" style="color:var(--text-4)">No conversations</div>')]));
   }
 
   async function refreshRecents() {
@@ -203,7 +203,7 @@
   // ---------- Nouvelle conversation / conversation ----------
   function greeting() {
     const hr = new Date().getHours();
-    return hr < 5 ? 'C\'est une session de nuit.' : hr < 12 ? 'Bonjour, on s\'y met ?' : hr < 18 ? 'Bon après-midi.' : hr < 23 ? 'Bonsoir.' : 'C\'est une session de nuit.';
+    return hr < 5 ? 'Burning the midnight oil.' : hr < 12 ? 'Hi, shall we get started?' : hr < 18 ? 'Good afternoon.' : hr < 23 ? 'Good evening.' : 'Burning the midnight oil.';
   }
   function newConv(pick) {
     clearTimeout(pollT);
@@ -238,15 +238,15 @@
     const c = S.conv;
     const asg = S.assistants.find((a) => a.id === (c?.assistant || S.pick.assistant));
     const head = $app.querySelector('.top h1');
-    if (S.convId) head.innerHTML = `${esc(c?.title || 'Conversation')}${c?.live ? '<small>Claudette travaille…</small>' : ''}`;
-    else head.innerHTML = `<small>${esc(S.pick.space === 'chat' ? asg?.name || 'Assistant' : S.pick.fivem ? `FiveM · ${MODES.find((m) => m[0] === S.pick.fivem)[1]}` : 'Agent de développement')}</small>`;
+    if (S.convId) head.innerHTML = `${esc(c?.title || 'Conversation')}${c?.live ? '<small>Claudette is working…</small>' : ''}`;
+    else head.innerHTML = `<small>${esc(S.pick.space === 'chat' ? asg?.name || 'Assistant' : S.pick.fivem ? `FiveM · ${MODES.find((m) => m[0] === S.pick.fivem)[1]}` : 'Development agent')}</small>`;
     const hello = $app.querySelector('.hello');
     hello.classList.toggle('hidden', !!S.convId);
     if (!S.convId) {
       hello.querySelector('h2').textContent = greeting();
-      hello.querySelector('p').textContent = S.pick.space === 'chat' ? (asg?.description || '') : 'L\'agent agit sur ton PC, tes fichiers et ton serveur.';
+      hello.querySelector('p').textContent = S.pick.space === 'chat' ? (asg?.description || '') : 'The agent works on your PC, your files and your server.';
     }
-    $app.querySelector('textarea').placeholder = S.convId ? 'Répondre…' : S.pick.space === 'chat' ? 'Écris ici…' : 'Que dois-je faire ?';
+    $app.querySelector('textarea').placeholder = S.convId ? 'Reply…' : S.pick.space === 'chat' ? 'Type here…' : 'What should I do?';
     drawSendBtn();
     drawModes();
     const thread = $app.querySelector('.thread');
@@ -264,7 +264,7 @@
   async function poll() {
     clearTimeout(pollT);
     if (!S.convId) return;
-    try { S.conv = await api(`/api/session?id=${encodeURIComponent(S.convId)}`); drawConv(); } catch (e) { if (e.message !== 'non connecté') toast(e.message); }
+    try { S.conv = await api(`/api/session?id=${encodeURIComponent(S.convId)}`); drawConv(); } catch (e) { if (e.message !== 'not connected') toast(e.message); }
     pollT = setTimeout(poll, S.conv?.live ? 900 : 4000);
   }
 
@@ -277,7 +277,7 @@
     const stop = !!S.conv?.live && !typed;
     send.className = `rb send ${stop ? 'stop' : 'go'}`;
     send.innerHTML = stop ? ic('stop') : ic('up');
-    if (ta) ta.placeholder = S.conv?.live ? 'Ajouter une indication pendant qu\'il travaille…' : S.convId ? 'Répondre…' : ta.placeholder;
+    if (ta) ta.placeholder = S.conv?.live ? 'Add a hint while it works…' : S.convId ? 'Reply…' : ta.placeholder;
   }
 
   async function sendNow() {
@@ -293,7 +293,7 @@
       const r = await api('/api/send', body);
       ta.value = ''; ta.style.height = 'auto';
       S.images = []; drawAtt(); drawSendBtn();
-      if (S.conv?.live) toast('Indication envoyée : prise en compte avant sa prochaine action');
+      if (S.conv?.live) toast('Hint sent: taken into account before its next action');
       if (!S.convId) { S.convId = r.id; S.lastSig = ''; drawConv(); }
       setTimeout(poll, 350);
     } catch (e) { toast(e.message); } finally { btn.disabled = false; }
@@ -319,7 +319,7 @@
     btn.onclick = () => {
       if (rec) { rec.stop(); return; }
       rec = new SR();
-      rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = false;
+      rec.lang = (window.i18n && window.i18n.lang) || 'en'; rec.interimResults = true; rec.continuous = false;
       const base = ta.value ? ta.value.trimEnd() + ' ' : '';
       rec.onresult = (e) => { ta.value = base + [...e.results].map((r) => r[0].transcript).join(''); grow(); };
       rec.onend = () => { rec = null; btn.classList.remove('rec'); };
@@ -347,13 +347,13 @@
         for (const it of p.items) pl.append(h(`<div class="${it.status === 'completed' ? 'done' : it.status === 'in_progress' ? 'run' : ''}"><i class="p"></i><span>${esc(it.content)}</span></div>`));
         a.append(pl);
       } else if (p.type === 'confirm') a.append(askNode(p));
-      else if (p.type === 'steer') a.append(h(`<div class="steer${p.pending ? ' pending' : ''}">${ic('steer')}<span><small>${p.pending ? 'Indication envoyée' : 'Indication prise en compte'}</small>${esc(p.text)}</span></div>`));
+      else if (p.type === 'steer') a.append(h(`<div class="steer${p.pending ? ' pending' : ''}">${ic('steer')}<span><small>${p.pending ? 'Hint sent' : 'Hint taken into account'}</small>${esc(p.text)}</span></div>`));
     }
     if (m.error) a.append(h(`<div class="error">${esc(m.error)}</div>`));
     if (m.live) {
-      const lv = h(`<div class="live${m.paused ? ' paused' : ''}">${ic('star', 'star')}<span>${esc(m.paused ? 'En pause' : m.stage)}${m.secs ? ` · ${m.secs >= 60 ? Math.floor(m.secs / 60) + ' min ' : ''}${m.secs % 60} s` : ''}</span><button class="pz">${ic(m.paused ? 'play' : 'pause')}${m.paused ? 'Reprendre' : 'Pause'}</button></div>`);
+      const lv = h(`<div class="live${m.paused ? ' paused' : ''}">${ic('star', 'star')}<span>${esc(m.paused ? 'Paused' : m.stage)}${m.secs ? ` · ${m.secs >= 60 ? Math.floor(m.secs / 60) + ' min ' : ''}${m.secs % 60} s` : ''}</span><button class="pz">${ic(m.paused ? 'play' : 'pause')}${m.paused ? 'Resume' : 'Pause'}</button></div>`);
       lv.querySelector('.pz').onclick = async () => {
-        try { const r = await api('/api/pause', { id: S.convId }); toast(r.paused ? 'En pause (après l\'action en cours)' : 'Reprise du travail'); S.lastSig = ''; poll(); } catch (e) { toast(e.message); }
+        try { const r = await api('/api/pause', { id: S.convId }); toast(r.paused ? 'Paused (after the current action)' : 'Resuming work'); S.lastSig = ''; poll(); } catch (e) { toast(e.message); }
       };
       a.append(lv);
     }
@@ -365,7 +365,7 @@
     const decided = p.decided !== null && p.decided !== undefined;
     const shown = typeof p.decided === 'string' ? `${p.yes} : ${p.decided}` : p.decided ? p.yes : p.no;
     const box = h(`<div class="ask${p.level === 'critical' ? ' danger' : ''}${decided ? ' done' : ''}">
-      <b>${esc(decided ? `${p.title} — ${shown}` : (p.kind === 'question' ? p.title : `Validation : ${p.title}`))}</b>
+      <b>${esc(decided ? `${p.title} — ${shown}` : (p.kind === 'question' ? p.title : `Approval: ${p.title}`))}</b>
       ${p.body ? `<pre>${esc(p.body)}</pre>` : ''}
       ${!decided && p.input !== undefined && p.input !== null ? `<input class="field" value="${esc(p.input)}" autocapitalize="none" spellcheck="false" />` : ''}
       ${decided ? '' : `<div class="acts"><button class="no">${esc(p.no)}</button><button class="yes">${esc(p.yes)}</button></div>`}
@@ -414,7 +414,7 @@
   const b64u = (s) => { const p = '='.repeat((4 - (s.length % 4)) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map((c) => c.charCodeAt(0))); };
   async function enablePush() {
     const perm = await Notification.requestPermission();
-    if (perm !== 'granted') throw new Error('Autorise les notifications pour cette application dans les réglages du téléphone');
+    if (perm !== 'granted') throw new Error('Allow notifications for this app in your phone settings');
     const reg = await navigator.serviceWorker.ready;
     const { key } = await api('/api/push/key');
     let sub = await reg.pushManager.getSubscription();
@@ -430,30 +430,30 @@
   }
 
   async function openSettings() {
-    const { body } = sheet('Paramètres');
+    const { body } = sheet('Settings');
     let st = {};
     try { st = await api('/api/state'); } catch { /* */ }
     const theme = localStorage.getItem('theme') || 'system';
     body.append(
-      h(`<div class="group"><div class="account"><div class="avatar">${esc((S.pcName || 'P').charAt(0).toUpperCase())}</div><div><b>${esc(S.pcName || 'Mon PC')}</b><small>Claudette ${esc(S.version)} · connecté</small></div></div></div>`),
+      h(`<div class="group"><div class="account"><div class="avatar">${esc((S.pcName || 'P').charAt(0).toUpperCase())}</div><div><b>${esc(S.pcName || 'My PC')}</b><small>Claudette ${esc(S.version)} · connected</small></div></div></div>`),
       h('<div class="g-label">Agent</div>')
     );
     const agent = h(`<div class="group">
-      <label class="srow">${ic('shield')}<span class="t">Actions de l'agent</span><select class="perm"><option value="chat">Chat seul</option><option value="readonly">Lecture seule</option><option value="ask">Demander</option><option value="auto">Automatique</option></select>${ic('chev', 'chev')}</label>
-      <label class="srow">${ic('pointer')}<span class="t">Contrôle du PC<small>Voit l'écran, clique, tape au clavier</small></span><span class="sw"><input type="checkbox" class="pc" ${st.pc ? 'checked' : ''} /><span></span></span></label>
-      <label class="srow">${ic('cpu')}<span class="t">Modèle</span><select class="model"><option value="">Auto</option>${(st.models || []).map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}</select>${ic('chev', 'chev')}</label>
+      <label class="srow">${ic('shield')}<span class="t">Agent actions</span><select class="perm"><option value="chat">Chat only</option><option value="readonly">Read only</option><option value="ask">Ask</option><option value="auto">Automatic</option></select>${ic('chev', 'chev')}</label>
+      <label class="srow">${ic('pointer')}<span class="t">PC control<small>Sees the screen, clicks, types on the keyboard</small></span><span class="sw"><input type="checkbox" class="pc" ${st.pc ? 'checked' : ''} /><span></span></span></label>
+      <label class="srow">${ic('cpu')}<span class="t">Model</span><select class="model"><option value="">Auto</option>${(st.models || []).map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}</select>${ic('chev', 'chev')}</label>
     </div>`);
     agent.querySelector('.perm').value = st.permission || 'ask';
-    agent.querySelector('.perm').onchange = async (e) => { await api('/api/state', { permission: e.target.value }); toast('Enregistré'); };
-    agent.querySelector('.pc').onchange = async (e) => { await api('/api/state', { pc: e.target.checked }); toast(e.target.checked ? 'Contrôle du PC activé' : 'Contrôle du PC désactivé'); };
+    agent.querySelector('.perm').onchange = async (e) => { await api('/api/state', { permission: e.target.value }); toast('Saved'); };
+    agent.querySelector('.pc').onchange = async (e) => { await api('/api/state', { pc: e.target.checked }); toast(e.target.checked ? 'PC control enabled' : 'PC control disabled'); };
     agent.querySelector('.model').value = st.model || '';
-    agent.querySelector('.model').onchange = async (e) => { await api('/api/state', { model: e.target.value }); toast('Modèle enregistré'); };
+    agent.querySelector('.model').onchange = async (e) => { await api('/api/state', { model: e.target.value }); toast('Model saved'); };
     const pushOk = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
     const pushOn = pushOk && Notification.permission === 'granted' && localStorage.getItem('push') === '1';
     const app = h(`<div class="group">
-      <label class="srow">${ic('bell')}<span class="t">Notifications<small>${pushOk ? 'Tâche terminée, question ou autorisation en attente' : (/iPhone|iPad/.test(navigator.userAgent) ? 'Installe d\'abord l\'application (écran d\'accueil)' : 'Non disponibles dans ce navigateur')}</small></span><span class="sw"><input type="checkbox" class="push" ${pushOn ? 'checked' : ''} ${pushOk ? '' : 'disabled'} /><span></span></span></label>
-      <button class="srow">${ic('screen')}<span class="t">Écran du PC</span>${ic('chev', 'chev')}</button>
-      <button class="srow">${ic('download')}<span class="t">Installer l'application</span>${ic('chev', 'chev')}</button>
+      <label class="srow">${ic('bell')}<span class="t">Notifications<small>${pushOk ? 'Task finished, question or approval waiting' : (/iPhone|iPad/.test(navigator.userAgent) ? 'Install the app first (home screen)' : 'Not available in this browser')}</small></span><span class="sw"><input type="checkbox" class="push" ${pushOn ? 'checked' : ''} ${pushOk ? '' : 'disabled'} /><span></span></span></label>
+      <button class="srow">${ic('screen')}<span class="t">PC screen</span>${ic('chev', 'chev')}</button>
+      <button class="srow">${ic('download')}<span class="t">Install the app</span>${ic('chev', 'chev')}</button>
     </div>`);
     const [bScreen, bInstall] = app.querySelectorAll('button');
     bScreen.onclick = openScreen;
@@ -461,34 +461,34 @@
     app.querySelector('.push').onchange = async (e) => {
       const box = e.target;
       try {
-        if (box.checked) { await enablePush(); toast('Notifications activées'); } else { await disablePush(); toast('Notifications désactivées'); }
+        if (box.checked) { await enablePush(); toast('Notifications enabled'); } else { await disablePush(); toast('Notifications disabled'); }
       } catch (err) { box.checked = false; toast(err.message); }
     };
     const themes = h(`<div class="group"><div class="themes">
-      <button class="theme${theme === 'light' ? ' on' : ''}" data-t="light"><span class="pv l"></span>Clair</button>
-      <button class="theme${theme === 'dark' ? ' on' : ''}" data-t="dark"><span class="pv d"></span>Sombre</button>
-      <button class="theme${theme === 'system' ? ' on' : ''}" data-t="system"><span class="pv s"></span>Système</button>
+      <button class="theme${theme === 'light' ? ' on' : ''}" data-t="light"><span class="pv l"></span>Light</button>
+      <button class="theme${theme === 'dark' ? ' on' : ''}" data-t="dark"><span class="pv d"></span>Dark</button>
+      <button class="theme${theme === 'system' ? ' on' : ''}" data-t="system"><span class="pv s"></span>System</button>
     </div></div>`);
     themes.querySelectorAll('.theme').forEach((b) => { b.onclick = () => { setTheme(b.dataset.t); themes.querySelectorAll('.theme').forEach((x) => x.classList.toggle('on', x === b)); }; });
-    const out = h(`<div class="group"><button class="srow danger">${ic('logout')}<span class="t">Se déconnecter</span></button></div>`);
+    const out = h(`<div class="group"><button class="srow danger">${ic('logout')}<span class="t">Sign out</span></button></div>`);
     out.querySelector('button').onclick = async () => { await api('/api/logout', {}).catch(() => {}); renderLogin(); };
-    body.append(agent, h('<div class="g-label">Application</div>'), app, h('<div class="g-label">Apparence</div>'), themes, out);
+    body.append(agent, h('<div class="g-label">Application</div>'), app, h('<div class="g-label">Appearance</div>'), themes, out);
   }
 
   async function openScreen() {
-    const sh = sheet('Écran du PC');
+    const sh = sheet('PC screen');
     let screens = [];
     try { screens = await api('/api/screens'); } catch { /* */ }
     let n = screens.find((s) => s.primary)?.n || '';
     const chips = h('<div class="screens"></div>');
     const draw = () => chips.replaceChildren(...screens.map((s) => {
-      const b = h(`<button class="chip${String(s.n) === String(n) ? ' on' : ''}">${ic('screen')}Écran ${s.n}</button>`);
+      const b = h(`<button class="chip${String(s.n) === String(n) ? ' on' : ''}">${ic('screen')}Screen ${s.n}</button>`);
       b.onclick = () => { n = s.n; draw(); };
       return b;
     }));
     draw();
     const wrap = h('<div class="screen-wrap"><img alt="Écran du PC" /></div>');
-    sh.body.append(chips, wrap, h('<p class="help" style="margin-top:12px">Vue en direct. Pour agir, demande-le à l\'agent : avec « Contrôle du PC » activé (Paramètres), il clique et tape lui-même.</p>'));
+    sh.body.append(chips, wrap, h('<p class="help" style="margin-top:12px">Live view. To act, ask the agent: with “PC control” enabled (Settings), it clicks and types by itself.</p>'));
     const img = wrap.querySelector('img');
     let url = '';
     let alive = true;
@@ -508,10 +508,10 @@
     if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; }); return; }
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    const steps = standalone ? '<p>Claudette est déjà installée sur ce téléphone.</p>'
-      : ios ? `<ol><li>Ouvre cette page dans <b>Safari</b>.</li><li>Touche <b>Partager</b> ${ic('share', 'inline')}.</li><li>Choisis <b>« Sur l'écran d'accueil »</b> puis <b>Ajouter</b>.</li></ol>`
-        : `<ol><li>Ouvre cette page dans <b>Chrome</b>.</li><li>Touche le menu ${ic('dots', 'inline')}.</li><li>Choisis <b>« Installer l'application »</b> ou <b>« Ajouter à l'écran d'accueil »</b>.</li></ol>`;
-    const m = h(`<div class="mini-sheet"><div class="box"><div class="grab"></div><h3>Installer Claudette</h3>${steps}<button class="bigbtn" style="max-width:none">Compris</button></div></div>`);
+    const steps = standalone ? '<p>Claudette is already installed on this phone.</p>'
+      : ios ? `<ol><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b> ${ic('share', 'inline')}.</li><li>Choose <b>“Add to Home Screen”</b> then <b>Add</b>.</li></ol>`
+        : `<ol><li>Open this page in <b>Chrome</b>.</li><li>Tap the ${ic('dots', 'inline')} menu.</li><li>Choose <b>“Install app”</b> ou <b>“Add to Home screen”</b>.</li></ol>`;
+    const m = h(`<div class="mini-sheet"><div class="box"><div class="grab"></div><h3>Install Claudette</h3>${steps}<button class="bigbtn" style="max-width:none">Got it</button></div></div>`);
     m.onclick = (e) => { if (e.target === m || e.target.closest('.bigbtn')) m.remove(); };
     $app.append(m);
   }

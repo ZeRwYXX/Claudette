@@ -55,7 +55,7 @@ function runCw(cwDir, cmd, args = {}, { timeoutMs = 10 * 60_000, signal } = {}) 
       let j = null;
       try { j = JSON.parse(fs.readFileSync(result, 'utf8').replace(/^\uFEFF/, '')); } catch { /* pas de résultat */ }
       try { fs.rmSync(result, { force: true }); } catch { /* */ }
-      if (!j) return reject(new Error(`CodeWalker (${cmd}) sans résultat${err ? ` : ${err.trim().split('\n').slice(-3).join(' ')}` : ''}`));
+      if (!j) return reject(new Error(`CodeWalker (${cmd}) with no result${err ? ` : ${err.trim().split('\n').slice(-3).join(' ')}` : ''}`));
       resolve(j);
     });
     child.on('error', reject);
@@ -86,7 +86,7 @@ async function findCodeWalker() {
     try {
       const j = await runCw(d, 'check', {}, { timeoutMs: 60_000 });
       if (j.ok && j.gen9) { cwCache = { dir: d }; log.info(`CodeWalker (gen9) : ${d}`); return cwCache; }
-      log.warn(`CodeWalker sans gestion du gen9 ignorée : ${d}`);
+      log.warn(`CodeWalker without gen9 support skipped: ${d}`);
     } catch (e) { log.warn(`CodeWalker ${d} : ${e.message}`); }
   }
   return null;
@@ -109,7 +109,7 @@ function runPaint(py, job, workDir) {
   fs.writeFileSync(jf, JSON.stringify(job));
   return new Promise((resolve) => execFile(py.exe, [...py.pre, path.join(toolsDir(), 'paint.py'), jf], { windowsHide: true, timeout: 10 * 60_000, maxBuffer: 4 << 20 }, (e, out) => {
     let j = null;
-    try { j = JSON.parse(String(out).trim().split('\n').pop()); } catch { j = { ok: false, error: e ? e.message : 'sortie illisible' }; }
+    try { j = JSON.parse(String(out).trim().split('\n').pop()); } catch { j = { ok: false, error: e ? e.message : 'unreadable output' }; }
     resolve(j);
   }));
 }
@@ -139,19 +139,19 @@ const GTA_BRANDS = /annis|dinka|obey|smc|cosmos|pfister|benefactor|bravado|decla
 // noms de modèles réels fréquents (pour signaler les noms affichés / de spawn)
 const REAL_MODELS = /chiron|veyron|jesko|agera|regera|supra|skyline|gt-?r|nismo|golf|scirocco|tenere|yamaha|yzf|ninja|kawasaki|hayabusa|suzuki|ducati|panigale|ktm|harley|m3|m4|m5|amg|rs3|rs4|rs6|rs7|r8|tributo|huracan|aventador|urus|carrera|cayenne|mustang|camaro|charger|challenger|corvette|civic|nsx|impreza|evo|lancer|rx-?7|miata|f40|f50|enzo|laferrari|sf90|p1|senna|720s|koenigsegg|pagani|zonda|huayra|bugatti|lamborghini|ferrari|porsche|mclaren|nissan|toyota|honda|bmw|mercedes|audi|renault|peugeot|citroen|volvo|scania|ford|chevrolet|dodge|jeep|tesla/i;
 
-const PROMPT_SHEET = 'Planche de textures numérotées (#n en jaune) d\'un véhicule de jeu. Donne les numéros des textures où l\'on voit une MARQUE ou un NOM RÉEL : '
-  + 'logo, badge, emblème, nom de marque ou de modèle réel, équipementier ou préparateur (Michelin, Pirelli, Toyo, Kumho, Brembo, RAYS, JBL, Öhlins, Akrapovic, ABT, D1 Spec…), '
-  + 'plaque moteur, compteur ou écran avec logo réel (AMG, M, Bugatti, Lamborghini, Ferrari, Koenigsegg, RS…), signature ou nom de personne réel. '
-  + 'Ignore les marques fictives du jeu GTA (Annis, Dinka, Obey, SMC, Cosmos, Elegy, Pfister, Grotti…), les étiquettes airbag génériques, les pictogrammes et les plaques d\'immatriculation. '
-  + 'Réponds UNIQUEMENT en JSON : {"numeros": [ ... ]}';
-const PROMPT_TEX = 'Texture d\'un véhicule de jeu (vue en entier). Y a-t-il une MARQUE ou un NOM RÉEL (logo, texte de marque / modèle / équipementier / préparateur, signature, nom de personne) ? '
-  + 'Ne compte PAS : marques fictives de GTA (Annis, Dinka, Obey, SMC, Cosmos, Elegy…), étiquettes airbag génériques, pictogrammes, plaques d\'immatriculation. '
-  + 'type : "entier" si toute la texture est le logo / l\'autocollant de marque ; "zone" si la marque n\'occupe qu\'une partie (atlas mélangé à d\'autres pièces) ; '
-  + '"pneu" si c\'est le texte d\'un flanc de pneu ; "aucun" sinon. zones : rectangles autour de CHAQUE marque, coordonnées 0 à 1000 (0,0 = haut gauche), avec un peu de marge. '
-  + 'autre_jeu : true si un texte indique que la texture vient d\'un autre jeu (CSR2, Forza…). signature : texte d\'une signature ou d\'un nom de moddeur / de personne réel, sinon "". '
-  + 'Réponds UNIQUEMENT en JSON : {"type": "entier"|"zone"|"pneu"|"aucun", "marques": ["..."], "zones": [[x1,y1,x2,y2]], "autre_jeu": false, "signature": ""}';
-const PROMPT_CHECK = 'Texture d\'un véhicule de jeu après retrait des marques. Voit-on ENCORE une marque ou un nom réel (logo, texte de marque, équipementier, signature) ? '
-  + 'Les marques fictives de GTA ne comptent pas. Réponds UNIQUEMENT en JSON : {"reste": true|false, "quoi": "..."}';
+const PROMPT_SHEET = 'Sheet of numbered textures (#n in yellow) from a game vehicle. Give the numbers of the textures where a REAL BRAND or NAME can be seen: '
+  + 'logo, badge, emblem, real brand or model name, parts maker or tuner (Michelin, Pirelli, Toyo, Kumho, Brembo, RAYS, JBL, Öhlins, Akrapovic, ABT, D1 Spec…), '
+  + 'engine plate, gauge or screen with a real logo (AMG, M, Bugatti, Lamborghini, Ferrari, Koenigsegg, RS…), signature or real person\'s name. '
+  + 'Ignore the GTA game\'s fictional brands (Annis, Dinka, Obey, SMC, Cosmos, Elegy, Pfister, Grotti…), generic airbag labels, pictograms and number plates. '
+  + 'Answer ONLY in JSON: {"numeros": [ ... ]}';
+const PROMPT_TEX = 'Texture from a game vehicle (seen in full). Is there a REAL BRAND or NAME (logo, brand / model / parts maker / tuner text, signature, person\'s name)? '
+  + 'Do NOT count: GTA\'s fictional brands (Annis, Dinka, Obey, SMC, Cosmos, Elegy…), generic airbag labels, pictograms, number plates. '
+  + 'type: "entier" if the whole texture is the brand\'s logo / sticker; "zone" if the brand only covers part of it (atlas mixed with other parts); '
+  + '"pneu" if it\'s the text of a tyre sidewall; "aucun" otherwise. zones: rectangles around EACH brand, coordinates 0 to 1000 (0,0 = top left), with a little margin. '
+  + 'autre_jeu: true if a text says the texture comes from another game (CSR2, Forza…). signature: text of a signature or of a real modder\'s / person\'s name, otherwise "". '
+  + 'Answer ONLY in JSON: {"type": "entier"|"zone"|"pneu"|"aucun", "marques": ["..."], "zones": [[x1,y1,x2,y2]], "autre_jeu": false, "signature": ""}';
+const PROMPT_CHECK = 'Texture from a game vehicle after brand removal. Can a real brand or name STILL be seen (logo, brand text, parts maker, signature)? '
+  + 'GTA\'s fictional brands don\'t count. Answer ONLY in JSON: {"reste": true|false, "quoi": "..."}';
 const parseJson = (t) => { try { return JSON.parse(String(t).replace(/^[^{]*/, '').replace(/[^}]*$/, '')); } catch { return null; } };
 
 // ---------------------------------------------------------------------------
@@ -180,7 +180,7 @@ async function processVehicle(v, o) {
   };
   walk(v.streamDir);
   if (!files.length) return { name: v.name, report, risks, encrypted, changed, backup: '' };
-  say(`copie locale (${files.length} fichiers)`);
+  say(`local copy (${files.length} files)`);
   for (const f of files) { f.local = path.join(work, 'src', f.rel); fs.mkdirSync(path.dirname(f.local), { recursive: true }); fs.copyFileSync(f.abs, f.local); }
 
   // 2) inventaire CodeWalker (aperçus PNG)
@@ -190,8 +190,8 @@ async function processVehicle(v, o) {
     say(`lecture ${f.rel}`);
     const j = await runCw(o.cw.dir, 'scan', { File: f.local, Out: path.join(work, 'scan', f.rel.replace(/[\\/.]/g, '_')), Start: n }, { signal: o.signal }).catch((e) => ({ ok: false, error: e.message }));
     if (!j.ok) {
-      if (j.encrypted) { encrypted.push(f.rel); report.push({ vehicle: v.name, file: f.rel, texture: '*', action: 'ignoré', detail: 'fichier chiffré (en-tête non RSC7) : impossible à modifier' }); }
-      else report.push({ vehicle: v.name, file: f.rel, texture: '*', action: 'erreur', detail: j.error });
+      if (j.encrypted) { encrypted.push(f.rel); report.push({ vehicle: v.name, file: f.rel, texture: '*', action: 'skipped', detail: 'encrypted file (header not RSC7): can\'t be changed' }); }
+      else report.push({ vehicle: v.name, file: f.rel, texture: '*', action: 'error', detail: j.error });
       continue;
     }
     f.gen9 = j.gen9;
@@ -210,9 +210,9 @@ async function processVehicle(v, o) {
     const order = [...shown].sort((a, b) => Number(HOTSPOT.test(b.name)) - Number(HOTSPOT.test(a.name)));
     for (let s = 0; s < order.length; s += 12) {
       if (o.signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
-      if (Date.now() > o.deadline) { report.push({ vehicle: v.name, file: '*', texture: '*', action: 'à vérifier', detail: `temps dépassé : planches ${Math.floor(s / 12) + 1}+ non regardées` }); break; }
+      if (Date.now() > o.deadline) { report.push({ vehicle: v.name, file: '*', texture: '*', action: 'to check', detail: `time limit reached: sheets ${Math.floor(s / 12) + 1}+ not looked at` }); break; }
       const page = order.slice(s, s + 12);
-      say(`planche ${Math.floor(s / 12) + 1}/${Math.ceil(order.length / 12)}`);
+      say(`sheet ${Math.floor(s / 12) + 1}/${Math.ceil(order.length / 12)}`);
       const pf = path.join(work, `planche-${s / 12}.json`);
       fs.writeFileSync(pf, JSON.stringify(page.map((t) => ({ n: t.n, png: t.png, name: t.name }))));
       const png = path.join(work, `planche-${s / 12}.png`);
@@ -232,24 +232,24 @@ async function processVehicle(v, o) {
     if (decisions.has(base)) continue;
     let d = null;
     if (o.see && Date.now() < o.deadline) {
-      say(`examen ${t.name} (${k}/${suspects.size})`);
+      say(`review ${t.name} (${k}/${suspects.size})`);
       const j = parseJson(await o.see(t.png, PROMPT_TEX).catch(() => ''));
       if (j && typeof j.type === 'string') {
-        if (j.autre_jeu) risks.push(`${v.name} : la texture « ${t.name} » indique un modèle venant d'un autre jeu`);
-        if (j.signature) risks.push(`${v.name} : signature / nom réel dans « ${t.name} » : ${j.signature}`);
-        let type = /entier|pneu|zone/.test(j.type) ? j.type : 'aucun';
+        if (j.autre_jeu) risks.push(`${v.name}: the texture “${t.name}” points to a model from another game`);
+        if (j.signature) risks.push(`${v.name}: signature / real name in “${t.name}”: ${j.signature}`);
+        let type = /entier|pneu|zone/.test(j.type) ? j.type : 'none';
         if (type === 'zone' && TIRE.test(t.name)) type = 'pneu';
         // l'anneau entier ne se peint QUE sur une vraie texture de pneu (sinon il effacerait tout un atlas)
         if (type === 'pneu' && !TIRE.test(t.name)) type = 'zone';
         const zones = (j.zones || []).filter((z) => Array.isArray(z) && z.length === 4).map((z) => z.map(Number));
-        if ((type === 'zone' || type === 'pneu') && !zones.length) type = 'aucun';
-        d = { type, zones, why: type === 'aucun' ? 'pas de marque réelle (vérifié à l\'image)' : `${(j.marques || []).join(', ') || 'marque'} (vérifié à l'image)` };
+        if ((type === 'zone' || type === 'pneu') && !zones.length) type = 'none';
+        d = { type, zones, why: type === 'none' ? 'no real brand (checked on the image)' : `${(j.marques || []).join(', ') || 'marque'} (checked on the image)` };
       }
     }
     if (!d) {
       // sans vision : seulement un logo évident (mot logo/badge… + vraie marque) et petit
       const strong = LOGO_WORD.test(t.name) && require('../vehicles').brandOf(t.name) && !GTA_BRANDS.test(t.name) && Math.max(t.w, t.h) <= 512;
-      d = strong ? { type: 'entier', zones: [], why: 'nom sans ambiguïté, image non vérifiée' } : { type: 'aucun', zones: [], why: 'non vérifiable à l\'image : gardé' };
+      d = strong ? { type: 'entier', zones: [], why: 'unambiguous name, image not checked' } : { type: 'none', zones: [], why: 'can\'t be checked on the image: kept' };
     }
     decisions.set(base, d);
   }
@@ -258,40 +258,40 @@ async function processVehicle(v, o) {
   const plans = new Map(); // fichier → items
   for (const t of tex) {
     const d = decisions.get(baseOf(t.name));
-    if (!d || d.type === 'aucun') { if (d) report.push({ vehicle: v.name, file: t.file.rel, texture: t.name, action: 'gardé', detail: d.why }); continue; }
+    if (!d || d.type === 'none') { if (d) report.push({ vehicle: v.name, file: t.file.rel, texture: t.name, action: 'kept', detail: d.why }); continue; }
     const kind = kindOf(t.name);
     const items = plans.get(t.file) || plans.set(t.file, []).get(t.file);
     if (d.type === 'entier') {
       items.push({ d: t.d, i: t.i, name: t.name, mode: 'flat', kind, why: d.why });
       continue;
     }
-    if (!o.py) { report.push({ vehicle: v.name, file: t.file.rel, texture: t.name, action: 'à faire', detail: `${d.type} : Python + Pillow requis pour peindre la zone (${d.why})` }); continue; }
+    if (!o.py) { report.push({ vehicle: v.name, file: t.file.rel, texture: t.name, action: 'to do', detail: `${d.type}: Python + Pillow required to paint the area (${d.why})` }); continue; }
     // atlas / pneu : export DDS → peinture de la zone → DDS (mips, DXT1/DXT5)
     const dds = path.join(work, 'dds', `${t.file.rel.replace(/[\\/.]/g, '_')}-${t.d}-${t.i}.dds`);
     fs.mkdirSync(path.dirname(dds), { recursive: true });
     const ex = await runCw(o.cw.dir, 'export', { File: t.file.local, D: t.d, I: t.i, Out: dds }, { signal: o.signal }).catch((e) => ({ ok: false, error: e.message }));
-    if (!ex.ok) { report.push({ vehicle: v.name, file: t.file.rel, texture: t.name, action: 'erreur', detail: `export : ${ex.error}` }); continue; }
+    if (!ex.ok) { report.push({ vehicle: v.name, file: t.file.rel, texture: t.name, action: 'error', detail: `export : ${ex.error}` }); continue; }
     const out = dds.replace(/\.dds$/, '-peint.dds');
     const zones = d.zones.map(([a, b, c, e]) => [Math.min(a, c) * t.w / 1000, Math.min(b, e) * t.h / 1000, Math.max(a, c) * t.w / 1000, Math.max(b, e) * t.h / 1000]);
     const p = await runPaint(o.py, { in: dds, out, zones, ring: d.type === 'pneu', kind }, work);
-    if (!p.ok) { report.push({ vehicle: v.name, file: t.file.rel, texture: t.name, action: 'erreur', detail: `peinture : ${p.error}` }); continue; }
-    items.push({ d: t.d, i: t.i, name: t.name, mode: 'dds', dds: out, kind, why: `${d.why} — ${d.type === 'pneu' ? 'anneau du flanc peint' : `${zones.length} zone(s) peinte(s)`}, ${p.format}${/BC7/i.test(t.format) ? ' (BC7 réécrit en DXT5)' : ''}` });
+    if (!p.ok) { report.push({ vehicle: v.name, file: t.file.rel, texture: t.name, action: 'error', detail: `painting: ${p.error}` }); continue; }
+    items.push({ d: t.d, i: t.i, name: t.name, mode: 'dds', dds: out, kind, why: `${d.why} — ${d.type === 'pneu' ? 'sidewall ring painted' : `${zones.length} area(s) painted`}, ${p.format}${/BC7/i.test(t.format) ? ' (BC7 rewritten as DXT5)' : ''}` });
   }
 
   // 5) application, sauvegarde dans le même format, relecture
   const outs = [];
   for (const [f, items] of plans) {
     if (!items.length) continue;
-    say(`écriture ${f.rel}`);
+    say(`writing ${f.rel}`);
     const pf = path.join(work, `plan-${f.rel.replace(/[\\/.]/g, '_')}.json`);
     fs.writeFileSync(pf, JSON.stringify(items.map(({ why, ...x }) => x)));
     const out = path.join(work, 'out', f.rel);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const r = await runCw(o.cw.dir, 'apply', { File: f.local, Plan: pf, Out: out }, { signal: o.signal }).catch((e) => ({ ok: false, error: e.message }));
-    if (!r.ok) { report.push({ vehicle: v.name, file: f.rel, texture: '*', action: 'annulé', detail: `sauvegarde / relecture : ${r.error}` }); continue; }
+    if (!r.ok) { report.push({ vehicle: v.name, file: f.rel, texture: '*', action: 'cancelled', detail: `backup / re-read: ${r.error}` }); continue; }
     for (const x of r.replaced || []) {
       const it = items.find((y) => y.d === x.d && y.i === x.i);
-      report.push({ vehicle: v.name, file: f.rel, texture: x.name, action: x.mode === 'flat' ? 'remplacé' : 'zone peinte', detail: `${x.before} → ${x.after}${x.mode === 'flat' ? ` (${x.kind})` : ''} — ${it?.why || ''}` });
+      report.push({ vehicle: v.name, file: f.rel, texture: x.name, action: x.mode === 'flat' ? 'replaced' : 'area painted', detail: `${x.before} → ${x.after}${x.mode === 'flat' ? ` (${x.kind})` : ''} — ${it?.why || ''}` });
     }
     outs.push({ f, out, items });
   }
@@ -302,7 +302,7 @@ async function processVehicle(v, o) {
       const j = await runCw(o.cw.dir, 'scan', { File: out, Out: path.join(work, 'verif', f.rel.replace(/[\\/.]/g, '_')) }, { signal: o.signal }).catch(() => null);
       for (const t of (j?.textures || []).filter((x) => x.png && items.some((y) => y.d === x.d && y.i === x.i && y.mode === 'dds'))) {
         const c = parseJson(await o.see(t.png, PROMPT_CHECK).catch(() => ''));
-        if (c?.reste) report.push({ vehicle: v.name, file: f.rel, texture: t.name, action: 'à vérifier', detail: `marque encore visible après peinture : ${c.quoi || '?'}` });
+        if (c?.reste) report.push({ vehicle: v.name, file: f.rel, texture: t.name, action: 'to check', detail: `brand still visible after painting: ${c.quoi || '?'}` });
       }
     }
   }
@@ -331,11 +331,11 @@ async function processVehicle(v, o) {
       let txt = '';
       try { txt = fs.readFileSync(p, 'utf8'); } catch { continue; }
       for (const m of txt.matchAll(/<(gameName|vehicleMakeName)>\s*([^<]+?)\s*<\/\1>/gi)) if (REAL_MODELS.test(m[2]) || require('../vehicles').brandOf(m[2])) risks.push(`${v.name} : ${m[1]} « ${m[2]} » (${e.name})`);
-      for (const m of txt.matchAll(/AddTextEntry\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]/g)) if (REAL_MODELS.test(m[2]) || require('../vehicles').brandOf(m[2])) risks.push(`${v.name} : nom affiché « ${m[2]} » (${m[1]}, ${e.name})`);
+      for (const m of txt.matchAll(/AddTextEntry\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]/g)) if (REAL_MODELS.test(m[2]) || require('../vehicles').brandOf(m[2])) risks.push(`${v.name}: displayed name “${m[2]}” (${m[1]}, ${e.name})`);
     }
   };
   if (v.resDir) scanText(v.resDir);
-  if (REAL_MODELS.test(v.name)) risks.push(`${v.name} : le nom de spawn contient un nom de marque / modèle réel`);
+  if (REAL_MODELS.test(v.name)) risks.push(`${v.name}: the spawn name contains a real brand / model name`);
   return { name: v.name, report, risks: [...new Set(risks)], encrypted, changed, backup };
 }
 
@@ -352,7 +352,7 @@ function reportCsv(rows) {
  */
 async function run(vehicles, o) {
   const { cw, py } = await available();
-  if (!cw) throw new Error('CodeWalker introuvable (ou trop ancienne, sans gestion du gen9). Compile CodeWalker depuis github.com/dexyfex/CodeWalker et indique son dossier dans Paramètres > FiveM (codewalkerDir), ou range-le dans Bureau\\CodeWalker\\.');
+  if (!cw) throw new Error('CodeWalker not found (or too old, without gen9 support). Build CodeWalker from github.com/dexyfex/CodeWalker and set its folder in Settings > FiveM (codewalkerDir), or put it in Desktop\\CodeWalker\\.');
   const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
   const backupRoot = path.join(o.base, '_backups', `debadge_${stamp}`);
   const work = path.join(app.getPath('userData'), 'fivem-work', `debadge-${stamp}`);
@@ -365,13 +365,13 @@ async function run(vehicles, o) {
       all.push(...r.report); risks.push(...r.risks); encrypted.push(...r.encrypted.map((f) => `${v.name}/${f}`)); changed.push(...r.changed);
     } catch (e) {
       if (e.name === 'AbortError') throw e;
-      all.push({ vehicle: v.name, file: '*', texture: '*', action: 'erreur', detail: e.message });
+      all.push({ vehicle: v.name, file: '*', texture: '*', action: 'error', detail: e.message });
     }
   }
   if (o.apply !== false && all.length) {
     fs.mkdirSync(backupRoot, { recursive: true });
     fs.writeFileSync(path.join(backupRoot, 'rapport.csv'), reportCsv(all));
-    if (risks.length || encrypted.length) fs.writeFileSync(path.join(backupRoot, 'risques.txt'), [...risks, ...encrypted.map((f) => `${f} : fichier chiffré, marques impossibles à vérifier / retirer`)].join('\r\n'));
+    if (risks.length || encrypted.length) fs.writeFileSync(path.join(backupRoot, 'risques.txt'), [...risks, ...encrypted.map((f) => `${f}: encrypted file, brands can't be checked / removed`)].join('\r\n'));
   }
   return { report: all, risks, encrypted, changed, backupRoot: o.apply !== false && all.length ? backupRoot : '', work, python: !!py, codewalker: cw.dir };
 }

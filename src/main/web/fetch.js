@@ -13,14 +13,14 @@ function webSettings() {
 }
 
 function ensureEnabled() {
-  if (!webSettings().enabled) throw new Error('Recherche web désactivée (interrupteur « Web » dans la barre du haut).');
+  if (!webSettings().enabled) throw new Error('Web search turned off (“Web” switch in the top bar).');
 }
 
 /** N'autorise que http(s) : pas de file://, chrome://, javascript:… */
 function assertUrl(url) {
   let u;
-  try { u = new URL(String(url).trim()); } catch { throw new Error(`URL invalide : ${url}`); }
-  if (!['http:', 'https:'].includes(u.protocol)) throw new Error(`Protocole refusé : ${u.protocol}`);
+  try { u = new URL(String(url).trim()); } catch { throw new Error(`Invalid URL: ${url}`); }
+  if (!['http:', 'https:'].includes(u.protocol)) throw new Error(`Protocol refused: ${u.protocol}`);
   return u;
 }
 
@@ -62,9 +62,9 @@ async function get(url, { accept = 'text/html,application/json;q=0.9,*/*;q=0.8',
     redirect: 'follow',
     signal: AbortSignal.timeout(timeoutMs || webSettings().timeoutMs || 12000)
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status} sur ${u.hostname}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status} on ${u.hostname}`);
   const len = Number(res.headers.get('content-length') || 0);
-  if (len > MAX_BYTES) throw new Error(`Page trop lourde (${(len / 1048576).toFixed(1)} Mo)`);
+  if (len > MAX_BYTES) throw new Error(`Page too heavy (${(len / 1048576).toFixed(1)} MB)`);
   const body = await res.text();
   return { url: res.url, status: res.status, type: res.headers.get('content-type') || '', body: body.slice(0, MAX_BYTES) };
 }

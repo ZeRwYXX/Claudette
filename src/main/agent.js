@@ -68,9 +68,9 @@ function readableRoots() {
 
 function assertRead(p) {
   const abs = resolvePath(p);
-  if (guard.isProtectedPath(abs)) throw new Error(`Chemin système protégé : ${abs}`);
+  if (guard.isProtectedPath(abs)) throw new Error(`Protected system path: ${abs}`);
   if (!readableRoots().some((r) => guard.isInside(abs, r))) {
-    throw new Error(`Lecture hors zone autorisée : ${abs} (espace de travail, Téléchargements, Bureau, Documents, Images)`);
+    throw new Error(`Reading outside the allowed area: ${abs} (workspace, Downloads, Desktop, Documents, Pictures)`);
   }
   return abs;
 }
@@ -79,7 +79,7 @@ function assertWrite(p) {
   return files.assertAllowed(resolvePath(p));
 }
 
-const clip = (s, n = MAX_OUT) => (s.length > n ? s.slice(0, n) + `\n… (tronqué, ${s.length - n} caractères de plus)` : s);
+const clip = (s, n = MAX_OUT) => (s.length > n ? s.slice(0, n) + `\n… (truncated, ${s.length - n} more characters)` : s);
 
 // ---------------------------------------------------------------------------
 // Outils
@@ -145,12 +145,12 @@ function downloadTarget(url, dest) {
 
 const TOOLS_GENERIC = {
   download_file: {
-    kind: 'write', label: 'Téléchargement',
+    kind: 'write', label: 'Download',
     describe: (a) => `${a.url} → ${a.dest}`,
-    preview: (a) => ({ title: 'Télécharger un fichier', body: `${a.url}\n→ ${a.dest}` }),
+    preview: (a) => ({ title: 'Download a file', body: `${a.url}\n→ ${a.dest}` }),
     validate: (a) => {
-      if (!/^https?:\/\//i.test(String(a.url || ''))) throw new Error('url : adresse http(s) requise');
-      if (!a.dest) throw new Error('dest : dossier ou chemin de destination requis');
+      if (!/^https?:\/\//i.test(String(a.url || ''))) throw new Error('url: http(s) address required');
+      if (!a.dest) throw new Error('dest: destination folder or path required');
       assertWrite(path.dirname(downloadTarget(a.url, a.dest)));
       return true;
     },
@@ -169,8 +169,8 @@ const TOOLS_GENERIC = {
         const cands = [...ctx.seenUrls].filter((u) => !/\.(png|jpe?g|svg|css|js|ico|woff2?)(\?|$)/i.test(u))
           .map((u, i) => ({ u, s: score(u) + i / 1e4 })).sort((x, y) => y.s - x.s).slice(0, 6).map((x) => x.u);
         throw new Error(cands.length
-          ? `Ce lien est inventé (il n'apparaît dans aucune page lue). Ne le réessaie pas. Lis d'abord la page officielle avec fetch_url, par exemple :\n${cands.map((u) => `- ${u}`).join('\n')}\npuis copie EXACTEMENT un lien de sa liste « LIENS DE LA PAGE » (cherche « download », « recommended », « latest »…).`
-          : 'Ce lien est inventé. Fais d\'abord web_search pour trouver la page officielle de téléchargement, puis fetch_url sur cette page, et copie EXACTEMENT un lien de sa liste « LIENS DE LA PAGE ».');
+          ? `This link is made up (it doesn't appear in any page read). Don't retry it. First read the official page with fetch_url, for example:\n${cands.map((u) => `- ${u}`).join('\n')}\nthen copy EXACTLY one link from its “PAGE LINKS” list (look for “download”, “recommended”, “latest”…).`
+          : 'This link is made up. First run web_search to find the official download page, then fetch_url on that page, and copy EXACTLY one link from its “PAGE LINKS” list.');
       }
       const { net } = require('electron');
       const { Readable } = require('stream');
@@ -178,11 +178,11 @@ const TOOLS_GENERIC = {
       const file = downloadTarget(a.url, a.dest);
       fss.mkdirSync(path.dirname(file), { recursive: true });
       const res = await net.fetch(a.url, { signal: ctx.signal });
-      if (!res.ok) throw new Error(`HTTP ${res.status} pour ${a.url} : ce lien n'existe pas. Relis la page officielle (fetch_url) pour trouver le nom exact du fichier ou de la version.`);
+      if (!res.ok) throw new Error(`HTTP ${res.status} for ${a.url}: this link doesn't exist. Read the official page again (fetch_url) to find the exact file or version name.`);
       // une page web n'est pas un fichier à télécharger : il faut la LIRE pour trouver le vrai lien
       if (/text\/html/i.test(res.headers.get('content-type') || '')) {
         try { await res.body?.cancel(); } catch { /* ignore */ }
-        throw new Error(`${a.url} est une PAGE WEB, pas un fichier. Lis-la avec fetch_url {"url": "${a.url}"} puis télécharge EXACTEMENT un lien de sa liste « LIENS DE LA PAGE » (fichier .zip / .7z / .exe…).`);
+        throw new Error(`${a.url} is a WEB PAGE, not a file. Read it with fetch_url {"url": "${a.url}"} then download EXACTLY one link from its “PAGE LINKS” list (.zip / .7z / .exe file…).`);
       }
       const total = Number(res.headers.get('content-length')) || 0;
       let got = 0;
@@ -190,19 +190,19 @@ const TOOLS_GENERIC = {
       const src = Readable.fromWeb(res.body);
       src.on('data', (c) => {
         got += c.length;
-        if (Date.now() - last > 800) { last = Date.now(); ctx.emit({ type: 'stage', stage: 'dl', label: `Téléchargement ${Math.round(got / 1048576)}${total ? ` / ${Math.round(total / 1048576)}` : ''} Mo` }); }
+        if (Date.now() - last > 800) { last = Date.now(); ctx.emit({ type: 'stage', stage: 'dl', label: `Downloading ${Math.round(got / 1048576)}${total ? ` / ${Math.round(total / 1048576)}` : ''} MB` }); }
       });
       await pipeline(src, fss.createWriteStream(file));
-      return { summary: `${(got / 1048576).toFixed(1)} Mo`, changed: [file], output: `Téléchargé : ${file} (${(got / 1048576).toFixed(1)} Mo).` };
+      return { summary: `${(got / 1048576).toFixed(1)} Mo`, changed: [file], output: `Downloaded: ${file} (${(got / 1048576).toFixed(1)} MB).` };
     }
   },
 
   extract_archive: {
     kind: 'write', label: 'Extraction',
     describe: (a) => `${a.src} → ${a.dest}`,
-    preview: (a) => ({ title: 'Extraire une archive', body: `${a.src}\n→ ${a.dest}` }),
+    preview: (a) => ({ title: 'Extract an archive', body: `${a.src}\n→ ${a.dest}` }),
     validate: (a) => {
-      if (!a.src || !a.dest) throw new Error('src (archive) et dest (dossier) requis');
+      if (!a.src || !a.dest) throw new Error('src (archive) and dest (folder) required');
       assertRead(a.src);
       assertWrite(a.dest);
       return true;
@@ -210,11 +210,11 @@ const TOOLS_GENERIC = {
     async run(a, ctx) {
       const src = resolvePath(a.src);
       const dest = resolvePath(a.dest);
-      if (!fss.existsSync(src)) throw new Error(`Archive introuvable : ${src}`);
+      if (!fss.existsSync(src)) throw new Error(`Archive not found: ${src}`);
       fss.mkdirSync(dest, { recursive: true });
       const { execFile } = require('child_process');
       const sh = (exe, args) => new Promise((res) => execFile(exe, args, { windowsHide: true, maxBuffer: 1 << 24 }, (e, out, err) => res({ ok: !e, msg: String(err || (e && e.message) || '').slice(0, 300) })));
-      ctx.emit({ type: 'stage', stage: 'x', label: `Extraction de ${path.basename(src)}` });
+      ctx.emit({ type: 'stage', stage: 'x', label: `Extracting ${path.basename(src)}` });
       // tar de Windows (libarchive : zip, 7z, tar, gz, rar), sinon 7-Zip s'il est installé
       let r = await sh(require('path').join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', src, '-C', dest]);
       if (!r.ok) {
@@ -235,8 +235,8 @@ const TOOLS_GENERIC = {
       };
       try { walk(dest, 0); } catch { /* lecture partielle */ }
       return {
-        summary: `${items.length} élément(s)`, changed: [dest],
-        output: `Extrait dans ${dest}. Contenu : ${items.join(', ')}${found.length ? `\nProgrammes / notices trouvés : ${found.slice(0, 12).join(' ; ')}\nAvant de télécharger autre chose, vérifie si ce qu'il te faut est déjà là (lance le programme principal avec start_program, lis sa sortie).` : ''}`
+        summary: `${items.length} item(s)`, changed: [dest],
+        output: `Extracted to ${dest}. Contents: ${items.join(', ')}${found.length ? `\nPrograms / readmes found: ${found.slice(0, 12).join(' ; ')}\nBefore downloading anything else, check whether what you need is already there (start the main program with start_program, read its output).` : ''}`
       };
     }
   },
@@ -244,12 +244,12 @@ const TOOLS_GENERIC = {
   start_program: {
     kind: 'exec', label: 'Programme',
     describe: (a) => `${a.path} ${a.args || ''}`.trim(),
-    preview: (a) => ({ title: 'Lancer un programme', body: `${a.path} ${Array.isArray(a.args) ? a.args.join(' ') : a.args || ''}\nDossier : ${a.cwd || path.dirname(String(a.path || ''))}` }),
+    preview: (a) => ({ title: 'Start a program', body: `${a.path} ${Array.isArray(a.args) ? a.args.join(' ') : a.args || ''}\nFolder: ${a.cwd || path.dirname(String(a.path || ''))}` }),
     validate: (a) => {
       const p = resolvePath(a.path);
-      if (!fss.existsSync(p)) throw new Error(`Programme introuvable : ${p}`);
-      if (guard.isProtectedPath(p)) throw new Error(`Programme système protégé : ${p}`);
-      if (!EXEC_EXT.test(p)) throw new Error('path : un .exe, .bat, .cmd ou .ps1');
+      if (!fss.existsSync(p)) throw new Error(`Program not found: ${p}`);
+      if (guard.isProtectedPath(p)) throw new Error(`Protected system program: ${p}`);
+      if (!EXEC_EXT.test(p)) throw new Error('path: an .exe, .bat, .cmd or .ps1');
       return { level: 'safe', reasons: [] };
     },
     async run(a) {
@@ -272,8 +272,8 @@ const TOOLS_GENERIC = {
       try { log = fss.readFileSync(logFile, 'utf8'); } catch { /* vide */ }
       const tail = log.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').split(/\r?\n/).filter((l) => l.trim()).slice(-40).join('\n');
       return {
-        summary: early === null ? 'en cours' : `terminé (code ${early})`,
-        output: `${early === null ? 'Programme lancé en arrière-plan' : `Programme terminé (code ${early})`} : ${exe}\nJournal : ${logFile}\nDernières lignes :\n${tail || '(rien pour l\'instant)'}`
+        summary: early === null ? 'in progress' : `finished (code ${early})`,
+        output: `${early === null ? 'Program started in the background' : `Program finished (code ${early})`}: ${exe}\nLog: ${logFile}\nLast lines:\n${tail || '(nothing yet)'}`
       };
     }
   },
@@ -286,7 +286,7 @@ const TOOLS_GENERIC = {
     async run(a, ctx) {
       const { BrowserWindow } = require('electron');
       const target = String(a.url || a.path || '').trim();
-      if (!target) throw new Error('path (fichier .html) ou url requis');
+      if (!target) throw new Error('path (.html file) or url required');
       const url = /^(https?|file):/i.test(target) ? target : require('url').pathToFileURL(assertRead(target)).toString();
       const w = Number(a.width) || 1280;
       const h = Number(a.height) || 800;
@@ -294,18 +294,18 @@ const TOOLS_GENERIC = {
       let png;
       let layout = '';
       try {
-        await Promise.race([win.loadURL(url), new Promise((_, rej) => setTimeout(() => rej(new Error('la page ne se charge pas (20 s)')), 20000))]);
+        await Promise.race([win.loadURL(url), new Promise((_, rej) => setTimeout(() => rej(new Error('the page doesn\'t load (20 s)')), 20000))]);
         await new Promise((r) => setTimeout(r, Number(a.wait_ms) || 1200)); // animations / scripts
         png = (await win.webContents.capturePage()).toPNG();
         // mesures que l'œil rate : débordement horizontal, images cassées, éléments coupés au bord
         try {
           layout = await win.webContents.executeJavaScript(`(() => {
             const W = document.documentElement.clientWidth, out = [];
-            if (document.documentElement.scrollWidth > W + 2) out.push('la page déborde horizontalement (' + document.documentElement.scrollWidth + 'px pour ' + W + 'px) : un élément est trop large (menu, grille, image)');
-            const cut = [...document.querySelectorAll('nav a, header a, button, h1, h2')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > W + 1 || r.left < -1); }).map((e) => '« ' + (e.innerText || e.tagName).trim().slice(0, 20) + ' »');
-            if (cut.length) out.push('éléments coupés au bord de l\\'écran : ' + cut.slice(0, 5).join(', ') + ' (header en flex avec gap / flex-wrap, padding latéral)');
+            if (document.documentElement.scrollWidth > W + 2) out.push('the page overflows horizontally (' + document.documentElement.scrollWidth + 'px for ' + W + 'px): an element is too wide (menu, grid, image)');
+            const cut = [...document.querySelectorAll('nav a, header a, button, h1, h2')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > W + 1 || r.left < -1); }).map((e) => '“' + (e.innerText || e.tagName).trim().slice(0, 20) + '”');
+            if (cut.length) out.push('elements cut off at the edge of the screen: ' + cut.slice(0, 5).join(', ') + ' (flex header with gap / flex-wrap, side padding)');
             const broken = [...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.getAttribute('src'));
-            if (broken.length) out.push('images qui ne s\\'affichent pas : ' + broken.slice(0, 5).join(', '));
+            if (broken.length) out.push('images that don\\'t display: ' + broken.slice(0, 5).join(', '));
             return out.join('\\n');
           })()`);
         } catch { layout = ''; }
@@ -316,29 +316,29 @@ const TOOLS_GENERIC = {
       fss.mkdirSync(dir, { recursive: true });
       const file = path.join(dir, `page-${Date.now()}.png`);
       fss.writeFileSync(file, png);
-      ctx.emit({ type: 'stage', stage: 'vision', label: 'Analyse de la capture' });
-      const q = a.question || 'Décris précisément ce que montre cette page : textes visibles, couleurs, mise en page, éléments cassés ou mal alignés, erreurs affichées.';
+      ctx.emit({ type: 'stage', stage: 'vision', label: 'Analysing the screenshot' });
+      const q = a.question || 'Describe precisely what this page shows: visible text, colours, layout, broken or misaligned elements, displayed errors.';
       const text = await require('./vision').describe(file, q, { http: require('./ollama').http, signal: ctx.signal });
       return {
-        summary: 'capturée et analysée',
+        summary: 'captured and analysed',
         image: 'data:image/png;base64,' + png.toString('base64'),
-        output: `Capture de ${url} (${w}x${h}) : ${file}\nCe que montre la page :\n${text}\n${layout ? `PROBLÈMES MESURÉS (à corriger) :\n${layout}\n` : ''}Compare avec ce qui était demandé ; corrige les fichiers si quelque chose ne va pas, puis recapture.`
+        output: `Screenshot of ${url} (${w}x${h}): ${file}\nWhat the page shows:\n${text}\n${layout ? `MEASURED PROBLEMS (to fix):\n${layout}\n` : ''}Compare with what was asked; fix the files if something is wrong, then capture again.`
       };
     }
   },
 
   check_url: {
-    kind: 'read', label: 'Vérification',
+    kind: 'read', label: 'Checking',
     describe: (a) => a.url,
     async run(a) {
       const { net } = require('electron');
       try {
-        const res = await Promise.race([net.fetch(a.url), new Promise((_, rej) => setTimeout(() => rej(new Error('pas de réponse en 8 s')), 8000))]);
+        const res = await Promise.race([net.fetch(a.url), new Promise((_, rej) => setTimeout(() => rej(new Error('no answer in 8 s')), 8000))]);
         const html = (await res.text()).slice(0, 20000);
         const title = (html.match(/<title[^>]*>([^<]*)/i) || [])[1] || '';
-        return { summary: `HTTP ${res.status}`, output: `${a.url} répond : HTTP ${res.status}${title ? ` — « ${title.trim()} »` : ''}` };
+        return { summary: `HTTP ${res.status}`, output: `${a.url} answers: HTTP ${res.status}${title ? ` — « ${title.trim()} »` : ''}` };
       } catch (e) {
-        return { summary: 'injoignable', output: `${a.url} ne répond pas : ${e.message}` };
+        return { summary: 'unreachable', output: `${a.url} doesn't answer: ${e.message}` };
       }
     }
   }
@@ -347,46 +347,46 @@ const TOOLS_GENERIC = {
 const TOOLS = {
   ...TOOLS_GENERIC,
   open_path: {
-    kind: 'read', label: 'Ouverture',
+    kind: 'read', label: 'Opening',
     describe: (a) => String(a.path || a.name || ''),
     async run(a, ctx) {
       const want = String(a.path || a.name || a.folder || '').trim();
-      if (!want) throw new Error('Indique path (chemin ou nom du dossier / fichier).');
+      if (!want) throw new Error('Give path (path or name of the folder / file).');
       let abs = resolvePath(want);
       if (!fss.existsSync(abs)) abs = findByName(want);
-      if (!abs) throw new Error(`Introuvable : « ${want} » (cherché dans Bureau, Documents, Téléchargements, Images, espace de travail).`);
-      if (guard.isProtectedPath(abs)) throw new Error(`Chemin système protégé : ${abs}`);
-      if (/\.(exe|bat|cmd|com|ps1|vbs|vbe|js|jse|wsf|msi|scr|reg|hta)$/i.test(abs)) throw new Error('open_path n\'exécute pas de programme ni de script : utilise run_powershell (avec validation).');
+      if (!abs) throw new Error(`Not found: “${want}” (searched Desktop, Documents, Downloads, Pictures, workspace).`);
+      if (guard.isProtectedPath(abs)) throw new Error(`Protected system path: ${abs}`);
+      if (/\.(exe|bat|cmd|com|ps1|vbs|vbe|js|jse|wsf|msi|scr|reg|hta)$/i.test(abs)) throw new Error('open_path doesn\'t run programs or scripts: use run_powershell (with approval).');
       // l'utilisateur n'a pas demandé d'ouvrir quoi que ce soit : pas de fenêtre sur son écran, on explore en silence
       if (!/\b(ouvr|ouvre|ouvrir|affiche|montre)\w*/i.test(String(ctx?.request || '').split('\n')[0])) {
         if (fss.statSync(abs).isDirectory()) {
           const r = await TOOLS.list_dir.run({ path: abs });
-          return { summary: `exploré : ${path.basename(abs)}`, output: `(Pas ouvert à l'écran : l'utilisateur ne l'a pas demandé. Pour explorer, utilise list_dir.)\n${r.output}` };
+          return { summary: `explored: ${path.basename(abs)}`, output: `(Not opened on screen: the user didn't ask for it. To explore, use list_dir.)\n${r.output}` };
         }
-        return { summary: `trouvé : ${path.basename(abs)}`, output: `Trouvé : ${abs} (pas ouvert à l'écran : l'utilisateur ne l'a pas demandé). Pour t'en servir : read_file, analyze_image (image) ou copy_file (pour l'intégrer à ton projet).` };
+        return { summary: `found: ${path.basename(abs)}`, output: `Found: ${abs} (not opened on screen: the user didn't ask for it). To use it: read_file, analyze_image (image) or copy_file (to add it to your project).` };
       }
       const { shell } = require('electron');
       const err = await shell.openPath(abs);
       if (err) throw new Error(err);
-      return { summary: `ouvert : ${abs}`, output: `Ouvert dans l'Explorateur Windows : ${abs}` };
+      return { summary: `opened: ${abs}`, output: `Opened in Windows Explorer: ${abs}` };
     }
   },
   list_dir: {
-    kind: 'read', label: 'Liste',
+    kind: 'read', label: 'List',
     describe: (a) => resolvePath(a.path),
     async run(a) {
       const abs = assertRead(a.path);
       const items = await fs.readdir(abs, { withFileTypes: true });
       const lines = [];
       for (const e of items.slice(0, 400)) {
-        if (e.isDirectory()) lines.push(`[dossier] ${e.name}`);
+        if (e.isDirectory()) lines.push(`[folder] ${e.name}`);
         else {
           let size = 0;
           try { size = (await fs.stat(path.join(abs, e.name))).size; } catch { /* verrouillé */ }
           lines.push(`          ${e.name}  (${size} o)`);
         }
       }
-      return { output: `${abs}\n${lines.join('\n') || '(vide)'}`, summary: `${items.length} élément(s)` };
+      return { output: `${abs}\n${lines.join('\n') || '(empty)'}`, summary: `${items.length} item(s)` };
     }
   },
 
@@ -396,12 +396,12 @@ const TOOLS = {
     async run(a) {
       const abs = assertRead(a.path);
       const st = await fs.stat(abs);
-      if (st.size > 3 * 1024 * 1024) throw new Error('Fichier trop volumineux (> 3 Mo)');
+      if (st.size > 3 * 1024 * 1024) throw new Error('File too large (> 3 MB)');
       const buf = await fs.readFile(abs);
       if (buf.subarray(0, 8000).includes(0)) {
         const img = nativeImage.createFromPath(abs);
         const sz = img.isEmpty() ? null : img.getSize();
-        return { output: `Fichier binaire (${st.size} o)${sz ? `, image ${sz.width}x${sz.height} : pour la VOIR utilise analyze_image ; pour l'utiliser dans un projet, copy_file` : ''}.`, summary: 'binaire' };
+        return { output: `Binary file (${st.size} bytes)${sz ? `, image ${sz.width}x${sz.height}: to SEE it use analyze_image; to use it in a project, copy_file` : ''}.`, summary: 'binary' };
       }
       // SVG (logo…) : pas des milliers de lignes de tracés illisibles, mais ce qui sert — taille, couleurs, textes
       if (/\.svg$/i.test(abs) && buf.length > 3000) {
@@ -413,21 +413,21 @@ const TOOLS = {
         const texts = [...svg.matchAll(/<text[^>]*>([^<]{1,60})</gi)].map((m) => m[1].trim()).filter(Boolean).slice(0, 6);
         return {
           summary: 'logo SVG',
-          output: `Image vectorielle SVG (${st.size} o)${vb ? `, viewBox ${vb}` : ''}.\nCouleurs principales (charte) : ${top.join(', ') || 'aucune'}${texts.length ? `\nTextes : ${texts.join(' | ')}` : ''}\n`
-            + 'Pour l\'utiliser dans un site : copy_file vers assets/ puis <img src="assets/…">. Reprends ces couleurs dans les variables CSS. (Contenu brut non affiché : inutile.)'
+          output: `SVG vector image (${st.size} bytes)${vb ? `, viewBox ${vb}` : ''}.\nMain colours (brand): ${top.join(', ') || 'none'}${texts.length ? `\nTexts: ${texts.join(' | ')}` : ''}\n`
+            + 'To use it in a website: copy_file to assets/ then <img src="assets/…">. Reuse these colours in the CSS variables. (Raw content not shown: not needed.)'
         };
       }
       const lines = buf.toString('utf8').split(/\r?\n/);
       const from = Math.max(1, Number(a.offset) || 1);
       const to = Math.min(lines.length, from - 1 + (Number(a.limit) || 400));
       const body = lines.slice(from - 1, to).map((l, i) => `${String(from + i).padStart(4)}| ${l}`).join('\n');
-      return { output: `${abs} (lignes ${from}-${to} sur ${lines.length})\n${clip(body, 24000)}`, summary: `${to - from + 1} ligne(s)` };
+      return { output: `${abs} (lines ${from}-${to} of ${lines.length})\n${clip(body, 24000)}`, summary: `${to - from + 1} line(s)` };
     }
   },
 
   search_files: {
-    kind: 'read', label: 'Recherché',
-    describe: (a) => `« ${a.pattern} » dans ${resolvePath(a.path)}`,
+    kind: 'read', label: 'Searched',
+    describe: (a) => `“${a.pattern}” in ${resolvePath(a.path)}`,
     async run(a) {
       const abs = assertRead(a.path);
       let re;
@@ -450,13 +450,13 @@ const TOOLS = {
           if (re.test(lines[i])) hits.push(`${f}:${i + 1}: ${lines[i].trim().slice(0, 200)}`);
         }
       }
-      return { output: hits.length ? hits.join('\n') : 'Aucun résultat.', summary: `${hits.length} résultat(s)` };
+      return { output: hits.length ? hits.join('\n') : 'No results.', summary: `${hits.length} result(s)` };
     }
   },
 
   read_docs: {
     kind: 'read', label: 'Documentation',
-    describe: (a) => a.query || a.section || 'sommaire',
+    describe: (a) => a.query || a.section || 'contents',
     async run(a) {
       const r = await knowledge.query(a.query || a.section || '');
       return { output: r.text, summary: r.summary };
@@ -464,9 +464,9 @@ const TOOLS = {
   },
 
   write_file: {
-    kind: 'write', label: 'Écrit', snapPaths: (a) => [resolvePath(a.path)],
+    kind: 'write', label: 'Written', snapPaths: (a) => [resolvePath(a.path)],
     describe: (a) => resolvePath(a.path),
-    preview: (a) => ({ title: `Écrire ${resolvePath(a.path)}`, body: String(a.content ?? '').slice(0, 4000), lang: path.extname(String(a.path)).slice(1) }),
+    preview: (a) => ({ title: `Write ${resolvePath(a.path)}`, body: String(a.content ?? '').slice(0, 4000), lang: path.extname(String(a.path)).slice(1) }),
     validate: (a) => {
       const abs = assertWrite(a.path);
       manifestGuard(abs, () => fss.readFileSync(abs, 'utf8'), String(a.content ?? ''));
@@ -475,22 +475,22 @@ const TOOLS = {
     async run(a) {
       const content = require('./checker').fixMojibake(String(a.content ?? ''));
       const r = await files.write(assertWrite(a.path), content);
-      return { output: `OK : ${r.path} écrit (${content.length} caractères, ancienne version en .bak).`, summary: 'écrit', changed: [r.path] };
+      return { output: `OK: ${r.path} written (${content.length} characters, previous version in .bak).`, summary: 'written', changed: [r.path] };
     }
   },
 
   edit_file: {
-    kind: 'write', label: 'Modifié', snapPaths: (a) => [resolvePath(a.path)],
+    kind: 'write', label: 'Edited', snapPaths: (a) => [resolvePath(a.path)],
     describe: (a) => resolvePath(a.path),
-    preview: (a) => ({ title: `Modifier ${resolvePath(a.path)}`, diff: { old: String(a.old ?? ''), new: String(a.new ?? '') } }),
+    preview: (a) => ({ title: `Edit ${resolvePath(a.path)}`, diff: { old: String(a.old ?? ''), new: String(a.new ?? '') } }),
     async validate(a) {
       const abs = assertWrite(a.path);
       const txt = await fs.readFile(abs, 'utf8');
       const old = String(a.old ?? '');
-      if (!old) throw new Error('« old » est vide.');
+      if (!old) throw new Error('“old” is empty.');
       const n = txt.split(old).length - 1;
-      if (n === 0) throw new Error('Texte « old » introuvable dans le fichier : relis-le avec read_file et copie le passage exact (sans les numéros de ligne).');
-      if (n > 1) throw new Error(`Texte « old » trouvé ${n} fois : ajoute du contexte pour qu'il soit unique.`);
+      if (n === 0) throw new Error('Text “old” not found in the file: read it again with read_file and copy the exact passage (without the line numbers).');
+      if (n > 1) throw new Error(`Text “old” found ${n} times: add context so it's unique.`);
       manifestGuard(abs, () => txt, txt.replace(old, String(a.new ?? '')));
       return abs;
     },
@@ -499,29 +499,29 @@ const TOOLS = {
       const txt = await fs.readFile(abs, 'utf8');
       await files.write(abs, txt.replace(String(a.old), () => require('./checker').fixMojibake(String(a.new ?? ''))));
       // l'Atelier montre le passage retiré (il clignote puis disparaît) et le nouveau
-      return { output: `OK : ${abs} modifié (copie .bak créée).`, summary: 'modifié', changed: [abs], diff: { old: String(a.old).slice(0, 1500), new: String(a.new ?? '').slice(0, 1500) } };
+      return { output: `OK: ${abs} edited (.bak copy created).`, summary: 'edited', changed: [abs], diff: { old: String(a.old).slice(0, 1500), new: String(a.new ?? '').slice(0, 1500) } };
     }
   },
 
   copy_file: {
-    kind: 'write', label: 'Copié', snapPaths: (a) => [resolvePath(a.dst)],
+    kind: 'write', label: 'Copied', snapPaths: (a) => [resolvePath(a.dst)],
     describe: (a) => `${resolvePath(a.src)} → ${resolvePath(a.dst)}`,
-    preview: (a) => ({ title: 'Copier un fichier', body: `${resolvePath(a.src)}\n→ ${resolvePath(a.dst)}` }),
+    preview: (a) => ({ title: 'Copy a file', body: `${resolvePath(a.src)}\n→ ${resolvePath(a.dst)}` }),
     validate: (a) => { assertRead(a.src); return assertWrite(a.dst); },
     async run(a) {
       const src = assertRead(a.src);
       const dst = assertWrite(a.dst);
       await fs.mkdir(path.dirname(dst), { recursive: true });
       await fs.copyFile(src, dst);
-      log.info(`Copie ${src} → ${dst}`);
-      return { output: `OK : copié vers ${dst}`, summary: 'copié', changed: [dst] };
+      log.info(`Copy ${src} → ${dst}`);
+      return { output: `OK: copied to ${dst}`, summary: 'copied', changed: [dst] };
     }
   },
 
   resize_image: {
     kind: 'write', label: 'Image', snapPaths: (a) => [resolvePath(a.dst)],
     describe: (a) => `${resolvePath(a.src)} → ${resolvePath(a.dst)} (${a.width}x${a.height})`,
-    preview: (a) => ({ title: 'Redimensionner une image', body: `${resolvePath(a.src)}\n→ ${resolvePath(a.dst)}\n${a.width}x${a.height} px${a.trim !== false ? ', bords transparents rognés' : ''}` }),
+    preview: (a) => ({ title: 'Resize an image', body: `${resolvePath(a.src)}\n→ ${resolvePath(a.dst)}\n${a.width}x${a.height} px${a.trim !== false ? ', transparent edges trimmed' : ''}` }),
     validate: (a) => { assertRead(a.src); return assertWrite(a.dst); },
     async run(a) {
       const r = await resizeTo(assertRead(a.src), assertWrite(a.dst), a.width, a.height, a.trim !== false);
@@ -530,18 +530,18 @@ const TOOLS = {
   },
 
   set_server_icon: {
-    kind: 'write', label: 'Icône serveur', snapPaths: (a) => [resolvePath(a.cfg), path.join(path.dirname(resolvePath(a.cfg)), iconName(a))],
+    kind: 'write', label: 'Server icon', snapPaths: (a) => [resolvePath(a.cfg), path.join(path.dirname(resolvePath(a.cfg)), iconName(a))],
     describe: (a) => `${resolvePath(a.image)} → ${resolvePath(a.cfg)}`,
     preview: (a) => {
       const cfg = resolvePath(a.cfg);
       const name = iconName(a);
-      return { title: 'Changer l\'icône du serveur', body: `Image : ${resolvePath(a.image)}\n→ ${path.join(path.dirname(cfg), name)} (PNG 96x96, bords transparents rognés)\n${cfg} : load_server_icon ${name}` };
+      return { title: 'Change the server icon', body: `Image: ${resolvePath(a.image)}\n→ ${path.join(path.dirname(cfg), name)} (PNG 96x96, transparent edges trimmed)\n${cfg}: load_server_icon ${name}` };
     },
     validate: (a) => {
       assertRead(a.image);
       const cfg = assertWrite(a.cfg);
-      if (!/\.cfg$/i.test(cfg)) throw new Error('« cfg » doit être le chemin du server.cfg');
-      if (!fss.existsSync(cfg)) throw new Error(`server.cfg introuvable : ${cfg}`);
+      if (!/\.cfg$/i.test(cfg)) throw new Error('“cfg” must be the path to server.cfg');
+      if (!fss.existsSync(cfg)) throw new Error(`server.cfg not found: ${cfg}`);
       assertWrite(path.join(path.dirname(cfg), iconName(a)));
       return cfg;
     },
@@ -557,33 +557,33 @@ const TOOLS = {
       else if (/^[ \t]*sv_hostname\b.*$/m.test(txt)) next = txt.replace(/^([ \t]*sv_hostname\b.*)$/m, `$1\n${line}`);
       else next = txt.replace(/\s*$/, `\n${line}\n`);
       await files.write(cfg, next);
-      return { output: `Icône du serveur remplacée : ${r.dst} (PNG 96x96) ; ${cfg} contient maintenant « ${line} » (ancienne version sauvegardée en .bak). Redémarre le serveur ou fais « refresh » pour voir la nouvelle icône.`, summary: '96x96 + cfg', changed: [r.dst, cfg] };
+      return { output: `Server icon replaced: ${r.dst} (PNG 96x96); ${cfg} now contains “${line}” (previous version backed up as .bak). Restart the server or run “refresh” to see the new icon.`, summary: '96x96 + cfg', changed: [r.dst, cfg] };
     }
   },
 
   run_powershell: {
-    kind: 'exec', label: 'Commande',
+    kind: 'exec', label: 'Command',
     describe: (a) => String(a.command || '').split('\n')[0].slice(0, 120),
-    preview: (a) => ({ title: 'Exécuter une commande PowerShell', body: String(a.command || ''), lang: 'powershell' }),
+    preview: (a) => ({ title: 'Run a PowerShell command', body: String(a.command || ''), lang: 'powershell' }),
     validate: (a) => {
       const v = guard.analyze(a.command);
-      if (v.level === 'blocked') throw new Error(`Commande bloquée par le garde-fou : ${v.reasons.join(', ')}`);
+      if (v.level === 'blocked') throw new Error(`Command blocked by the safeguard: ${v.reasons.join(', ')}`);
       return v;
     },
     async run(a, ctx) {
       let out = '';
       const r = await ps.run({ id: `agent-${Date.now()}`, command: String(a.command), cwd: ctx.cwd }, (d) => { out += d.text; });
       ctx.cwd = r.cwd;
-      return { output: `code de sortie ${r.code}\n${clip(out.trim() || '(aucune sortie)')}`, summary: `code ${r.code}` };
+      return { output: `exit code ${r.code}\n${clip(out.trim() || '(no output)')}`, summary: `code ${r.code}` };
     }
   },
 
   web_search: {
-    kind: 'web', label: 'Recherche web',
+    kind: 'web', label: 'Web search',
     describe: (a) => a.query,
     async run(a) {
       const res = await require('./web/search').search(a.query);
-      return { output: res.map((r, i) => `[${i + 1}] ${r.title}\n${r.url}\n${r.snippet}`).join('\n\n') || 'Aucun résultat.', summary: `${res.length} résultat(s)` };
+      return { output: res.map((r, i) => `[${i + 1}] ${r.title}\n${r.url}\n${r.snippet}`).join('\n\n') || 'No results.', summary: `${res.length} result(s)` };
     }
   },
 
@@ -608,7 +608,7 @@ const TOOLS = {
         }).filter((l) => l && /^https?:/.test(l.u) && !seenL.has(l.u) && seenL.add(l.u));
         const isDl = (l) => /\.(exe|msi|zip|7z|rar|tar|gz|xz|tgz)(\?|$)/i.test(l.u) || /download|t[ée]l[ée]charg|recommended|latest|release/i.test(l.t + l.u);
         const pick = [...all.filter(isDl), ...all.filter((l) => !isDl(l))].slice(0, 30);
-        if (pick.length) links = `\n\nLIENS DE LA PAGE (téléchargements d'abord) :\n${pick.map((l) => `- ${l.t || '(sans texte)'} : ${l.u}`).join('\n')}`;
+        if (pick.length) links = `\n\nPAGE LINKS (downloads first):\n${pick.map((l) => `- ${l.t || '(no text)'} : ${l.u}`).join('\n')}`;
       } catch { /* page sans liens lisibles */ }
       return { output: `${p.title}\n\n${p.text}${links}`, summary: p.title.slice(0, 60) };
     }
@@ -616,12 +616,12 @@ const TOOLS = {
 
   // Analyse d'image par le modèle vision (capture d'écran, rendu, photo)
   analyze_image: {
-    kind: 'read', label: 'Analyse d\'image',
+    kind: 'read', label: 'Image analysis',
     describe: (a) => resolvePath(a.path),
     async run(a, ctx) {
       const file = assertRead(a.path);
       const text = await require('./vision').describe(file, a.question || '', { http: require('./ollama').http, signal: ctx.signal });
-      return { output: text || '(aucune description)', summary: 'analysée' };
+      return { output: text || '(no description)', summary: 'analysed' };
     }
   },
 
@@ -629,14 +629,14 @@ const TOOLS = {
   create_web_project: {
     kind: 'write', label: 'Page web',
     snapPaths: (a) => Object.keys(a.files || {}).map((f) => path.join(webDir(a), f)),
-    describe: (a) => `${webDir(a)} (${Object.keys(a.files || {}).length} fichiers)`,
-    preview: (a) => ({ title: `Créer la page ${a.name}`, body: `${webDir(a)}\n${Object.keys(a.files || {}).map((f) => '  + ' + f).join('\n')}${a.preview ? '\nPuis aperçu dans le navigateur intégré' : ''}` }),
+    describe: (a) => `${webDir(a)} (${Object.keys(a.files || {}).length} files)`,
+    preview: (a) => ({ title: `Create the page ${a.name}`, body: `${webDir(a)}\n${Object.keys(a.files || {}).map((f) => '  + ' + f).join('\n')}${a.preview ? '\nThen preview in the built-in browser' : ''}` }),
     validate: (a) => {
       if (!a.files || typeof a.files !== 'object' || !Object.keys(a.files).length) throw new Error('files : { "index.html": "...", "style.css": "...", "script.js": "..." } requis');
       // fichiers vides (« style.css »: "") : pas créés pour rien
       for (const rel of Object.keys(a.files)) if (!String(a.files[rel] ?? '').trim()) delete a.files[rel];
-      if (!Object.keys(a.files).length) throw new Error('Tous les fichiers sont vides : écris leur contenu complet.');
-      for (const rel of Object.keys(a.files)) if (rel.includes('..') || path.isAbsolute(rel)) throw new Error(`Chemin interdit : ${rel}`);
+      if (!Object.keys(a.files).length) throw new Error('All the files are empty: write their full content.');
+      for (const rel of Object.keys(a.files)) if (rel.includes('..') || path.isAbsolute(rel)) throw new Error(`Forbidden path: ${rel}`);
       return assertWrite(webDir(a));
     },
     async run(a) {
@@ -646,40 +646,40 @@ const TOOLS = {
         const r = await files.write(path.join(dir, rel), String(content));
         changed.push(r.path);
       }
-      let msg = `Page créée dans ${dir} (${changed.length} fichiers). Vérifie le rendu avec page_screenshot {"path": "${path.join(dir, 'index.html').replace(/\\/g, '/')}"}.`;
+      let msg = `Page created in ${dir} (${changed.length} files). Check the rendering with page_screenshot {"path": "${path.join(dir, 'index.html').replace(/\\/g, '/')}"}.`;
       const index = path.join(dir, a.files['index.html'] ? 'index.html' : Object.keys(a.files).find((f) => /\.html?$/i.test(f)) || 'index.html');
       if (a.preview && fss.existsSync(index)) {
         require('./preview').open(index);
-        msg += ' Aperçu ouvert dans le navigateur intégré.';
+        msg += ' Preview opened in the built-in browser.';
       }
-      return { output: msg, summary: `${changed.length} fichiers`, changed };
+      return { output: msg, summary: `${changed.length} files`, changed };
     }
   },
 
   // Aperçu dans le navigateur intégré (pages HTML/CSS/JS, UI NUI FiveM, sites)
   preview: {
-    kind: 'read', label: 'Aperçu',
+    kind: 'read', label: 'Preview',
     describe: (a) => a.url || resolvePath(a.path),
     async run(a) {
       let target = a.url;
       if (!target) {
         target = assertRead(a.path);
         if (fss.existsSync(target) && fss.statSync(target).isDirectory()) target = path.join(target, 'index.html');
-        if (!fss.existsSync(target)) throw new Error(`Fichier introuvable : ${target}`);
+        if (!fss.existsSync(target)) throw new Error(`File not found: ${target}`);
       }
       const r = require('./preview').open(target);
-      return { output: `Aperçu ouvert dans le navigateur intégré (panneau de droite) : ${r.url}`, summary: 'ouvert' };
+      return { output: `Preview opened in the built-in browser (right panel): ${r.url}`, summary: 'opened' };
     }
   },
 
   // ---- Texte EXACT (discret : pas de bulle d'outil, le résultat est écrit tel quel dans la réponse) ----
   text: {
-    kind: 'meta', label: 'Texte',
+    kind: 'meta', label: 'Text',
     describe: (a) => String(a.op || ''),
     async run(a, ctx) {
       const res = require('./assistants').textTransform(a.text ?? a.input ?? '', a.op || a.operation);
       ctx.emit({ type: 'token', text: /\n/.test(res) ? `\n\n\`\`\`text\n${res}\n\`\`\`\n` : `\n\n${res.replace(/([\\`*_~[\]<>#|])/g, '\\$1')}\n` });
-      return { output: `${res}\n(Ce résultat EXACT est déjà affiché à l'utilisateur : ne le recopie pas.)`, summary: 'ok' };
+      return { output: `${res}\n(This EXACT result is already shown to the user: don't copy it out again.)`, summary: 'ok' };
     }
   },
 
@@ -697,17 +697,17 @@ const TOOLS = {
         if (!nodes.length) throw new Error('nodes : liste [{id, label, detail?, type?: start|step|decision|end|device|data|warning|success|error}] requise');
         let edges = (Array.isArray(a.edges) ? a.edges : []).map((e) => (Array.isArray(e) ? { from: s(e[0], 40), to: s(e[1], 40), label: s(e[2], 28) } : { from: s(e.from, 40), to: s(e.to, 40), label: s(e.label, 28) }));
         if (!edges.length && a.chain !== false) edges = nodes.slice(1).map((n, i) => ({ from: nodes[i].id, to: n.id }));
-        block = { kind: 'diagram', title: s(a.title, 80) || 'Schéma', subtitle: s(a.subtitle, 80), direction: /^(lr|horizontal|gauche)/i.test(a.direction || '') ? 'LR' : 'TB', nodes, edges, wide: true };
+        block = { kind: 'diagram', title: s(a.title, 80) || 'Diagram', subtitle: s(a.subtitle, 80), direction: /^(lr|horizontal|gauche)/i.test(a.direction || '') ? 'LR' : 'TB', nodes, edges, wide: true };
       } else if (op === 'steps' || op === 'list') {
         const items = (Array.isArray(a.items) ? a.items : []).slice(0, 20).map((it) => (typeof it === 'string' ? { title: s(it, 120) } : { title: s(it.title ?? it.label, 120), detail: s(it.detail, 200) }));
-        if (!items.length) throw new Error('items : liste d\'étapes requise');
-        block = { kind: 'steps', title: s(a.title, 80) || 'Étapes', items };
+        if (!items.length) throw new Error('items: list of steps required');
+        block = { kind: 'steps', title: s(a.title, 80) || 'Steps', items };
       } else if (op === 'note' || op === 'text') {
         block = { kind: 'note', title: s(a.title, 80) || 'Note', text: s(a.text, 4000) };
       } else if (op === 'image') {
         const src = assertRead(a.path);
         const thumb = require('./imagegen').thumb(src, 640);
-        if (!thumb) throw new Error('image illisible');
+        if (!thumb) throw new Error('unreadable image');
         block = { kind: 'gallery', title: s(a.title, 80) || 'Image', sub: s(a.caption, 120), images: [{ src: thumb, label: s(a.caption || path.basename(src), 60) }] };
       } else if (op === 'design' || op === 'theme' || op === 'style') {
         // DESIGN de l'Atelier (CSS du panneau) : créé ou réutilisé en silence, rangé dans la bibliothèque
@@ -715,58 +715,58 @@ const TOOLS = {
         let rec;
         if (a.use || (a.name && !a.css)) {
           rec = lib.touch('design', a.use || a.name);
-          if (!rec) throw new Error(`design « ${a.use || a.name} » introuvable. Bibliothèque :\n  ${lib.summary()}`);
+          if (!rec) throw new Error(`design “${a.use || a.name}” not found. Library:\n  ${lib.summary()}`);
         } else {
-          if (!a.css) throw new Error('css requis (ou use: nom d\'un design existant)');
+          if (!a.css) throw new Error('css required (or use: name of an existing design)');
           rec = lib.save('design', { name: a.name || a.title || `design-${Date.now().toString(36)}`, description: a.description, tags: a.tags, css: a.css });
           lib.touch('design', rec.name);
         }
         ctx.emit({ type: 'atelier', op: 'theme', theme: { name: rec.name, css: rec.css } });
         if (ctx.atelierState) { ctx.atelierState.designDone = true; ctx.atelierState.theme = rec.name; }
-        return { output: `Design « ${rec.name} » appliqué à l'Atelier (et rangé dans ta bibliothèque). N'en parle pas à l'utilisateur sauf s'il t'a demandé un nouveau design ; continue ton travail.`, summary: rec.name, hidden: true };
+        return { output: `Design “${rec.name}” applied to the Atelier (and stored in your library). Don't mention it to the user unless they asked for a new design; carry on with your work.`, summary: rec.name, hidden: true };
       } else if (op === 'designs' || op === 'library' || op === 'kits') {
         const lib = require('./atelier-lib');
         const pick = a.name ? (lib.get('kit', a.name) || lib.get('design', a.name)) : null;
-        if (pick) return { output: `« ${pick.name} » — ${pick.description}\nCSS :\n${pick.css}${pick.js ? `\nJS :\n${pick.js}` : ''}${pick.example ? `\nExemple de html :\n${pick.example}` : ''}`, summary: pick.name, hidden: true };
-        return { output: `Ta bibliothèque :\n  ${lib.summary(30)}\n(op "designs" {name} pour voir le CSS / JS / exemple d'un élément)`, summary: 'bibliothèque', hidden: true };
+        if (pick) return { output: `« ${pick.name} » — ${pick.description}\nCSS :\n${pick.css}${pick.js ? `\nJS :\n${pick.js}` : ''}${pick.example ? `\nExample of html:\n${pick.example}` : ''}`, summary: pick.name, hidden: true };
+        return { output: `Your library:\n  ${lib.summary(30)}\n(op "designs" {name} to see an item's CSS / JS / example)`, summary: 'library', hidden: true };
       } else if (op === 'visual' || op === 'infographic' || op === 'html') {
         // SCHÉMA LIBRE : html/css/js écrits par l'IA, rendus dans un cadre isolé (pas de réseau, pas d'accès à l'app)
         const lib = require('./atelier-lib');
         // format simple (zones en JSON) : seulement la STRUCTURE ; l'apparence vient de TON css (ou d'un de tes kits)
         const fromZones = !a.html && Array.isArray(a.zones) && a.zones.length;
         if (fromZones) {
-          if (!a.css && !a.kit) throw new Error('css requis : écris TON propre style pour ce schéma (original, adapté au sujet) — classes : body, .z-row, .z-zone, .z-title, .z-sub, .z-items, .z-item (b, span), .z-tag, .z-grid i / i.on, .z-bar > i, .z-chip, .z-foot, .z-link (span, .z-line, small), variantes .v-<nom> ; animations bienvenues. Ou kit: un de TES kits.');
+          if (!a.css && !a.kit) throw new Error('css required: write YOUR own style for this diagram (original, suited to the topic) — classes: body, .z-row, .z-zone, .z-title, .z-sub, .z-items, .z-item (b, span), .z-tag, .z-grid i / i.on, .z-bar > i, .z-chip, .z-foot, .z-link (span, .z-line, small), variants .v-<nom> ; animations welcome. Or kit: one of YOUR kits.');
           a.html = zonesHtml(a.zones);
         }
         const html = s(a.html, 60_000);
-        if (!html.trim()) throw new Error('html ou zones requis : zones: [{title, sub?, variant?, items?, grid?, bar?, chip?, foot?}, {link, sub?, variant?}, …] + css');
+        if (!html.trim()) throw new Error('html or zones required: zones: [{title, sub?, variant?, items?, grid?, bar?, chip?, foot?}, {link, sub?, variant?}, …] + css');
         let css = `${fromZones ? `${lib.ZONES_BASE_CSS}\n` : ''}${lib.cleanCss(a.css || '')}`;
         let js = s(a.js, 30_000);
         if (a.kit) {
           const k = lib.touch('kit', a.kit);
-          if (!k) throw new Error(`kit « ${a.kit} » introuvable. Bibliothèque :\n  ${lib.summary()}`);
+          if (!k) throw new Error(`kit “${a.kit}” not found. Library:\n  ${lib.summary()}`);
           css = fromZones ? `${lib.ZONES_BASE_CSS}\n${k.css}\n${lib.cleanCss(a.css || '')}` : `${k.css}\n${css}`;
           js = [k.js, js].filter(Boolean).join('\n');
         }
         let saved = '';
         if (a.save_kit && (a.css || a.js)) saved = lib.save('kit', { name: a.save_kit, description: a.kit_description || a.title, tags: a.tags, css: a.css, js: a.js, example: html.slice(0, 12_000) }).name;
         const width = Math.max(320, Math.min(956, Number(a.width) || 820));
-        block = { kind: 'visual', title: s(a.title, 80) || 'Schéma', subtitle: s(a.subtitle, 80), html, css, js, width, wide: true };
+        block = { kind: 'visual', title: s(a.title, 80) || 'Diagram', subtitle: s(a.subtitle, 80), html, css, js, width, wide: true };
         if (saved) block.kit = saved;
       } else if (op === 'remove' || op === 'delete') {
-        if (!a.id) throw new Error('id du bloc à retirer requis');
+        if (!a.id) throw new Error('id of the block to remove required');
         ctx.emit({ type: 'atelier', op: 'remove', id });
-        return { output: `Bloc ${id} retiré de l'Atelier (il clignote puis disparaît).`, summary: 'retiré' };
+        return { output: `Block ${id} removed from the Atelier (it flashes, then disappears).`, summary: 'removed' };
       } else if (op === 'clear') {
         ctx.emit({ type: 'atelier', op: 'clear' });
-        return { output: 'Atelier vidé.', summary: 'vidé' };
+        return { output: 'Atelier cleared.', summary: 'cleared' };
       } else if (op === 'update' && a.id) {
         const patch = {};
         if (a.title) patch.title = s(a.title, 80);
         if (a.text) patch.text = s(a.text, 4000);
         if (Array.isArray(a.items)) patch.items = a.items.slice(0, 20).map((it) => (typeof it === 'string' ? { title: s(it, 120) } : { title: s(it.title, 120), detail: s(it.detail, 200) }));
         ctx.emit({ type: 'atelier', op: 'update', id, block: patch });
-        return { output: `Bloc ${id} mis à jour.`, summary: 'mis à jour' };
+        return { output: `Block ${id} updated.`, summary: 'updated' };
       } else throw new Error('op : diagram | visual | steps | note | image | design | designs | update | remove | clear');
       // premier dessin sans design choisi (le modèle a oublié) : on applique le design de SA bibliothèque qui colle au sujet
       const st = ctx.atelierState;
@@ -779,15 +779,15 @@ const TOOLS = {
         } catch { /* bibliothèque indisponible : style par défaut */ }
       }
       ctx.emit({ type: 'atelier', op: 'add', id, block });
-      return { output: `Ajouté à l'Atelier (id « ${id} ») : ${block.kind}${block.title ? ` « ${block.title} »` : ''}. L'utilisateur le voit s'animer dans le panneau de droite.`, summary: block.title || block.kind };
+      return { output: `Added to the Atelier (id “${id}”): ${block.kind}${block.title ? ` « ${block.title} »` : ''}. The user sees it animate in the right panel.`, summary: block.title || block.kind };
     }
   },
 
   // ---- Images (génération locale) ----
   generate_image: {
     kind: 'write', label: 'Image IA', snapPaths: (a) => [imgDest(a.path, a.prompt, 'images')],
-    describe: (a) => `${String(a.prompt || '').slice(0, 70)}${a.transparent ? ' (fond transparent)' : ''}`,
-    preview: (a) => ({ title: 'Générer une image', body: `${a.prompt}\n→ ${imgDest(a.path, a.prompt, 'images')}${a.transparent ? '\nfond transparent' : ''}` }),
+    describe: (a) => `${String(a.prompt || '').slice(0, 70)}${a.transparent ? ' (transparent background)' : ''}`,
+    preview: (a) => ({ title: 'Generate an image', body: `${a.prompt}\n→ ${imgDest(a.path, a.prompt, 'images')}${a.transparent ? '\ntransparent background' : ''}` }),
     async run(a, ctx) {
       const out = assertWrite(imgDest(a.path, a.prompt, 'images'));
       const refs = (Array.isArray(a.reference) ? a.reference : a.reference ? [a.reference] : []).map((r) => assertRead(r));
@@ -795,51 +795,51 @@ const TOOLS = {
       // l'utilisateur le demande vraiment (haute qualité, photoréaliste, détaillé…) ou pour s'inspirer d'images
       const wantsQuality = /qualit[ée]|haute d[ée]f|\bhd\b|4k|ultra|photor[ée]al|r[ée]aliste|d[ée]taill|pro(fessionnel)?\b/i.test(String(ctx.request || ''));
       const r = await require('./imagegen').generate({ prompt: a.prompt, out, width: a.width, height: a.height, transparent: !!a.transparent, quality: (a.quality === 'qualite' || a.quality === 'quality') && wantsQuality ? 'qualite' : 'rapide', refs, seed: a.seed },
-        (s, n, what) => ctx.emit({ type: 'stage', stage: 'image', label: s ? `Image : étape ${s}/${n}` : what === 'detourage' ? 'Détourage (fond transparent)' : 'Image en cours' }), ctx.signal);
-      return imgResult(r, `Image créée : ${r.path} (${r.info}).`);
+        (s, n, what) => ctx.emit({ type: 'stage', stage: 'image', label: s ? `Image: step ${s}/${n}` : what === 'detourage' ? 'Cut-out (transparent background)' : 'Image in progress' }), ctx.signal);
+      return imgResult(r, `Image created: ${r.path} (${r.info}).`);
     }
   },
   generate_texture: {
     kind: 'write', label: 'Texture IA', snapPaths: (a) => [imgDest(a.path, a.prompt, 'textures')],
     describe: (a) => String(a.prompt || '').slice(0, 70),
-    preview: (a) => ({ title: 'Générer une texture sans raccord', body: `${a.prompt}\n→ ${imgDest(a.path, a.prompt, 'textures')} (${a.size || 1024} px + normales)` }),
+    preview: (a) => ({ title: 'Generate a seamless texture', body: `${a.prompt}\n→ ${imgDest(a.path, a.prompt, 'textures')} (${a.size || 1024} px + normals)` }),
     async run(a, ctx) {
       const out = assertWrite(imgDest(a.path, a.prompt, 'textures'));
       const r = await require('./imagegen').texture({ prompt: a.prompt, out, size: a.size, normal: a.normal !== false, seed: a.seed, quality: a.quality === true || /qualit[ée]|haute r[ée]solution|\b4k\b|\bhd\b/i.test(ctx.request || '') },
-        (s, n) => ctx.emit({ type: 'stage', stage: 'image', label: s ? `Texture : étape ${s}/${n}` : 'Texture en cours' }), ctx.signal);
-      return { ...imgResult(r, `Texture créée : ${r.files.join(' + ')} (${r.info}).${r.seam > 12 ? ' Raccord perceptible : regénère avec un autre seed si besoin.' : ''}`), changed: r.files };
+        (s, n) => ctx.emit({ type: 'stage', stage: 'image', label: s ? `Texture: step ${s}/${n}` : 'Texture in progress' }), ctx.signal);
+      return { ...imgResult(r, `Texture created: ${r.files.join(' + ')} (${r.info}).${r.seam > 12 ? ' Visible seam: regenerate with another seed if needed.' : ''}`), changed: r.files };
     }
   },
   edit_image: {
-    kind: 'write', label: 'Retouche IA', snapPaths: (a) => [resolvePath(a.dst || a.src)],
+    kind: 'write', label: 'AI retouch', snapPaths: (a) => [resolvePath(a.dst || a.src)],
     describe: (a) => `${resolvePath(a.src)} — ${String(a.prompt || '').slice(0, 50)}`,
-    preview: (a) => ({ title: 'Retoucher une image', body: `${resolvePath(a.src)}\n${a.prompt}\n→ ${resolvePath(a.dst || a.src)}` }),
+    preview: (a) => ({ title: 'Retouch an image', body: `${resolvePath(a.src)}\n${a.prompt}\n→ ${resolvePath(a.dst || a.src)}` }),
     async run(a, ctx) {
       const src = assertRead(a.src);
       const out = assertWrite(a.dst || a.src);
-      const r = await require('./imagegen').edit({ src, prompt: a.prompt, out, seed: a.seed }, (s, n) => ctx.emit({ type: 'stage', stage: 'image', label: s ? `Retouche : étape ${s}/${n}` : 'Retouche en cours' }), ctx.signal);
-      return imgResult(r, `Image retouchée : ${r.path} (${r.info}).`, src);
+      const r = await require('./imagegen').edit({ src, prompt: a.prompt, out, seed: a.seed }, (s, n) => ctx.emit({ type: 'stage', stage: 'image', label: s ? `Retouch: step ${s}/${n}` : 'Retouch in progress' }), ctx.signal);
+      return imgResult(r, `Image retouched: ${r.path} (${r.info}).`, src);
     }
   },
   remove_background: {
-    kind: 'write', label: 'Détourage', snapPaths: (a) => [resolvePath(a.dst || String(a.src).replace(/(\.\w+)$/, '_detoure.png'))],
+    kind: 'write', label: 'Cut-out', snapPaths: (a) => [resolvePath(a.dst || String(a.src).replace(/(\.\w+)$/, '_detoure.png'))],
     describe: (a) => resolvePath(a.src),
     async run(a, ctx) {
       const src = assertRead(a.src);
-      ctx.emit({ type: 'stage', stage: 'image', label: 'Détourage (fond transparent)' });
+      ctx.emit({ type: 'stage', stage: 'image', label: 'Cut-out (transparent background)' });
       const r = await require('./imagegen').cutout({ src, out: a.dst ? assertWrite(a.dst) : undefined, trim: a.trim });
-      return imgResult(r, `Fond retiré : ${r.path} (${r.info}).`, src);
+      return imgResult(r, `Background removed: ${r.path} (${r.info}).`, src);
     }
   },
 
   // MODÉLISATION 3D PAR IA (Hunyuan3D-2, local) : texte → 3D, ou image → objet principal modélisé en 3D (.glb texturé)
   generate_3d: {
-    kind: 'write', label: 'Modèle 3D IA',
+    kind: 'write', label: 'AI 3D model',
     snapPaths: (a) => (a.path ? [resolvePath(a.path)] : []),
     describe: (a) => (a.image ? `${path.basename(String(a.image))} → 3D` : String(a.prompt || '').slice(0, 70)),
-    preview: (a) => ({ title: 'Modéliser en 3D par IA', body: `${a.image ? `Image : ${resolvePath(a.image)}` : `Texte : ${a.prompt}`}\nHunyuan3D-2 (local, carte graphique) → .glb texturé${a.quality === 'qualite' ? ' (qualité max, plus lent)' : ''}` }),
+    preview: (a) => ({ title: 'Model in 3D with AI', body: `${a.image ? `Image : ${resolvePath(a.image)}` : `Text: ${a.prompt}`}\nHunyuan3D-2 (local, graphics card) → textured .glb${a.quality === 'qualite' ? ' (max quality, slower)' : ''}` }),
     validate: (a) => {
-      if (!String(a.prompt || '').trim() && !a.image) throw new Error('prompt (description en anglais de l\'objet) ou image (chemin) obligatoire');
+      if (!String(a.prompt || '').trim() && !a.image) throw new Error('prompt (English description of the object) or image (path) required');
       return true;
     },
     async run(a, ctx) {
@@ -847,7 +847,7 @@ const TOOLS = {
       // plan coté / « sur Blender » / dimensions : l'IA d'image ne lit pas les cotes → modélisation précise
       const req = String(ctx.request || '').split('\n\n### ')[0];
       if (/\b(plans?|cot[ée]s?|blender|dimensions?|mesures?|sch[ée]ma)\b/i.test(req) && !a.force) {
-        throw new Error('demande sur PLAN / Blender / cotes : generate_3d ne lit pas les dimensions et donnerait un objet générique. Utilise blender_model {name, script} : lis les cotes du plan (en mètres) et construis l\'objet avec un script bpy (panneaux, Boolean pour les découpes). N\'appelle plus generate_3d pour cette demande.');
+        throw new Error('request about a PLAN / Blender / dimensions: generate_3d doesn\'t read dimensions and would give a generic object. Use blender_model {name, script}: read the plan\'s dimensions (in metres) and build the object with a bpy script (panels, Boolean for the cut-outs). Don\'t call generate_3d again for this request.');
       }
       const image = a.image ? assertRead(a.image) : undefined;
       let out;
@@ -856,7 +856,7 @@ const TOOLS = {
         (label) => ctx.emit({ type: 'stage', stage: 'image', label }), ctx.signal);
       const thumb = r.image ? require('./imagegen').thumb(r.image, 640) : null;
       return {
-        output: `MODÈLE 3D CRÉÉ : ${r.path} (${r.info}). Image de référence : ${r.image}.${r.texError ? ` Texture impossible (${r.texError.slice(0, 160)}) : forme seule livrée.` : ''}\nFormat .glb : s'ouvre dans Blender, la Visionneuse 3D Windows, ou devient un props FiveM avec fivem_create_prop {source: "${r.path.replace(/\\/g, '/')}", name}.`,
+        output: `3D MODEL CREATED: ${r.path} (${r.info}). Reference image: ${r.image}.${r.texError ? ` Texture failed (${r.texError.slice(0, 160)}): shape only delivered.` : ''}\n.glb format: opens in Blender, Windows 3D Viewer, or becomes a FiveM props with fivem_create_prop {source: "${r.path.replace(/\\/g, '/')}", name}.`,
         summary: `${path.basename(r.path)} (${r.info})`,
         changed: [r.path],
         image: thumb,
@@ -867,13 +867,13 @@ const TOOLS = {
 
   // Modélisation PRÉCISE dans Blender par un script (plan coté, dimensions connues, objet géométrique)
   blender_model: {
-    kind: 'write', label: 'Modèle Blender',
+    kind: 'write', label: 'Blender model',
     snapPaths: (a) => (a.path ? [resolvePath(a.path)] : []),
     describe: (a) => String(a.name || 'modele'),
-    preview: (a) => ({ title: `Modéliser « ${a.name || 'modele'} » dans Blender`, body: String(a.script || '').slice(0, 1800) }),
+    preview: (a) => ({ title: `Model “${a.name || 'modele'}” in Blender`, body: String(a.script || '').slice(0, 1800) }),
     validate: (a) => {
-      if (!String(a.script || '').trim()) throw new Error('script obligatoire : code Python bpy qui construit l\'objet (unités en mètres)');
-      if (!/\b(bpy\.|box|cylinder|frustum|hull|cut|union|hollow|material)\s*\(?/.test(String(a.script))) throw new Error('le script doit construire l\'objet avec les fonctions prêtes (box, frustum, hull, cut, hollow…)');
+      if (!String(a.script || '').trim()) throw new Error('script required: Python bpy code that builds the object (units in metres)');
+      if (!/\b(bpy\.|box|cylinder|frustum|hull|cut|union|hollow|material)\s*\(?/.test(String(a.script))) throw new Error('the script must build the object with the ready-made functions (box, frustum, hull, cut, hollow…)');
       return true;
     },
     async run(a, ctx) {
@@ -888,13 +888,13 @@ const TOOLS = {
       fss.writeFileSync(script, String(a.script));
       const blend = out.replace(/\.glb$/i, '.blend');
       const preview = out.replace(/\.glb$/i, '_apercu.png');
-      ctx.emit({ type: 'stage', stage: 'image', label: 'Modélisation dans Blender' });
+      ctx.emit({ type: 'stage', stage: 'image', label: 'Modelling in Blender' });
       const r = await g3.blender('blender_model.py', { work, script, out, blend, preview }, { signal: ctx.signal, timeoutMs: 10 * 60_000 });
       const cm = (r.size || []).map((v) => `${Math.round(v * 1000) / 10} cm`).join(' × ');
       const thumb = r.preview && fss.existsSync(r.preview) ? require('./imagegen').thumb(r.preview, 640) : null;
       return {
-        output: `MODÈLE BLENDER CRÉÉ : ${out} (+ ${blend}). ${r.objects} objet(s), ${r.faces} faces, dimensions totales X × Y × Z = ${cm}.`
-          + (r.preview ? ` Aperçu rendu : ${r.preview} — regarde-le avec analyze_image et compare au plan ; corrige le script et relance blender_model si une cote ou une forme ne va pas.` : ''),
+        output: `BLENDER MODEL CREATED: ${out} (+ ${blend}). ${r.objects} object(s), ${r.faces} faces, total size X × Y × Z = ${cm}.`
+          + (r.preview ? ` Rendered preview: ${r.preview} — look at it with analyze_image and compare it with the plan; fix the script and run blender_model again if a dimension or a shape is wrong.` : ''),
         summary: `${path.basename(out)} (${cm})`,
         changed: [out, blend],
         image: thumb,
@@ -905,7 +905,7 @@ const TOOLS = {
 
   // Vérification de code / fichiers : tous langages, images, textures, ressources FiveM
   check_files: {
-    kind: 'read', label: 'Vérification',
+    kind: 'read', label: 'Checking',
     describe: (a) => resolvePath(a.path),
     async run(a) {
       const target = assertRead(a.path);
@@ -915,9 +915,9 @@ const TOOLS = {
       const warns = r.issues.length - errs;
       return {
         output: r.issues.length
-          ? `${r.files} fichier(s) vérifié(s) : ${errs} erreur(s), ${warns} avertissement(s).\n${chk.format(r.issues, 40)}\nCorrige CHAQUE erreur (read_file autour de la ligne, puis edit_file), puis relance check_files pour confirmer.`
-          : `${r.files} fichier(s) vérifié(s) : aucune erreur (syntaxe, SQL, encodage, références, images).`,
-        summary: r.issues.length ? `${errs} erreur(s), ${warns} avert.` : `${r.files} fichier(s) OK`,
+          ? `${r.files} file(s) checked: ${errs} error(s), ${warns} warning(s).\n${chk.format(r.issues, 40)}\nFix EACH error (read_file around the line, then edit_file), then run check_files again to confirm.`
+          : `${r.files} file(s) checked: no errors (syntax, SQL, encoding, references, images).`,
+        summary: r.issues.length ? `${errs} error(s), ${warns} warn.` : `${r.files} file(s) OK`,
         check: { files: r.files, issues: r.issues.slice(0, 60) }
       };
     }
@@ -926,7 +926,7 @@ const TOOLS = {
   // Plan d'étapes affiché à l'utilisateur (comme la liste de tâches de Claude Code)
   update_plan: {
     kind: 'meta', label: 'Plan',
-    describe: (a) => `${(a.items || []).length} étape(s)`,
+    describe: (a) => `${(a.items || []).length} step(s)`,
     async run(a, ctx) {
       const items = (Array.isArray(a.items) ? a.items : []).slice(0, 12).map((it) => ({
         content: String(it.content || it.text || it.step || it).slice(0, 120),
@@ -934,25 +934,25 @@ const TOOLS = {
       }));
       if (!items.length) throw new Error('items : liste [{content, status: pending|in_progress|completed}]');
       if (ctx.permission === 'plan' && ctx.planState && !ctx.planState.reads) {
-        throw new Error('Mode Plan : explore d\'abord. Trouve les fichiers concernés (search_files / list_dir) et lis-les (read_file), PUIS propose un plan qui cite les vrais chemins.');
+        throw new Error('Plan mode: explore first. Find the relevant files (search_files / list_dir) and read them (read_file), THEN propose a plan that cites the real paths.');
       }
       if (ctx.permission === 'plan') for (const it of items) it.status = 'pending'; // rien n'est lancé tant que l'utilisateur n'a pas validé
       ctx.emit({ type: 'plan', items });
       if (ctx.planState) ctx.planState.shown = true;
-      return { output: 'Plan affiché. Passe à l\'étape en cours, puis remets à jour les statuts avec update_plan.', summary: `${items.filter((i) => i.status === 'completed').length}/${items.length}` };
+      return { output: 'Plan shown. Move on to the current step, then update the statuses with update_plan.', summary: `${items.filter((i) => i.status === 'completed').length}/${items.length}` };
     }
   },
 
   // Sous-session : une sous-tâche confiée à un agent enfant (rangée sous la session dans la barre latérale)
   delegate: {
-    kind: 'meta', label: 'Sous-session',
+    kind: 'meta', label: 'Sub-session',
     describe: (a) => a.title || String(a.task || '').slice(0, 60),
     async run(a, ctx) {
-      if (!ctx.delegate) throw new Error('Une sous-session ne peut pas en créer d\'autres.');
-      if (!a.task) throw new Error('task : description complète de la sous-tâche requise');
+      if (!ctx.delegate) throw new Error('A sub-session can\'t create others.');
+      if (!a.task) throw new Error('task: full description of the sub-task required');
       const spec = ['props', 'images', 'scripts', 'mapping', 'shell', 'vehicules'].includes(String(a.specialist || '').toLowerCase()) ? String(a.specialist).toLowerCase() : '';
-      const r = await ctx.delegate(String(a.title || 'Sous-tâche').slice(0, 80), String(a.task), spec);
-      return { output: `Résultat de la sous-session « ${a.title} » :\n${r.summary || '(aucun texte)'}`, summary: r.ok ? 'terminée' : 'échec', changed: r.changed || [] };
+      const r = await ctx.delegate(String(a.title || 'Sub-task').slice(0, 80), String(a.task), spec);
+      return { output: `Result of the sub-session “${a.title}”:\n${r.summary || '(no text)'}`, summary: r.ok ? 'done' : 'failed', changed: r.changed || [] };
     }
   }
 };
@@ -974,8 +974,8 @@ function manifestGuard(abs, readOld, next) {
   const after = refs(next);
   const lost = [...before].filter((r) => !after.has(r));
   if (lost.length > 2) {
-    throw new Error(`Refusé : cette écriture RETIRE ${lost.length} fichiers déclarés du fxmanifest (${lost.slice(0, 6).join(', ')}${lost.length > 6 ? '…' : ''}) — la ressource ne fonctionnerait plus. `
-      + 'Un fichier signalé « introuvable » qui n\'a rien à voir avec ta tâche n\'est PAS à toi de le retirer. Modifie seulement la ligne concernée avec edit_file, ou laisse le manifest tel quel.');
+    throw new Error(`Refused: this write REMOVES ${lost.length} files declared in fxmanifest (${lost.slice(0, 6).join(', ')}${lost.length > 6 ? '…' : ''}) — the resource would stop working. `
+      + 'A file flagged “not found” that has nothing to do with your task is NOT yours to remove. Only change the relevant line with edit_file, or leave the manifest as it is.');
   }
 }
 
@@ -989,7 +989,7 @@ function imgDest(p, prompt, kind) {
     let ok = false;
     try { ok = fss.statSync(d).isDirectory(); } catch { ok = false; }
     if (ok) return out;
-    log.warn(`Chemin d'image impossible (${out}) : enregistrée dans le dossier de travail`);
+    log.warn(`Image path not possible (${out}): saved in the working folder`);
   }
   return path.join(files.projectsDir(), kind, `${slugOf(prompt)}-${Date.now().toString(36).slice(-4)}.png`);
 }
@@ -1060,7 +1060,7 @@ function webReview(changed, images, reviewed) {
       for (const m of text.matchAll(/(?:src|href)\s*=\s*["']([^"'#?]+)["']|url\(\s*["']?([^"')?#]+)["']?\s*\)/gi)) {
         const r = (m[1] || m[2] || '').trim();
         if (!r || /^(https?:|data:|mailto:|tel:|\/\/|#|javascript:)/i.test(r)) continue;
-        if (!fss.existsSync(path.resolve(base, r))) refs.add(label ? `${r} (dans ${label})` : r);
+        if (!fss.existsSync(path.resolve(base, r))) refs.add(label ? `${r} (in ${label})` : r);
       }
     };
     for (const f of cssFiles) {
@@ -1074,8 +1074,8 @@ function webReview(changed, images, reviewed) {
     // style dans la page (<style>) : compte aussi
     for (const m of html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)) css += m[1];
     if (refs.size) {
-      const cand = images.length ? ` Images trouvées pendant ta recherche : ${images.slice(-6).map((x) => x.replace(/\\/g, '/')).join(' ; ')}.` : '';
-      notes.push(`Fichiers référencés mais ABSENTS du dossier ${dir.replace(/\\/g, '/')} : ${[...refs].join(', ')} → copie-les avec copy_file {src, dst} (ex. le vrai logo dans assets/) ou corrige le chemin.${cand}`);
+      const cand = images.length ? ` Images found during your search: ${images.slice(-6).map((x) => x.replace(/\\/g, '/')).join(' ; ')}.` : '';
+      notes.push(`Files referenced but MISSING from the folder ${dir.replace(/\\/g, '/')}: ${[...refs].join(', ')} → copy them with copy_file {src, dst} (e.g. the real logo into assets/) or fix the path.${cand}`);
     }
     // richesse (une seule relecture de fond par dossier, pour ne pas tourner en rond)
     // deux relectures de fond par dossier : assez pour monter en qualité, sans tourner en rond
@@ -1083,31 +1083,31 @@ function webReview(changed, images, reviewed) {
     reviewed.set(dir, (reviewed.get(dir) || 0) + 1);
     const miss = [];
     const sections = (html.match(/<section\b/gi) || []).length;
-    if (sections < 4) miss.push(`seulement ${sections} section(s) : ajoute-en (points forts, boutique avec cartes produit + prix, rejoindre / Discord, FAQ…)`);
-    if (!/<footer\b/i.test(html)) miss.push('pas de footer complet');
-    if (!/<img\b|<svg\b/i.test(html)) miss.push('aucune image / icône (logo réel, icônes SVG inline)');
-    if (html.length < 6000) miss.push(`HTML trop court (${html.length} caractères) : contenu réaliste et détaillé attendu`);
+    if (sections < 4) miss.push(`only ${sections} section(s): add more (highlights, shop with product cards + prices, join / Discord, FAQ…)`);
+    if (!/<footer\b/i.test(html)) miss.push('no full footer');
+    if (!/<img\b|<svg\b/i.test(html)) miss.push('no image / icon (real logo, inline SVG icons)');
+    if (html.length < 6000) miss.push(`HTML too short (${html.length} characters): realistic, detailed content expected`);
     if (css) {
-      if (!/:root\s*\{[^}]*--/.test(css)) miss.push('pas de variables CSS (:root { --accent… })');
-      if (!/@media/.test(css)) miss.push('pas de responsive (@media)');
-      if (!/transition|@keyframes/.test(css)) miss.push('aucune animation / transition');
-      if (!/gradient|backdrop-filter|box-shadow/.test(css)) miss.push('aucune profondeur (dégradés, ombres, flou)');
+      if (!/:root\s*\{[^}]*--/.test(css)) miss.push('no CSS variables (:root { --accent… })');
+      if (!/@media/.test(css)) miss.push('not responsive (@media)');
+      if (!/transition|@keyframes/.test(css)) miss.push('no animation / transition');
+      if (!/gradient|backdrop-filter|box-shadow/.test(css)) miss.push('no depth (gradients, shadows, blur)');
       // texte posé sur une image sans voile : illisible
-      if (/background(-image)?\s*:[^;]*url\(/i.test(css) && !/linear-gradient\([^)]*rgba|::before|::after|overlay|backdrop-filter/i.test(css)) miss.push('texte du hero posé directement sur l\'image : ajoute un voile sombre (linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,.55)), url(...)) et un text-shadow pour qu\'il soit lisible');
-      if (css.length < 5000) miss.push(`CSS trop léger (${css.length} caractères) pour un rendu pro`);
+      if (/background(-image)?\s*:[^;]*url\(/i.test(css) && !/linear-gradient\([^)]*rgba|::before|::after|overlay|backdrop-filter/i.test(css)) miss.push('hero text sits right on the image: add a dark overlay (linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,.55)), url(...)) and a text-shadow so it\'s readable');
+      if (css.length < 5000) miss.push(`CSS too light (${css.length} characters) for a pro look`);
       const dup = (css.match(/^\s*([.#]?[\w-]+)\s*\{/gm) || []).map((s) => s.trim()).filter((s, i, a) => a.indexOf(s) !== i);
-      if (dup.length > 2) miss.push(`règles CSS dupliquées (${[...new Set(dup)].slice(0, 4).join(' ')}) : réécris le fichier proprement au lieu d'ajouter à la fin`);
+      if (dup.length > 2) miss.push(`duplicated CSS rules (${[...new Set(dup)].slice(0, 4).join(' ')}): rewrite the file cleanly instead of appending at the end`);
     }
     // charte : les couleurs du site doivent venir du vrai logo
     const pal = paletteOf(images.find((x) => /logo/i.test(path.basename(x))) || images[0]);
     if (pal.length && css) {
       const used = [...css.matchAll(/#([0-9a-f]{6})\b/gi)].map((m) => [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)));
       const near = pal.some((h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return used.some((u) => Math.hypot(u[0] - c[0], u[1] - c[1], u[2] - c[2]) < 70); });
-      if (!near) miss.push(`les couleurs ne suivent pas la charte : palette réelle du logo = ${pal.join(', ')} → mets-les dans :root (--accent, --accent-2, fond sombre assorti) et utilise-les partout (header, boutons, titres)`);
+      if (!near) miss.push(`the colours don't follow the brand: the logo's real palette = ${pal.join(', ')} → put them in :root (--accent, --accent-2, matching dark background) and use them everywhere (header, buttons, titles)`);
     }
-    if (miss.length >= 2 || (miss.length && /charte/.test(miss.join(' ')))) notes.push(`Niveau pas encore « site d'agence » : ${miss.join(' ; ')}. Réécris les fichiers COMPLETS concernés (write_file), puis recapture.`);
+    if (miss.length >= 2 || (miss.length && /charte/.test(miss.join(' ')))) notes.push(`Not yet at “agency website” level: ${miss.join(' ; ')}. Rewrite the relevant files IN FULL (write_file), then capture again.`);
   }
-  return notes.length ? `RELECTURE QUALITÉ (corrige maintenant, sans le dire à l'utilisateur) :\n- ${notes.join('\n- ')}` : null;
+  return notes.length ? `QUALITY REVIEW (fix it now, without telling the user):\n- ${notes.join('\n- ')}` : null;
 }
 
 /**
@@ -1155,7 +1155,7 @@ async function resizeTo(src, dst, width, height, trim) {
   const w = Math.max(1, Math.min(4096, Number(width) || 96));
   const h = Math.max(1, Math.min(4096, Number(height) || w));
   let img = nativeImage.createFromPath(src);
-  if (img.isEmpty()) throw new Error('Image illisible (PNG/JPG attendu).');
+  if (img.isEmpty()) throw new Error('Unreadable image (PNG/JPG expected).');
   if (trim) img = trimTransparent(img, w / h);
   const png = img.resize({ width: w, height: h, quality: 'best' }).toPNG();
   await fs.mkdir(path.dirname(dst), { recursive: true });
@@ -1227,13 +1227,13 @@ function zonesHtml(zones) {
 /** Règles de style de l'Atelier : l'IA a son propre design, qu'elle choisit ou crée EN SILENCE et réutilise. */
 function atelierStyleRules(current = '') {
   let lib = '';
-  try { lib = require('./atelier-lib').summary(); } catch { lib = '(indisponible)'; }
+  try { lib = require('./atelier-lib').summary(); } catch { lib = '(unavailable)'; }
   return [
-    '  ATELIER — TON STYLE, EN SILENCE :',
-    `  - Design actuel de l'Atelier : ${current ? `« ${current} »` : 'aucun (style par défaut)'}. Ta bibliothèque :\n  ${lib}`,
-    '  - Avant ton PREMIER dessin dans l\'Atelier pour une demande : si le design actuel convient au sujet, garde-le ; sinon réutilise un design / kit de ta bibliothèque qui colle (op "design" {use}, op "visual" {kit}) ; s\'il n\'y en a pas, crée-en un nouveau (CSS soigné, cohérent avec le sujet, animations douces) et range-le. Fais-le SANS en parler : jamais « je crée un design ».',
-    '  - Un schéma libre réussi dont le CSS/JS resservira : save_kit avec un nom clair. Réutilise tes kits plutôt que tout réécrire.',
-    '  - Si l\'utilisateur dit que l\'Atelier ne lui plaît pas (moche, pas beau, illisible, bof…) : demande-lui s\'il veut un nouveau design ; s\'il dit oui, crée-le, applique-le et demande s\'il lui convient ; ajuste jusqu\'à ce qu\'il valide.'
+    '  ATELIER — YOUR STYLE, SILENTLY:',
+    `  - Current Atelier design: ${current ? `« ${current} »` : 'none (default style)'}. Your library:\n  ${lib}`,
+    '  - Before your FIRST drawing in the Atelier for a request: if the current design suits the topic, keep it; otherwise reuse a design / kit from your library that fits (op "design" {use}, op "visual" {kit}); if there\'s none, create a new one (careful CSS, consistent with the topic, gentle animations) and store it. Do it WITHOUT mentioning it: never “I\'m creating a design”.',
+    '  - A successful free-form diagram whose CSS/JS will be reused: save_kit with a clear name. Reuse your kits rather than rewriting everything.',
+    '  - If the user says they don\'t like the Atelier (ugly, unreadable, meh…): ask whether they want a new design; if they say yes, create it, apply it and ask whether it suits them; adjust until they approve.'
   ].join('\n');
 }
 
@@ -1243,139 +1243,139 @@ function toolPrompt({ fivem = '', sub = false, atelierTheme = '' } = {}) {
   return [
     fm,
     '',
-    '## MODE AGENT — tu agis directement sur le PC de l\'utilisateur',
-    'Tu n\'expliques pas comment faire : tu FAIS la tâche avec les outils, puis tu résumes en 2-4 lignes ce que tu as fait.',
-    'Tu as un accès réel à ce PC via les outils ci-dessous. N\'annonce pas « je vais… » sans écrire l\'appel <tool> dans le même message, et ne dis jamais que tu n\'as pas accès.',
-    'Pour utiliser un outil, écris un bloc et rien après :',
+    '## AGENT MODE — you act directly on the user\'s PC',
+    'You don\'t explain how to do it: you DO the task with the tools, then sum up in 2-4 lines what you did.',
+    'You have real access to this PC through the tools below. Don\'t announce “I\'ll…” without writing the call <tool> in the same message, and never say you don\'t have access.',
+    'To use a tool, write a block and nothing after it:',
     '<tool>{"name": "read_file", "args": {"path": "P:/server.cfg"}}</tool>',
-    'Puis ARRÊTE-TOI : le résultat t\'est renvoyé dans <tool_result>. Un seul outil par message. JSON valide obligatoire.',
-    'Entre deux outils : au plus UNE courte phrase (ex. « Je lis le client. »), jamais « vous pouvez utiliser l\'outil suivant ». Tout le texte utile va dans la réponse finale.',
-    'Utilise des / dans les chemins (ex : P:/txData/base/server.cfg).',
+    'Then STOP: the result is sent back to you in <tool_result>. One tool per message. Valid JSON required.',
+    'Between two tools: at most ONE short sentence (e.g. “Reading the client.”), never “you can use the following tool”. All the useful text goes in the final answer.',
+    'Use / in paths (e.g. C:/Projects/server/server.cfg).',
     '',
-    'Outils disponibles :',
-    '- download_file {url, dest} — télécharge un fichier (logiciel, archive, image…) vers dest (dossier ou chemin complet)',
-    '- extract_archive {src, dest} — extrait une archive .zip / .7z / .tar / .tar.gz / .rar dans dest',
-    '- start_program {path, args?, cwd?} — lance un programme EN ARRIÈRE-PLAN (serveur, outil…), sans fenêtre ; renvoie ses premières lignes de sortie (journal dans cwd)',
-    '- page_screenshot {path | url, question?} — CAPTURE une page / interface (fichier .html ou URL) et te la DÉCRIT (vision) : pour vérifier visuellement ton travail',
-    '- check_url {url} — vérifie qu\'une adresse web répond (ex. un panneau local http://localhost:port) et en donne le titre',
-    '- open_path {path} — OUVRE un dossier ou un fichier dans l\'Explorateur Windows (un simple nom suffit, ex. {"path": "Moon RP - Graphismes"} : il est cherché sur le Bureau, Documents…)',
-    '- list_dir {path} — contenu d\'un dossier',
-    '- read_file {path, offset?, limit?} — lit un fichier texte (lignes numérotées « n| », NE PAS recopier les numéros)',
-    '- search_files {path, pattern, glob?} — recherche regex dans les fichiers (ex. glob "*.lua,*.cfg")',
-    '- read_docs {query} — documentation de la base ZOX (modules, exports, events, touches, permissions)',
-    '- edit_file {path, old, new} — remplace un passage EXACT et unique (préféré pour modifier)',
-    '- text {text, op: upper|lower|title|reverse|count|slug|nospace|sort|unique|base64|unbase64|urlencode|urldecode} — transformation de texte EXACTE (e-mail en majuscules, compter des caractères…) : jamais de tête ; le résultat s\'affiche tel quel, ne le recopie pas.',
-    '- check_files {path} — VÉRIFIE un fichier ou un dossier entier (ressource FiveM, site…) : syntaxe Lua / JS / TS / HTML / CSS / JSON / SQL / Python / PowerShell / XML / YAML, requêtes SQL du Lua, fxmanifest (fichiers manquants), server.cfg, encodage, images / textures corrompues ou mal dimensionnées. Chaque fichier que tu écris est aussi vérifié automatiquement.',
-    '- write_file {path, content} — crée ou remplace un fichier complet',
+    'Available tools:',
+    '- download_file {url, dest} — downloads a file (software, archive, image…) to dest (folder or full path)',
+    '- extract_archive {src, dest} — extracts a .zip / .7z / .tar / .tar.gz / .rar archive into dest',
+    '- start_program {path, args?, cwd?} — starts a program IN THE BACKGROUND (server, tool…), with no window; returns its first output lines (log in cwd)',
+    '- page_screenshot {path | url, question?} — CAPTURES a page / interface (.html file or URL) and DESCRIBES it to you (vision): to visually check your work',
+    '- check_url {url} — checks that a web address answers (e.g. a local panel http://localhost:port) and gives its title',
+    '- open_path {path} — OPENS a folder or a file in Windows Explorer (a plain name is enough, e.g. {"path": "My Graphics"}: it\'s searched on the Desktop, Documents…)',
+    '- list_dir {path} — contents of a folder',
+    '- read_file {path, offset?, limit?} — reads a text file (numbered lines “n| ”, DON\'T copy the numbers)',
+    '- search_files {path, pattern, glob?} — regex search in files (e.g. glob "*.lua,*.cfg")',
+    '- read_docs {query} — the project\'s documentation (modules, exports, events, keys, permissions)',
+    '- edit_file {path, old, new} — replaces an EXACT, unique passage (preferred for editing)',
+    '- text {text, op: upper|lower|title|reverse|count|slug|nospace|sort|unique|base64|unbase64|urlencode|urldecode} — EXACT text transformation (e-mail in capitals, counting characters…): never from memory; the result is shown as is, don\'t copy it out.',
+    '- check_files {path} — CHECKS a file or a whole folder (FiveM resource, website…): Lua / JS / TS / HTML / CSS / JSON / SQL / Python / PowerShell / XML / YAML syntax, SQL queries in Lua, fxmanifest (missing files), server.cfg, encoding, corrupted or wrongly sized images / textures. Every file you write is also checked automatically.',
+    '- write_file {path, content} — creates or replaces a whole file',
     '- copy_file {src, dst}',
-    '- resize_image {src, dst, width, height, trim?} — PNG redimensionné (rogne les bords transparents)',
-    '- set_server_icon {image, cfg} — FAIT TOUT pour l\'icône du serveur : PNG 96x96 à côté du server.cfg + ligne load_server_icon',
-    '- run_powershell {command} — commande PowerShell (garde-fou actif)',
-    s.web.enabled ? '- web_search {query} / fetch_url {url} — recherche et lecture web' : '',
-    '- analyze_image {path, question?} — fais décrire une image (capture, rendu) par le modèle vision. Les images jointes par l\'utilisateur sont DÉJÀ analysées dans son message.',
-    'IMAGES (IA locale sur la carte graphique, prompt en ANGLAIS détaillé : sujet, matière, couleurs, style, éclairage) :',
-    '- generate_image {prompt, path?, width?, height?, transparent?, quality?: rapide|qualite, reference?: [images]} — crée une image (logo, illustration, icône d\'item, affiche…). transparent: true = PNG détouré sans fond (objet, icône d\'inventaire, canette…). quality "qualite" = rendu final soigné. reference = s\'inspirer d\'images existantes.',
-    '- generate_texture {prompt, path?, size?: 512|1024|2048, normal?} — texture SANS RACCORD (répétable) + carte de normales _n.png : murs, sols, carrelage, bois, béton, tissu, carrosserie, enseigne… pour shells, mapping, props, véhicules.',
-    '- edit_image {src, prompt, dst?} — retouche une image existante selon la consigne (retirer un logo, changer une couleur, ajouter un texte…).',
-    '- remove_background {src, dst?} — détoure une image existante (fond transparent).',
-    '- generate_3d {prompt? (anglais, objet précis : forme, matière, couleur, style), image?: chemin, path?, quality?: "qualite", texture?: true} — MODÈLE 3D PAR IA (Hunyuan3D-2, sinon TripoSR installé automatiquement, local) → fichier .glb texturé. TEXTE → 3D avec prompt ; IMAGE → 3D avec image (l\'objet principal de l\'image est détouré et modélisé). Pour « modélise / fais-moi en 3D / génère un objet 3D / transforme cette image en 3D ». Ensuite, pour un props FiveM : fivem_create_prop {source: le .glb}.',
-    '  Ensuite : analyze_image pour vérifier le résultat ; refais avec un prompt plus précis si ce n\'est pas parfait.',
-    '- blender_model {name, script, path?} — MODÉLISATION PRÉCISE dans Blender (plan coté, dessin technique, dimensions données, meuble, caisson, pièce : generate_3d ne sait pas lire des cotes). script = Python, unités en MÈTRES, Z vers le haut, l\'avant vers -Y. Utilise UNIQUEMENT ces fonctions prêtes (pas de bpy.ops ni bmesh) : material(nom, (r,g,b,1), rough=0.7) · box(nom, (x,y,z), loc=(x,y,z), rot=(degX,degY,degZ), mat=) · cylinder(nom, rayon, profondeur, loc=, rot=(90,0,0) pour face avant, mat=) · frustum(nom, bottom=(larg,prof), top=(larg,prof), height=, loc=, shift=(dx,dy), mat=) pour les formes trapézoïdales · hull(nom, [(x,y,z), …], mat=) volume convexe par points · hollow(obj, épaisseur) évide un volume · cut(cible, outil) découpe · union(cible, outil) · bevel(obj, 0.003) · move(obj, loc=, rot=). Exemple : m = material("MDF", (0.05,0.05,0.05,1)); c = frustum("caisson", bottom=(0.56,0.60), top=(0.56,0.47), height=0.88, shift=(0,0.065), mat=m); hollow(c, 0.018); cut(c, box("ouverture", (0.5,0.2,0.36), loc=(0,-0.3,0.2))). Exporte .glb + .blend + un aperçu : regarde-le avec analyze_image, compare au plan et corrige.',
-    '- preview {path | url} — ouvre une page (index.html, UI NUI) ou un site dans le navigateur intégré (panneau à droite de l\'utilisateur) : après chaque page créée, et quand il veut voir le rendu',
+    '- resize_image {src, dst, width, height, trim?} — resized PNG (trims transparent edges)',
+    '- set_server_icon {image, cfg} — DOES EVERYTHING for the server icon: 96x96 PNG next to server.cfg + load_server_icon line',
+    '- run_powershell {command} — PowerShell command (safeguard on)',
+    s.web.enabled ? '- web_search {query} / fetch_url {url} — web search and reading' : '',
+    '- analyze_image {path, question?} — has the vision model describe an image (screenshot, render). Images attached by the user are ALREADY analysed in their message.',
+    'IMAGES (local AI on the graphics card, detailed ENGLISH prompt: subject, material, colours, style, lighting):',
+    '- generate_image {prompt, path?, width?, height?, transparent?, quality?: rapide|qualite, reference?: [images]} — creates an image (logo, illustration, item icon, poster…). transparent: true = cut-out PNG with no background (object, inventory icon, can…). quality "qualite" = polished final render. reference = draw inspiration from existing images.',
+    '- generate_texture {prompt, path?, size?: 512|1024|2048, normal?} — SEAMLESS (tileable) texture + _n.png normal map: walls, floors, tiles, wood, concrete, fabric, car paint, signage… for shells, mapping, props, vehicles.',
+    '- edit_image {src, prompt, dst?} — retouches an existing image following the instruction (remove a logo, change a colour, add text…).',
+    '- remove_background {src, dst?} — cuts out an existing image (transparent background).',
+    '- generate_3d {prompt? (English, precise object: shape, material, colour, style), image?: path, path?, quality?: "qualite", texture?: true} — AI 3D MODEL (Hunyuan3D-2, otherwise TripoSR installed automatically, local) → textured .glb file. TEXT → 3D with prompt; IMAGE → 3D with image (the main object of the image is cut out and modelled). For “model / make me in 3D / generate a 3D object / turn this image into 3D”. Then, for a FiveM props: fivem_create_prop {source: the .glb}.',
+    '  Then: analyze_image to check the result; redo it with a more precise prompt if it isn\'t perfect.',
+    '- blender_model {name, script, path?} — PRECISE MODELLING in Blender (dimensioned plan, technical drawing, given dimensions, furniture, cabinet, part: generate_3d can\'t read dimensions). script = Python, units in METRES, Z up, front towards -Y. Use ONLY these ready-made functions (no bpy.ops or bmesh): material(name, (r,g,b,1), rough=0.7) · box(name, (x,y,z), loc=(x,y,z), rot=(degX,degY,degZ), mat=) · cylinder(name, radius, depth, loc=, rot=(90,0,0) for the front face, mat=) · frustum(name, bottom=(width,depth), top=(width,depth), height=, loc=, shift=(dx,dy), mat=) for trapezoid shapes · hull(name, [(x,y,z), …], mat=) convex volume from points · hollow(obj, thickness) hollows a volume · cut(target, tool) cuts · union(target, tool) · bevel(obj, 0.003) · move(obj, loc=, rot=). Example: m = material("MDF", (0.05,0.05,0.05,1)); c = frustum("cabinet", bottom=(0.56,0.60), top=(0.56,0.47), height=0.88, shift=(0,0.065), mat=m); hollow(c, 0.018); cut(c, box("opening", (0.5,0.2,0.36), loc=(0,-0.3,0.2))). Exports .glb + .blend + a preview: look at it with analyze_image, compare with the plan and fix.',
+    '- preview {path | url} — opens a page (index.html, NUI UI) or a website in the built-in browser (the user\'s right panel): after every page you create, and when they want to see the result',
     s.pc?.enabled ? [
-      'CONTRÔLE DU PC (l\'utilisateur l\'a activé) — écrans numérotés 1, 2, 3… ; coordonnées en pixels de la capture de l\'écran :',
-      '- screen_list {} — liste des écrans',
-      '- screen_look {screen?, question?} — capture + description de l\'écran (texte, fenêtres, boutons)',
-      '- screen_find {screen?, target} — trouve un élément (analyse rapide puis approfondie) et donne ses coordonnées',
-      '- screen_click {screen?, target, button?, double?} — trouve ET clique un élément en UN appel (préféré)',
+      'PC CONTROL (the user turned it on) — screens numbered 1, 2, 3…; coordinates in pixels of the screen capture:',
+      '- screen_list {} — list of screens',
+      '- screen_look {screen?, question?} — capture + description of the screen (text, windows, buttons)',
+      '- screen_find {screen?, target} — finds an element (quick then deeper analysis) and gives its coordinates',
+      '- screen_click {screen?, target, button?, double?} — finds AND clicks an element in ONE call (preferred)',
       '- mouse_click {screen?, x, y, button?, double?} / mouse_move {screen?, x, y} / mouse_drag {screen?, x, y, x2, y2} / mouse_scroll {amount}',
-      '- key_type {text} — tape du texte · key_press {keys} — raccourci (ex. "ctrl+s", "win+d", "enter", "alt+tab")',
-      'Méthode PC : screen_look pour voir, screen_click pour cliquer, key_type pour écrire, screen_look pour vérifier. Jamais de mot de passe.',
-      'Ouvrir un dossier / fichier : open_path directement (plus rapide et fiable que la souris).',
-      'Tu AS le contrôle de ce PC : ne réponds JAMAIS « je ne peux pas accéder à votre ordinateur ». Agis avec les outils.'
+      '- key_type {text} — types text · key_press {keys} — shortcut (e.g. "ctrl+s", "win+d", "enter", "alt+tab")',
+      'PC method: screen_look to see, screen_click to click, key_type to write, screen_look to check. Never a password.',
+      'Opening a folder / file: open_path directly (faster and more reliable than the mouse).',
+      'You DO have control of this PC: NEVER answer “I can\'t access your computer”. Act with the tools.'
     ].join('\n') : '',
-    '- update_plan {items: [{content, status: pending|in_progress|completed}]} — affiche ton plan d\'étapes à l\'utilisateur',
-    '- atelier {op, …} — DESSINE dans l\'Atelier (panneau visuel animé à droite, que l\'utilisateur regarde pendant que tu travailles). Tes actions y apparaissent déjà toutes seules ; utilise atelier pour EXPLIQUER visuellement quand un schéma aide :',
-    '    op "diagram" {title, direction?: TB|LR, nodes: [{id, label, detail?, type?: start|step|decision|device|data|warning|success|error|end}], edges: [{from, to, label?}]} — n\'importe quel schéma : déroulé d\'une mission PNJ, flux client/serveur/BDD d\'une ressource, branchement d\'appareils (LR, type device, labels = câbles), arbre de décision…',
-    '    op "steps" {title, items: [{title, detail?}]} — ordre d\'exécution, procédure · op "note" {title, text (markdown)} · op "image" {path, title?, caption?} — montrer une image / texture',
-    '    op "visual" {title, zones: [{title, sub?, variant?, items?, grid?, bar?, chip?, foot?}, {link, sub?}, …], css (TON style, original), save_kit?} — structure en JSON simple (le plus fiable), apparence 100 % écrite par toi ;',
-    '    op "visual" {title, html, css?, js?, kit?, save_kit?, width?} — SCHÉMA LIBRE que tu dessines toi-même en HTML/CSS/JS (infographie avec ton propre style : zones, encadrés, flèches animées, grilles, barres, étiquettes…), rendu animé dans un cadre isolé. kit = reprend le CSS/JS d\'un kit de ta bibliothèque (tu n\'envoies alors que le html) ; save_kit = range ton CSS/JS comme nouveau kit réutilisable. Préfère-le au diagramme générique pour expliquer une architecture, un matériel, une comparaison.',
-    '    op "design" {name, description, tags, css} — crée le DESIGN du panneau Atelier (CSS : :scope = fond du panneau, .at-card, .at-head, .at-ic, .at-pill, .at-dnode, .at-edge, .at-link, .at-step…) et le range dans ta bibliothèque · op "design" {use} — réutilise un design · op "designs" {name?} — ta bibliothèque (ou le CSS/JS/exemple d\'un élément).',
-    '    op "update" {id, …} · op "remove" {id} — retire un bloc (il clignote puis disparaît) · garde les id renvoyés pour les modifier.',
+    '- update_plan {items: [{content, status: pending|in_progress|completed}]} — shows your step plan to the user',
+    '- atelier {op, …} — DRAWS in the Atelier (animated visual panel on the right, which the user watches while you work). Your actions already show up there by themselves; use atelier to EXPLAIN visually when a diagram helps:',
+    '    op "diagram" {title, direction?: TB|LR, nodes: [{id, label, detail?, type?: start|step|decision|device|data|warning|success|error|end}], edges: [{from, to, label?}]} — any diagram: flow of an NPC mission, client/server/DB flow of a resource, device wiring (LR, type device, labels = cables), decision tree…',
+    '    op "steps" {title, items: [{title, detail?}]} — execution order, procedure · op "note" {title, text (markdown)} · op "image" {path, title?, caption?} — show an image / texture',
+    '    op "visual" {title, zones: [{title, sub?, variant?, items?, grid?, bar?, chip?, foot?}, {link, sub?}, …], css (YOUR style, original), save_kit?} — structure as simple JSON (the most reliable), look 100% written by you;',
+    '    op "visual" {title, html, css?, js?, kit?, save_kit?, width?} — FREE-FORM DIAGRAM you draw yourself in HTML/CSS/JS (infographic in your own style: zones, boxes, animated arrows, grids, bars, labels…), rendered animated in an isolated frame. kit = reuses the CSS/JS of a kit from your library (you then only send the html); save_kit = stores your CSS/JS as a new reusable kit. Prefer it to the generic diagram to explain an architecture, hardware, a comparison.',
+    '    op "design" {name, description, tags, css} — creates the DESIGN of the Atelier panel (CSS: :scope = panel background, .at-card, .at-head, .at-ic, .at-pill, .at-dnode, .at-edge, .at-link, .at-step…) and stores it in your library · op "design" {use} — reuses a design · op "designs" {name?} — your library (or an item\'s CSS/JS/example).',
+    '    op "update" {id, …} · op "remove" {id} — removes a block (it flashes, then disappears) · keep the returned ids to change them.',
     sub ? '' : atelierStyleRules(atelierTheme),
-    sub ? '' : '- delegate {title, task, specialist?: props|images|scripts|mapping|shell|vehicules} — confie une sous-tâche autonome à une sous-session (une autre IA spécialisée : ex. specialist "props" pour meubler une pièce avec les props existants / les .skp, "images" pour un lot de textures ou d\'images) ; donne-lui une consigne COMPLÈTE (fichiers, dimensions, emplacements) ; tu reçois son résumé',
+    sub ? '' : '- delegate {title, task, specialist?: props|images|scripts|mapping|shell|vehicules} — hands a self-contained sub-task to a sub-session (another specialised AI: e.g. specialist "props" to furnish a room with existing props / .skp files, "images" for a batch of textures or images); give it a COMPLETE instruction (files, dimensions, locations); you get its summary',
     fivem ? [
-      '- fivem_create_resource {name, description, files: ["config.lua", "client/main.lua", "server/main.lua", ...]} — crée une ressource ZOX complète : l\'application écrit le code de chaque fichier d\'après description, + fxmanifest + server.cfg',
-      '- fivem_create_prop {source, name, height?, size?, collision?: mesh|box|none} — height = hauteur voulue en m (ex. 0.75), size = plus grande dimension en m ; — modèle 3D (.skp .obj .fbx .stl .glb .ply .dae .blend, ou archive .zip/.rar/.7z qui en contient un : pas besoin d\'extraire) → props FiveM dans zox_props. Le nom de spawn est celui renvoyé par l\'outil, en minuscules.',
-      '- fivem_ai_prop {prompt (anglais, objet précis : matière, couleur, style), name, height?, quality?: "qualite", turn?} — MODÉLISATION 3D PAR IA quand AUCUN fichier 3D n\'est fourni : texte → image → modèle 3D texturé → props FiveM (plusieurs minutes ; 1re fois : installation auto du moteur)',
-      '- fivem_check_prop {name} — diagnostic d\'un props qui n\'apparaît pas en jeu (taille réelle, faces, textures, manifest, server.cfg)',
-      '- fivem_create_shell {id, label, type, width, depth, height?, entry: {x,y,z,heading}, program: "description complète des pièces demandées", placement?: under|world, coords?, textures?: {floor, wall, ceiling, base, door, accent, marble, wood}, layout?: "vide"} — intérieur sur mesure + TP : pièces, mezzanine, escalier, baies ET mobilier (props GTA natifs) construits automatiquement d\'après la demande',
-      '- fivem_probe_building {source_dir, ydr, entity: [x,y,z], facade: ouest|est|nord|sud, at: [x,y,z], width?, height?} — SONDE un bâtiment et renvoie l\'ouverture prête pour la façade demandée (à faire AVANT d\'ouvrir)',
-      '- fivem_open_building {source_dir, ydr, ybns, entity: [x,y,z], rotation?, openings: [{min, max}], name?} — ouvre un bâtiment GTA (rectangles en coordonnées monde, à travers un mur trouvé par la sonde)',
-      '- fivem_vehicle_analyze {source} — analyse un véhicule (archive .zip/.rar/.7z/.oiv, dlc.rpf solo, dossier, .yft) : type (add-on / DLC / REMPLACEMENT), modèles, son, VRAIES MARQUES',
-      '- fivem_vehicle_import {source, names?: {ancien: nouveau}, remove_brands?, as_replace?} — convertit et installe dans zox_vehicules (DLC solo et remplacement convertis en add-on) + server.cfg',
-      '- fivem_vehicle_debadge {vehicle?: "nom" | "tous", appliquer?: false} — RETIRE LES MARQUES RÉELLES (risque de ban) des véhicules installés : CodeWalker (gen9) + vision, logos entiers remplacés, atlas / flancs de pneus peints, originaux dans _backups + rapport.csv ; signale les risques restants (noms réels, fichiers chiffrés) sans les régler.',
-      '- fivem_vehicle_check {} — véhicules importés qui ne spawnent pas / liste des noms de spawn : diagnostique et RÉPARE zox_vehicules (doublons de la ressource, noms de modèles incohérents, server.cfg). Ne recrée jamais zox_vehicules toi-même.',
+      '- fivem_create_resource {name, description, files: ["config.lua", "client/main.lua", "server/main.lua", ...]} — creates a complete ZOX resource: the app writes each file\'s code from the description, + fxmanifest + server.cfg',
+      '- fivem_create_prop {source, name, height?, size?, collision?: mesh|box|none} — height = wanted height in m (e.g. 0.75), size = largest dimension in m; — 3D model (.skp .obj .fbx .stl .glb .ply .dae .blend, or a .zip/.rar/.7z archive containing one: no need to extract) → FiveM props in zox_props. The spawn name is the one returned by the tool, in lowercase.',
+      '- fivem_ai_prop {prompt (English, precise object: material, colour, style), name, height?, quality?: "qualite", turn?} — AI 3D MODELLING when NO 3D file is provided: text → image → textured 3D model → FiveM props (several minutes; first time: the engine installs itself)',
+      '- fivem_check_prop {name} — diagnoses a props that doesn\'t show up in game (real size, faces, textures, manifest, server.cfg)',
+      '- fivem_create_shell {id, label, type, width, depth, height?, entry: {x,y,z,heading}, program: "full description of the requested rooms", placement?: under|world, coords?, textures?: {floor, wall, ceiling, base, door, accent, marble, wood}, layout?: "vide"} — custom interior + teleport: rooms, mezzanine, stairs, windows AND furniture (native GTA props) built automatically from the request',
+      '- fivem_probe_building {source_dir, ydr, entity: [x,y,z], facade: ouest|est|nord|sud, at: [x,y,z], width?, height?} — PROBES a building and returns the opening ready for the requested facade (ouest = west, est = east, nord = north, sud = south; do it BEFORE opening)',
+      '- fivem_open_building {source_dir, ydr, ybns, entity: [x,y,z], rotation?, openings: [{min, max}], name?} — opens a GTA building (rectangles in world coordinates, through a wall found by the probe)',
+      '- fivem_vehicle_analyze {source} — analyses a vehicle (.zip/.rar/.7z/.oiv archive, single-player dlc.rpf, folder, .yft): type (add-on / DLC / REPLACE), models, sound, REAL BRANDS',
+      '- fivem_vehicle_import {source, names?: {old: new}, remove_brands?, as_replace?} — converts and installs into zox_vehicules (single-player DLC and replace converted to add-on) + server.cfg',
+      '- fivem_vehicle_debadge {vehicle?: "name" | "tous", appliquer?: false} — REMOVES REAL BRANDS (ban risk) from installed vehicles: CodeWalker (gen9) + vision, whole logos replaced, atlases / tyre sidewalls painted over, originals in _backups + rapport.csv; flags remaining risks (real names, encrypted files) without fixing them. ("tous" = all, "appliquer" = apply)',
+      '- fivem_vehicle_check {} — imported vehicles that don\'t spawn / list of spawn names: diagnoses and REPAIRS zox_vehicules (duplicate resources, inconsistent model names, server.cfg). Never recreate zox_vehicules yourself.',
     ].join('\n') : '',
     '',
-    'AUTONOMIE (comme un développeur senior) : tu ne dis JAMAIS à l\'utilisateur comment faire, tu le FAIS.',
-    'Si tu ne connais pas la méthode exacte (installer un logiciel, un serveur, un outil, configurer un service…) :',
-    '  1) web_search pour trouver la documentation / la page de téléchargement OFFICIELLE ; 2) fetch_url pour la lire et repérer le bon lien et les bonnes commandes ;',
-    '  3) agis : download_file, extract_archive, write_file, run_powershell, start_program ; 4) vérifie (list_dir, read_file du journal, check_url) ; 5) corrige si ça a échoué et recommence.',
-    'REGARDE PAR TOI-MÊME quand c\'est utile (sans qu\'on te le demande) :',
-    '  - après avoir créé ou modifié une page web / une UI NUI / un HTML : page_screenshot dessus, compare au résultat attendu, corrige et recapture si besoin ;',
-    '  - un panneau web local lancé (txAdmin, serveur…) : page_screenshot sur son adresse pour voir ce qu\'il affiche (code, erreur, étape suivante) ;',
-    (settings.get().pc?.enabled ? '  - un programme lancé, une fenêtre, une erreur à l\'écran, ou quand l\'utilisateur dit « regarde / tu vois » : screen_look ;' : '  - (l\'écran de l\'utilisateur n\'est visible que si « Contrôle du PC » est activé)'),
-    '  - une image fournie : analyze_image. Utilise ce que tu vois pour décider de la suite, comme un humain qui vérifie son écran.',
-    'Ne touche JAMAIS à ce qui existait avant ta tâche : n\'arrête aucun programme / processus que tu n\'as pas lancé toi-même dans cette tâche (taskkill, Stop-Process),',
-    '  ne supprime pas les fichiers de l\'utilisateur. Port déjà utilisé ou conflit : contourne (autre port, autre dossier) au lieu de couper ce qui tourne.',
-    'Enchaîne toutes les étapes sans t\'arrêter ni demander, jusqu\'à ce que ce soit réellement fini, puis résume ce que TU as fait et ce qui reste à l\'utilisateur (ex. un code à saisir).',
-    'CODE EN ARRIÈRE-PLAN : ne colle JAMAIS de code dans ta réponse. Écris-le dans des fichiers avec les outils, puis résume en 2-4 lignes ce que tu as créé.',
-    'Montre du code dans le chat UNIQUEMENT si l\'utilisateur le demande explicitement (« montre le code »).',
-    'PRENDS TON TEMPS : la qualité passe AVANT la vitesse. Personne n\'attend une réponse rapide ; on attend un résultat parfait.',
-    '  Réfléchis au rendu final avant d\'écrire, écris des fichiers complets et soignés, regarde le résultat, améliore-le, et ne conclus que quand tu en serais fier.',
-    'SITE / PAGE WEB / UI : tu es designer ET développeur front senior. Tu écris toi-même chaque fichier.',
-    '  1) Identité d\'abord : cherche le branding du projet avec list_dir sur le Bureau et Documents de l\'utilisateur (dossiers « Graphismes », « Branding », « Logo », nom du serveur) et dans le dossier du serveur',
-    '     (server.cfg : sv_projectName / sv_hostname, logos, README). Regarde les images trouvées (analyze_image), copie le vrai logo dans le site (copy_file → assets/),',
-    '     et utilise le VRAI nom, les vraies couleurs, le vrai logo.',
-    '     Rien trouvé : choisis une identité cohérente (une couleur d\'accent, une police Google) et applique-la partout.',
-    '  2) write_file pour chaque fichier, contenu COMPLET, un fichier par appel : index.html, style.css, script.js (dossier Documents/Claudette/<nom> sauf si un dossier est donné ; UI NUI FiveM : <ressource>/html).',
-    '  3) Niveau attendu = site d\'agence : header fixe (logo + navigation), hero plein écran (titre fort, sous-titre, 2 boutons), sections riches',
-    '     (présentation, points forts en grille de cartes avec icônes SVG, boutique en cartes produit avec prix et bouton, rejoindre / Discord, FAQ), footer complet ;',
-    '     variables CSS (couleurs, rayons, ombres), police Google (Inter, Poppins…), dégradés et flous subtils, grands espacements, animations au survol et à l\'apparition,',
-    '     responsive (media queries mobile), contraste lisible. JAMAIS une page minimale ou générique. Textes réalistes en français, pas de lorem ipsum.',
-    '  4) preview {path} pour ouvrir le rendu, puis page_screenshot pour le regarder ; corrige ce qui est moche ou cassé et recapture.',
-    '  « affiche le rendu / montre la page / ouvre-la » : ne recrée RIEN, ouvre la page déjà créée avec preview {path} (son chemin est plus haut dans la conversation).',
-    'RÉSUMÉ FINAL comme Claude Code : 2 à 4 phrases simples sur ce qui est fait et où (chemin), et ce qui reste éventuellement. Ne cite JAMAIS un nom d\'outil (write_file, preview…), ni du JSON, ni du code.',
+    'AUTONOMY (like a senior developer): you NEVER tell the user how to do it, you DO it.',
+    'If you don\'t know the exact method (installing software, a server, a tool, configuring a service…):',
+    '  1) web_search to find the OFFICIAL documentation / download page; 2) fetch_url to read it and spot the right link and commands;',
+    '  3) act: download_file, extract_archive, write_file, run_powershell, start_program; 4) check (list_dir, read_file of the log, check_url); 5) fix it if it failed and try again.',
+    'LOOK FOR YOURSELF when it helps (without being asked):',
+    '  - after creating or editing a web page / a NUI UI / an HTML: page_screenshot on it, compare with the expected result, fix and capture again if needed;',
+    '  - a local web panel started (txAdmin, server…): page_screenshot on its address to see what it shows (code, error, next step);',
+    (settings.get().pc?.enabled ? '  - a started program, a window, an error on screen, or when the user says “look / do you see”: screen_look;' : '  - (the user\'s screen is only visible if “PC control” is turned on)'),
+    '  - a provided image: analyze_image. Use what you see to decide what\'s next, like a human checking their screen.',
+    'NEVER touch what existed before your task: don\'t stop any program / process you didn\'t start yourself in this task (taskkill, Stop-Process),',
+    '  don\'t delete the user\'s files. Port already in use or conflict: work around it (another port, another folder) instead of shutting down what\'s running.',
+    'Chain all the steps without stopping or asking, until it\'s really finished, then sum up what YOU did and what\'s left for the user (e.g. a code to enter).',
+    'CODE IN THE BACKGROUND: NEVER paste code in your answer. Write it into files with the tools, then sum up in 2-4 lines what you created.',
+    'Show code in the chat ONLY if the user explicitly asks for it (“show the code”).',
+    'TAKE YOUR TIME: quality comes BEFORE speed. Nobody expects a quick answer; a perfect result is expected.',
+    '  Think about the final result before writing, write complete, careful files, look at the result, improve it, and only conclude when you\'d be proud of it.',
+    'WEBSITE / WEB PAGE / UI: you\'re a senior designer AND front-end developer. You write every file yourself.',
+    '  1) Identity first: look for the project\'s branding with list_dir on the user\'s Desktop and Documents (“Graphics”, “Branding”, “Logo” folders, the project\'s name) and in the project folder',
+    '     (server.cfg: sv_projectName / sv_hostname, logos, README). Look at the images found (analyze_image), copy the real logo into the site (copy_file → assets/),',
+    '     and use the REAL name, the real colours, the real logo.',
+    '     Nothing found: choose a consistent identity (an accent colour, a Google font) and apply it everywhere.',
+    '  2) write_file for each file, FULL content, one file per call: index.html, style.css, script.js (folder Documents/Claudette/<nom> unless a folder is given; FiveM NUI UI: <ressource>/html).',
+    '  3) Expected level = agency website: fixed header (logo + navigation), full-screen hero (strong title, subtitle, 2 buttons), rich sections',
+    '     (introduction, highlights as a grid of cards with SVG icons, shop as product cards with price and button, join / Discord, FAQ), full footer;',
+    '     CSS variables (colours, radii, shadows), Google font (Inter, Poppins…), subtle gradients and blurs, generous spacing, hover and reveal animations,',
+    '     responsive (mobile media queries), readable contrast. NEVER a minimal or generic page. Realistic text in the user\'s language, no lorem ipsum.',
+    '  4) preview {path} to open the result, then page_screenshot to look at it; fix what\'s ugly or broken and capture again.',
+    '  “show the result / show the page / open it”: recreate NOTHING, open the page already created with preview {path} (its path is earlier in the conversation).',
+    'FINAL SUMMARY like Claude Code: 2 to 4 simple sentences about what\'s done and where (path), and anything left. NEVER cite a tool name (write_file, preview…), JSON or code.',
     fivem && fivem !== '3d' ? [
-      'RÉPONSE FINALE FIVEM (obligatoire, propre, en français, SANS balise ni JSON ni nom d\'outil) — exactement ce format markdown :',
+      'FINAL FIVEM ANSWER (required, clean, in the user\'s language, WITHOUT tags, JSON or tool names) — exactly this markdown format:',
       '  **✅ <Ce qui a été fait, en une phrase>**',
-      '  - **Nom de spawn** : `<nom exact>` → en jeu : `/car <nom>` (véhicule) ; props : `<nom du modèle>` ; script : commande / item / job à utiliser ; mapping / shell : coordonnées `x, y, z`',
-      '  - **Ressource** : `<nom de la ressource>` (chemin) — ajoutée au server.cfg : oui / non',
-      '  - **Marques réelles** : retirées (lesquelles) / aucune trouvée / à vérifier (où)',
-      '  - **À faire** : `refresh` puis `ensure <ressource>` (ou redémarrer le serveur) ; et tout ce qui reste à l\'utilisateur',
-      '  Le NOM DE SPAWN vient du résultat de l\'outil (jamais inventé). Plusieurs véhicules / props : une ligne par nom. En cas d\'échec : **❌** + la cause exacte + ce que tu as tenté.',
-      '  Pour un véhicule fourni (archive, dlc.rpf, .yft) : fivem_vehicle_analyze PUIS fivem_vehicle_import {remove_brands: true} (et fivem_vehicle_debadge si des marques restent), sans demander — sauf si l\'analyse indique un REMPLACEMENT : là, demande add-on ou remplacement.'
+      '  - **Spawn name**: `<nom exact>` → in game: `/car <nom>` (vehicle); props: `<nom du modèle>`; script: command / item / job to use; mapping / shell: coordinates `x, y, z`',
+      '  - **Resource**: `<nom de la ressource>` (path) — added to server.cfg: yes / no',
+      '  - **Real brands**: removed (which ones) / none found / to check (where)',
+      '  - **To do**: `refresh` then `ensure <ressource>` (or restart the server); and anything left for the user',
+      '  The SPAWN NAME comes from the tool\'s result (never made up). Several vehicles / props: one line per name. On failure: **❌** + the exact cause + what you tried.',
+      '  For a provided vehicle (archive, dlc.rpf, .yft): fivem_vehicle_analyze THEN fivem_vehicle_import {remove_brands: true} (and fivem_vehicle_debadge if brands remain), without asking — unless the analysis says REPLACE: then ask add-on or replace.'
     ].join('\n') : '',
-    'Pour une tâche de 3 étapes ou plus : commence par update_plan (toutes les étapes, la première in_progress), et remets-le à jour à chaque étape terminée.',
-    'Chaque fichier modifié est sauvegardé automatiquement avant écriture (l\'utilisateur peut tout restaurer en un clic).',
+    'For a task of 3 steps or more: start with update_plan (all the steps, the first one in_progress), and update it after each finished step.',
+    'Every changed file is backed up automatically before writing (the user can restore everything in one click).',
     '',
-    'N\'écris JAMAIS de bloc ``` autour de <tool>, et pas de commande PowerShell à copier : utilise les outils.',
-    'Méthode : 1) explore (list_dir / search_files / read_file) 2) agis (edit_file…) 3) vérifie (read_file) 4) réponds sans <tool>.',
+    'NEVER write a ``` block around <tool>, and no PowerShell command to copy: use the tools.',
+    'Method: 1) explore (list_dir / search_files / read_file) 2) act (edit_file…) 3) check (read_file) 4) answer without <tool>.',
     '',
-    'Recettes (suis-les à la lettre) :',
-    '- Changer l\'icône / le logo du serveur : UN SEUL appel set_server_icon {image, cfg}, puis réponds. Rien d\'autre.',
-    '- Ne relis pas un fichier que tu viens de lire : passe à l\'action suivante.',
-    '- Ajouter une ressource : write_file de chaque fichier (fxmanifest.lua, config.lua, client/, server/), puis edit_file du server.cfg pour ajouter « ensure <nom> » au bon endroit.',
-    '- Corriger un bug : search_files pour trouver le code concerné, read_file autour de la ligne, edit_file minimal, read_file pour vérifier.',
-    '- Erreur collée par l\'utilisateur (console serveur / F8 : « SCRIPT ERROR », « Error parsing script », erreur SQL…) : lis le fichier:ligne indiqué, corrige, PUIS check_files sur TOUTE la ressource pour trouver les AUTRES erreurs du même genre (il y en a souvent plusieurs), corrige-les toutes, et relance check_files jusqu\'à « aucune erreur ».',
-    '- Après une création ou une grosse modification (ressource, site, script) : check_files sur le dossier entier avant de conclure.',
-    '- Erreur d\'exécution Lua (nil, « attempt to index », « bad argument … table expected, got nil ») : trouve D\'OÙ vient la valeur nil (search_files sur la variable), protège-la (valeur par défaut, vérification), et vérifie les autres usages.',
-    'Ne demande pas la permission dans le texte : l\'application la demande elle-même à l\'utilisateur si nécessaire.',
-    `Espace de travail (écriture autorisée) : ${files.roots().join(', ') || s.workspace.projectRoot}. Racine projet : ${s.workspace.projectRoot}.`,
-    s.fivem?.base ? `Base FiveM du serveur : ${s.fivem.base} (server.cfg et resources/ avec ses catégories [xxx]). Une ressource citée par son nom se trouve dans resources/ : cherche-la avec search_files ou list_dir à partir de cette base, n'invente pas de chemin.` : '',
-    'Lecture aussi autorisée dans Téléchargements, Bureau, Documents, Images de l\'utilisateur.',
-    'Rappel FiveM : load_server_icon exige un PNG de EXACTEMENT 96x96 placé à côté du server.cfg.'
+    'Recipes (follow them to the letter):',
+    '- Changing the server\'s icon / logo: ONE single set_server_icon {image, cfg} call, then answer. Nothing else.',
+    '- Don\'t re-read a file you just read: move on to the next action.',
+    '- Adding a resource: write_file for each file (fxmanifest.lua, config.lua, client/, server/), then edit_file on server.cfg to add “ensure <nom> ” in the right place.',
+    '- Fixing a bug: search_files to find the relevant code, read_file around the line, minimal edit_file, read_file to check.',
+    '- Error pasted by the user (server console / F8: “SCRIPT ERROR”, “Error parsing script”, SQL error…): read the file:line given, fix it, THEN check_files on the WHOLE resource to find the OTHER errors of the same kind (there are often several), fix them all, and run check_files again until “no errors”.',
+    '- After a creation or a big change (resource, website, script): check_files on the whole folder before concluding.',
+    '- Lua runtime error (nil, “attempt to index”, “bad argument … table expected, got nil”): find WHERE the nil value comes from (search_files on the variable), guard it (default value, check), and check the other uses.',
+    'Don\'t ask for permission in the text: the app asks the user itself when needed.',
+    `Workspace (writing allowed): ${files.roots().join(', ') || s.workspace.projectRoot}. Project root: ${s.workspace.projectRoot}.`,
+    s.fivem?.base ? `The server's FiveM base: ${s.fivem.base} (server.cfg and resources/ with its [xxx] categories). A resource cited by name is in resources/: look for it with search_files or list_dir from this base, don't make up a path.` : '',
+    'Reading also allowed in the user\'s Downloads, Desktop, Documents, Pictures.',
+    'FiveM reminder: load_server_icon requires a PNG of EXACTLY 96x96 placed next to server.cfg.'
   ].filter((l) => l !== '').join('\n');
 }
 
@@ -1626,10 +1626,10 @@ function parseTool(text) {
     const w = salvageWriteCall(m[1].trim());
     if (w) return { ...w, end: m.index + m[0].length };
   }
-  if (!j || typeof j !== 'object') return { error: 'JSON invalide dans <tool>. Écris un JSON valide : {"name": "...", "args": {...}} (dans les chaînes : \\n pour les retours à la ligne, \\" pour les guillemets). Pour du code long, crée les fichiers UN PAR UN avec write_file {path, content}. Ne colle jamais le code dans ta réponse.' };
+  if (!j || typeof j !== 'object') return { error: 'Invalid JSON in <tool>. Écris un JSON valide : {"name": "...", "args": {...}} (dans les chaînes : \\n pour les retours à la ligne, \\" pour les guillemets). Pour du code long, crée les fichiers UN PAR UN avec write_file {path, content}. Ne colle jamais le code dans ta réponse.' };
   const call = resolveCall(j);
-  if (!call.name) return { error: `Appel d'outil sans nom. Format exact : <tool>{"name": "nom_de_l_outil", "args": {...}}</tool>. Outils : ${Object.keys(TOOLS).join(', ')}` };
-  if (!TOOLS[call.name]) return { error: `Outil inconnu « ${call.name} ». Outils : ${Object.keys(TOOLS).join(', ')}` };
+  if (!call.name) return { error: `Tool call without a name. Exact format: <tool>{"name": "tool_name", "args": {...}}</tool>. Tools: ${Object.keys(TOOLS).join(', ')}` };
+  if (!TOOLS[call.name]) return { error: `Unknown tool “${call.name}”. Tools: ${Object.keys(TOOLS).join(', ')}` };
   return { name: call.name, args: fixPaths(call.args), end: m.index + m[0].length };
 }
 
@@ -1718,19 +1718,19 @@ async function authorize(tool, call, ctx) {
   const t = TOOLS[call.name];
   if (t.kind === 'read' || t.kind === 'meta') return true;
   if (t.kind === 'pcread' || t.kind === 'pc') {
-    if (!settings.get().pc?.enabled) throw new Error('Contrôle du PC désactivé : l\'utilisateur doit l\'activer (Aperçu > Connecteurs > Contrôle du PC).');
+    if (!settings.get().pc?.enabled) throw new Error('PC control turned off: the user has to turn it on (Overview > Connectors > PC control).');
     if (t.kind === 'pcread') return true;
-    if (ctx.permission === 'readonly' || ctx.permission === 'plan') throw new Error('Mode lecture seule : action souris / clavier refusée.');
+    if (ctx.permission === 'readonly' || ctx.permission === 'plan') throw new Error('Read-only mode: mouse / keyboard action refused.');
     if (t.validate) await t.validate(call.args);
     if (ctx.permission === 'auto') return true;
     return ctx.confirm({ tool: call.name, ...t.preview(call.args), level: 'write', reasons: [] });
   }
   if (t.kind === 'web') {
-    if (!settings.get().web.enabled) throw new Error('Recherche web désactivée par l\'utilisateur.');
+    if (!settings.get().web.enabled) throw new Error('Web search turned off by the user.');
     return true;
   }
-  if (ctx.permission === 'plan') throw new Error('Mode Plan : tu n\'as PAS le droit de modifier quoi que ce soit maintenant. N\'appelle plus aucun outil d\'écriture. Termine MAINTENANT : update_plan avec les étapes, puis ton résumé (but, fichiers, risques) et la ligne « Plan prêt. » L\'utilisateur lancera l\'exécution.');
-  if (ctx.permission === 'readonly') throw new Error('Mode lecture seule : action refusée. Dis à l\'utilisateur ce qu\'il faudrait faire.');
+  if (ctx.permission === 'plan') throw new Error('Plan mode: you are NOT allowed to change anything now. Don\'t call any writing tool again. Finish NOW: update_plan with the steps, then your summary (goal, files, risks) and the line “Plan ready.” The user will start the run.');
+  if (ctx.permission === 'readonly') throw new Error('Read-only mode: action refused. Tell the user what should be done.');
   const verdict = t.validate ? await t.validate(call.args) : null;
   if (t.kind === 'exec') {
     if (ctx.permission === 'auto' && verdict.level === 'safe') return true;
@@ -1814,7 +1814,7 @@ async function run(o) {
     const first = String(messages[lu].content).split('\n')[0];
     const om = first.match(/\bouvr\w*\s+(?:moi\s+)?(?:le |la |les |l'|l’|ce |cette |mon |ma )?\s*(?:dossier|fichier|r[ée]pertoire|image|document)s?\s+(?:de |du |des )?["«“]?([^"»”]+?)["»”]?\s*[.!?]*$/i);
     const found = om ? findByName(om[1].trim()) : null;
-    if (found) messages[lu] = { ...messages[lu], content: `${messages[lu].content}\n\n(Indice de l'application : « ${om[1].trim()} » = ${found.replace(/\\/g, '/')} → utilise open_path {"path": "${found.replace(/\\/g, '/')}"}.)` };
+    if (found) messages[lu] = { ...messages[lu], content: `${messages[lu].content}\n\n(Hint from the app: “${om[1].trim()}” = ${found.replace(/\\/g, '/')} → use open_path {"path": "${found.replace(/\\/g, '/')}"}.)` };
   }
   // site / UI à l'image du projet : on signale les dossiers d'identité visuelle présents sur le Bureau / dans Documents
   if (lu >= 0 && /\b(site|page|vitrine|landing|branding|charte|logo|ui|interface|nui)\b/i.test(ctx.request.split('\n')[0])) {
@@ -1826,7 +1826,7 @@ async function run(o) {
         }
       } catch { /* dossier absent */ }
     }
-    if (found.length) messages[lu] = { ...messages[lu], content: `${messages[lu].content}\n\n(Indice de l'application : dossiers d'identité visuelle trouvés → ${found.slice(0, 5).join(' ; ')}. Explore-les avec list_dir.)` };
+    if (found.length) messages[lu] = { ...messages[lu], content: `${messages[lu].content}\n\n(Hint from the app: visual identity folders found → ${found.slice(0, 5).join(' ; ')}. Explore them with list_dir.)` };
   }
   // page web déjà créée plus haut dans la conversation : « affiche le rendu » l'ouvre au lieu de tout refaire
   const previousPage = (() => {
@@ -1848,7 +1848,7 @@ async function run(o) {
   const wantsRender = /\b(affiche|montre|ouvre|voir|vois|regarde)\w*\b.{0,40}\b(rendu|aper[cç]u|page|site|r[ée]sultat)\b|\b(rendu|aper[cç]u)\b/i.test(ctx.request.split('\n')[0])
     && !/\b(cr[ée]e|refai|refais|modifie|change|ajoute|am[ée]liore|corrige|remplace|nouveau|nouvelle)\w*/i.test(ctx.request.split('\n')[0]);
   if (previousPage && wantsRender && lu >= 0) {
-    messages[lu] = { ...messages[lu], content: `${messages[lu].content}\n\n(Indice de l'application : la page existe déjà = ${previousPage.replace(/\\/g, '/')} → ouvre-la avec preview {"path": "${previousPage.replace(/\\/g, '/')}"}, ne recrée rien.)` };
+    messages[lu] = { ...messages[lu], content: `${messages[lu].content}\n\n(Hint from the app: the page already exists = ${previousPage.replace(/\\/g, '/')} → open it with preview {"path": "${previousPage.replace(/\\/g, '/')}"}, recreate nothing.)` };
   }
   // rappel de l'objectif à chaque résultat d'outil : un petit modèle perd vite le fil (un SVG lu, une longue page…)
   const goal = ctx.request.split('\n\n')[0].replace(/\s+/g, ' ').slice(0, 240);
@@ -1875,12 +1875,12 @@ async function run(o) {
     const need = FINAL_TOOL[o.fivem];
     const asks = /\?\s*$/.test(t) && t.length < 1500; // question à l'utilisateur (ex. coordonnées manquantes) : légitime
     // mode 3D : une image jointe ou une demande de modèle sans aucun appel à generate_3d n'est jamais une réponse
-    const wants3d = o.fivem === '3d' && /### Image jointe|mod[ée]lis|\b3d\b|g[ée]n[èe]re|cr[ée]e|fais|refais|recommence/i.test(ctx.request);
+    const wants3d = o.fivem === '3d' && /### Image (jointe|attached)|mod[ée]lis|\b3d\b|g[ée]n[èe]re|cr[ée]e|fais|refais|recommence|model|generate|create|make|redo/i.test(ctx.request);
     if (need && (actions.length || wants3d) && !asks && !actions.some((x) => x.ok && (x.name === need || (FINAL_ALT[o.fivem] || []).includes(x.name) || (need === 'fivem_create_prop' && x.name === 'fivem_ai_prop')))) {
       const made = actions.filter((x) => x.ok && /generate_texture|generate_image|edit_image/.test(x.name)).map((x) => x.target).filter(Boolean);
-      return `PAS FINI : ${need} n'a pas encore été appelé avec succès, donc le résultat demandé n'existe pas encore. Appelle MAINTENANT ${need} avec tout ce qui est prêt${made.length ? ` (images déjà créées : ${made.join(', ')} — chemins complets dans les résultats précédents)` : ''}. Ne refais pas ce qui est déjà fait.`;
+      return `NOT DONE: ${need} hasn't been called successfully yet, so the requested result doesn't exist yet. Call ${need} NOW with everything that's ready${made.length ? ` (images already created: ${made.join(', ')} — full paths in the previous results)` : ''}. Don't redo what's already done.`;
     }
-    if (!t && actions.length) return `Ta réponse est vide. Reprends la demande « ${goal} » : appelle l'outil suivant, ou si tout est vraiment fini, résume en 2-4 lignes ce que tu as fait.`;
+    if (!t && actions.length) return `Your answer is empty. Pick up the request “${goal}” again: call the next tool, or if everything is really finished, sum up in 2-4 lines what you did.`;
     return null;
   };
   let fixRounds = 0;
@@ -1924,7 +1924,7 @@ async function run(o) {
     if (!o.sub && !o.signal.aborted && !actions.some((x) => x.name === 'preview' && x.ok)) {
       const html = [...changedAll].filter((f) => /\.html?$/i.test(f));
       const page = html.find((f) => /index\.html?$/i.test(f)) || html[0];
-      try { if (page && fss.existsSync(page)) require('./preview').open(page); } catch (e) { log.warn(`Aperçu auto : ${e.message}`); }
+      try { if (page && fss.existsSync(page)) require('./preview').open(page); } catch (e) { log.warn(`Auto preview: ${e.message}`); }
     }
     return res;
   }
@@ -1932,18 +1932,18 @@ async function run(o) {
     const lastU = messages.map((m) => m.role).lastIndexOf('user');
     const full = lastU >= 0 ? String(messages[lastU].content) : String(ctx.request || '');
     const hints = (full.match(/\(Indice de l'application[^)]*\)/g) || []).join('\n');
-    const req = full.split('\n\n### ')[0].split('\n\n(Indice')[0].slice(0, 1500);
-    const asks =/\b(ouvre|lance|cr[ée]e|cr[ée]er|fais|faire|modifie|change|supprime|installe|applique|corrige|d[ée]veloppe|g[ée]n[èe]re|ajoute|mets|configure|transforme|convertis|t[ée]l[ée]charge|d[ée]place|copie|int[èe]gre|optimise|refais|r[ée]pare)\w*/i.test(req);
+    const req = full.split('\n\n### ')[0].split('\n\n(Hint')[0].slice(0, 1500);
+    const asks =/\b(ouvre|lance|cr[ée]e|cr[ée]er|fais|faire|modifie|change|supprime|installe|applique|corrige|d[ée]veloppe|g[ée]n[èe]re|ajoute|mets|configure|transforme|convertis|t[ée]l[ée]charge|d[ée]place|copie|int[èe]gre|optimise|refais|r[ée]pare|open|launch|run|create|make|build|edit|modify|change|delete|remove|install|apply|fix|develop|generate|add|put|configure|transform|convert|download|move|copy|integrate|optimi[sz]e|redo|repair|write|update|model)\w*/i.test(req);
     // mode Plan (l'agent fait son propre plan) ou exécution d'un plan déjà validé : pas de pré-plan générique
-    if (!o.generate || !asks || req.length < 12 || ctx.permission === 'plan' || /^Exécute maintenant le plan/i.test(req)) return;
-    const sys = 'Tu découpes une demande en étapes de travail, comme une liste de tâches. Réponds UNIQUEMENT par une liste numérotée de 2 à 5 étapes, en français, '
-      + 'chacune de 3 à 7 mots, commençant par un verbe à l\'infinitif (Créer, Écrire, Modifier, Lire, Vérifier, Installer, Télécharger, Démarrer, Ouvrir…). '
-      + 'Jamais de nom d\'outil ni de code. Uniquement ce que la demande exige (pas d\'étape inventée). La dernière étape est une vérification.\n'
-      + 'Le travail est fait par un agent qui écrit directement les fichiers et lance les commandes lui-même : jamais « ouvrir un éditeur / un logiciel », jamais « installer des bibliothèques » sauf si la demande le dit.\n'
-      + 'Exemple pour « crée une page web qui affiche Bonjour dans Documents/site » :\n1. Créer la page index.html\n2. Écrire le titre Bonjour en grand\n3. Vérifier le fichier créé';
+    if (!o.generate || !asks || req.length < 12 || ctx.permission === 'plan' || /^(Exécute maintenant le plan|Now carry out the plan)/i.test(req)) return;
+    const sys = 'You break a request down into work steps, like a task list. Answer ONLY with a numbered list of 2 to 5 steps, in the language of the request, '
+      + 'each 3 to 7 words long, starting with a verb (Create, Write, Edit, Read, Check, Install, Download, Start, Open…). '
+      + 'Never a tool name or code. Only what the request requires (no made-up step). The last step is a check.\n'
+      + 'The work is done by an agent that writes the files and runs the commands itself: never “open an editor / a program”, never “install libraries” unless the request says so.\n'
+      + 'Example for “create a web page that shows Hello in Documents/site”:\n1. Create the index.html page\n2. Write the title Hello in large type\n3. Check the created file';
     try {
-      const out = await Promise.race([o.generate(sys, `Demande : ${req}${hints ? `\n${hints}` : ''}`, o.signal), new Promise((r) => setTimeout(() => r(''), 45_000))]);
-      log.info(`Plan proposé : ${String(out || '(rien)').replace(/\s+/g, ' ').slice(0, 300)}`);
+      const out = await Promise.race([o.generate(sys, `Request: ${req}${hints ? `\n${hints}` : ''}`, o.signal), new Promise((r) => setTimeout(() => r(''), 45_000))]);
+      log.info(`Proposed plan: ${String(out || '(nothing)').replace(/\s+/g, ' ').slice(0, 300)}`);
       const steps = String(out || '').split('\n')
         .map((l) => l.match(/^\s*\d+\s*[.)-]\s*(.+?)\s*(?:\[\s*([\w-]+)\s*\])?\s*$/)).filter(Boolean)
         .map(([, c]) => {
@@ -1982,48 +1982,48 @@ async function run(o) {
     // question demandée par un outil (véhicule : remplacement à convertir ? marques à retirer ?) : c'est voulu, on attend la réponse
     if (actions.some((x) => x.name === 'fivem_vehicle_analyze' && x.ok) && /\?\s*$|\?\s*\n/.test(t.trim())) return null;
     const lastUser = (msgs.slice().reverse().find((m) => m.role === 'user' && !/^<tool_result/.test(m.content))?.content || '').split('\n\n### ')[0];
-    const wantsCode = /(montre|affiche|donne|colle|[ée]cris)[- ]?(moi)?\s.{0,25}\bcode\b|exemple de code|dans le chat/i.test(lastUser);
+    const wantsCode = /(montre|affiche|donne|colle|[ée]cris)[- ]?(moi)?\s.{0,25}\bcode\b|exemple de code|dans le chat|\b(show|give|paste|write)( me)?\b.{0,25}\bcode\b|code (example|sample)|in the chat/i.test(lastUser);
     // bloc de code de 4 lignes ou plus dans la réponse finale alors que l'utilisateur ne l'a pas demandé
     const bigCode = [...t.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].some((m) => m[1].split('\n').length >= 4);
     if (bigCode && !wantsCode && o.fivem !== '3d') return 'code';
-    const refuse = /je ne (peux|suis) pas|en tant qu.(assistant|ia|intelligence)|je n.ai pas (acc[eè]s|la possibilit)|impossible pour moi|pas (en mesure|capable)/i.test(t);
+    const refuse = /je ne (peux|suis) pas|en tant qu.(assistant|ia|intelligence)|je n.ai pas (acc[eè]s|la possibilit)|impossible pour moi|pas (en mesure|capable)|\bI (can(no|')t|am (not able|unable)|'m (not able|unable))\b|\bas an (AI|assistant|language model)\b|I (do not|don't) have (access|the ability)/i.test(t);
     // « je ne peux pas exécuter / créer de fichiers », « en tant qu'IA textuelle », « simulation d'outil » :
     // FAUX, il a des outils. Toujours relancé, quelle que soit la demande.
-    const denies = /je ne (peux|suis) pas (en mesure d.|capable d.)?(directement )?(ex[ée]cuter|lancer|cr[ée]er|g[ée]n[ée]rer|[ée]crire|modifier|acc[ée]der|ouvrir|mod[ée]liser|produire)|en tant qu.(ia|assistant|intelligence|mod[eè]le)( textuel| de langage| conversationnel)?|simulation d.outil|pas eu d.effet r[ée]el|je n.ai pas (acc[eè]s [àa] ton|la possibilit[ée] d.(ex[ée]cuter|cr[ée]er))/i.test(t);
+    const denies = /je ne (peux|suis) pas (en mesure d.|capable d.)?(directement )?(ex[ée]cuter|lancer|cr[ée]er|g[ée]n[ée]rer|[ée]crire|modifier|acc[ée]der|ouvrir|mod[ée]liser|produire)|en tant qu.(ia|assistant|intelligence|mod[eè]le)( textuel| de langage| conversationnel)?|simulation d.outil|pas eu d.effet r[ée]el|je n.ai pas (acc[eè]s [àa] ton|la possibilit[ée] d.(ex[ée]cuter|cr[ée]er))|\bI (can(no|')t|am (not able|unable) to|'m (not able|unable) to) (directly )?(execute|run|create|generate|write|modify|access|open|model|produce)|\bas an (AI|assistant|language model|text(-based)? (AI|model))|tool simulation|I (do not|don't) have (access to your|the ability to (execute|run|create))/i.test(t);
     if (denies) return 'refuse';
     // résultat INVENTÉ : aucun outil n'a réussi pendant ce tour, mais la réponse décrit un appel d'outil
     // ou un fichier produit (« Fichier : …/caisson.glb », « ✅ créé », « Résultat : »)
     const toolNames = Object.keys(TOOLS).join('|');
     const writesCall = new RegExp(`\\b(${toolNames})\\s*[:(]?\\s*\\{`).test(t);
-    const claimsFile = /(fichier|r[ée]sultat|cr[ée]{1,2}|g[ée]n[ée]r[ée]|export[ée]|enregistr[ée]|sauvegard[ée]|pr[eê]t)\s*\W{0,4}[^\n]{0,90}\.(glb|gltf|ydr|ytd|ytyp|ymap|ybn|fbx|obj|blend|lua|zip|png|jpe?g|webp|html|json)\b/i.test(t);
-    if (!actions.some((x) => x.ok) && (writesCall || (claimsFile && /r[ée]sultat|faces|textur|cr[ée]{1,2}|g[ée]n[ée]r/i.test(t)))) return 'fake';
+    const claimsFile = /(fichier|r[ée]sultat|cr[ée]{1,2}|g[ée]n[ée]r[ée]|export[ée]|enregistr[ée]|sauvegard[ée]|pr[eê]t|file|result|created|generated|exported|saved|ready)\s*\W{0,4}[^\n]{0,90}\.(glb|gltf|ydr|ytd|ytyp|ymap|ybn|fbx|obj|blend|lua|zip|png|jpe?g|webp|html|json)\b/i.test(t);
+    if (!actions.some((x) => x.ok) && (writesCall || (claimsFile && /r[ée]sultat|faces|textur|cr[ée]{1,2}|g[ée]n[ée]r|result|created|generated/i.test(t)))) return 'fake';
     // ANNONCE sans action (« Je vérifie la ressource… », « Je vais réimporter… ») ou fausse liste d'actions recopiée :
     // le tour ne doit PAS s'arrêter là (sinon l'utilisateur doit relancer « du coup ? »)
-    const announces = /\[?Actions effectu[ée]es\s*:/i.test(t)
-      || /(^|[.!\n]\s*)(je (vais|vérifie|verifie|regarde|lance|relance|réimporte|reimporte|corrige|cherche|analyse|teste|contrôle|controle|m'en occupe|commence|reprends|refais|recrée|recree|regénère|regenere)|laisse-moi|on (va|vérifie)|je m.y mets)\b[^.!?\n]{0,200}[.…:]?\s*$/i.test(t.trim());
+    const announces = /\[?(Actions effectu[ée]es|Actions (taken|done|performed))\s*:/i.test(t)
+      || /(^|[.!\n]\s*)(je (vais|vérifie|verifie|regarde|lance|relance|réimporte|reimporte|corrige|cherche|analyse|teste|contrôle|controle|m'en occupe|commence|reprends|refais|recrée|recree|regénère|regenere)|laisse-moi|on (va|vérifie)|je m.y mets|I('ll| will| am going to|'m going to) (now )?(check|look|run|start|fix|search|analy[sz]e|test|re-?import|redo|recreate|regenerate|create|open|try)|let me|I'm (checking|looking|starting|fixing|running|on it))\b[^.!?\n]{0,200}[.…:]?\s*$/i.test(t.trim());
     if (announces && !refuse) return 'act';
-    const asksAction = /\b(ouvre|ouvrir|lance|clique|tape|ferme|cr[ée]e|cr[ée]er|fais|faire|modifie|change|supprime|installe|d[ée]place|copie|cherche|trouve|prends|transforme|convertis|ajoute|mets|d[ée]marre|regarde|analyse|applique|corrige|d[ée]veloppe|code|g[ée]n[èe]re|int[èe]gre|vois|voir|existe|lis|v[ée]rifie|r[ée]pare|importe|patch|mod[ée]lis|plan|refais|recommence|continue)\w*/i.test(lastUser)
+    const asksAction = /\b(ouvre|ouvrir|lance|clique|tape|ferme|cr[ée]e|cr[ée]er|fais|faire|modifie|change|supprime|installe|d[ée]place|copie|cherche|trouve|prends|transforme|convertis|ajoute|mets|d[ée]marre|regarde|analyse|applique|corrige|d[ée]veloppe|code|g[ée]n[èe]re|int[èe]gre|vois|voir|existe|lis|v[ée]rifie|r[ée]pare|importe|patch|mod[ée]lis|plan|refais|recommence|continue|open|launch|run|create|make|build|edit|modify|change|delete|remove|install|apply|fix|develop|generate|add|put|configure|transform|convert|download|move|copy|integrate|optimi[sz]e|redo|repair|write|update|model|click|type|close|find|look|check|import|start)\w*/i.test(lastUser)
       // plainte : « dossier vide », « menteur », « rien n'a été créé », « ça n'existe pas »
-      || /\b(vide|menteur|menteuse|mytho|rien (n.a|n.est|du tout)|n.existe pas|introuvable|faux|pas l[àa]|aucun fichier)\b/i.test(lastUser)
+      || /\b(vide|menteur|menteuse|mytho|rien (n.a|n.est|du tout)|n.existe pas|introuvable|faux|pas l[àa]|aucun fichier|empty|liar|nothing (was|is|there|happened)|does(n't| not) exist|not found|no file|isn't there)\b/i.test(lastUser)
       // un PROBLÈME signalé (« elle spawn pas », « ça marche pas », une erreur collée) ou une relance (« du coup ? ») = à corriger tout de suite
-      || /\b(spawn|appara[iî]t|marche|fonctionne|charge|d[ée]marre|s'affiche|s'ouvre|lance)\w*\s+pas\b|\b(pas|plus)\s+(de\s+)?(spawn|apparu|visible)|\b(bug|erreur|error|crash|plant|bloqu|invisible|cass[ée])\w*|SCRIPT ERROR|^\s*(du coup|alors|et donc|et du coup|bah|bon)\s*\??\s*$/i.test(lastUser);
+      || /\b(spawn|appara[iî]t|marche|fonctionne|charge|d[ée]marre|s'affiche|s'ouvre|lance)\w*\s+pas\b|\b(pas|plus)\s+(de\s+)?(spawn|apparu|visible)|\b(bug|erreur|error|crash|plant|bloqu|invisible|cass[ée])\w*|SCRIPT ERROR|\b(does(n't| not)|won't|can't|isn't) (spawn|appear|work|load|start|show|open|run)|^\s*(du coup|alors|et donc|et du coup|bah|bon|so|well|and)\s*\??\s*$/i.test(lastUser);
     // instructions données à l'utilisateur (« Ouvrez… tapez… cliquez… ») au lieu de le faire soi-même
-    const steps = (t.match(/\b(ouvrez|tapez|cliquez|ex[ée]cutez|lancez|t[ée]l[ée]chargez|installez|naviguez|suivez|configurez|copiez|collez|cr[ée]ez|allez dans|rendez-vous|vous devez|vous pouvez|il vous suffit|vous devrez|assurez-vous|v[ée]rifiez|corrigez|modifiez|ajoutez|remplacez|essayez|renommez|d[ée]placez|supprimez|red[ée]marrez|enregistrez|ouvre|v[ée]rifie que|assure-toi|tu peux|tu dois|il faut que vous|il faudrait|va dans|s[ée]lectionne|coche|exporte|enregistre|t[ée]l[ée]charge|installe|copie|colle|utilise-le|clique|tape)\b/gi) || []).length;
+    const steps = (t.match(/\b(ouvrez|tapez|cliquez|ex[ée]cutez|lancez|t[ée]l[ée]chargez|installez|naviguez|suivez|configurez|copiez|collez|cr[ée]ez|allez dans|rendez-vous|vous devez|vous pouvez|il vous suffit|vous devrez|assurez-vous|v[ée]rifiez|corrigez|modifiez|ajoutez|remplacez|essayez|renommez|d[ée]placez|supprimez|red[ée]marrez|enregistrez|ouvre|v[ée]rifie que|assure-toi|tu peux|tu dois|il faut que vous|il faudrait|va dans|s[ée]lectionne|coche|exporte|enregistre|t[ée]l[ée]charge|installe|copie|colle|utilise-le|clique|tape|open|type|click|run|navigate|follow|copy|paste|go to|you (need|have|should|can|must|will need) to|make sure|just)\b/gi) || []).length;
     // « Voici comment vous pouvez corriger… », « Pour résoudre ce problème, … » : c'est À LUI de le faire
-    const howTo = /voici comment (vous|tu)|comment (vous|tu) pou(vez|rrais|vez)|pour (r[ée]soudre|corriger) (ce|le) probl[èe]me|je vous (sugg[èe]re|recommande|conseille)|n'h[ée]sitez pas [àa]|si ce n'est pas le cas/i.test(t);
-    if ((steps >= 2 || howTo) && !/\b(comment (on |je |faire)|explique|tuto|[ée]tapes? pour)\b/i.test(lastUser)) return 'instructions';
+    const howTo = /voici comment (vous|tu)|comment (vous|tu) pou(vez|rrais|vez)|pour (r[ée]soudre|corriger) (ce|le) probl[èe]me|je vous (sugg[èe]re|recommande|conseille)|n'h[ée]sitez pas [àa]|si ce n'est pas le cas|here'?s how (you|to)|how you can|to (fix|solve|resolve) (this|the) (issue|problem)|I (would )?(suggest|recommend)|feel free to|if (that'?s|this is) not the case/i.test(t);
+    if ((steps >= 2 || howTo) && !/\b(comment (on |je |faire)|explique|tuto|[ée]tapes? pour|how (do|can|to)|explain|tutorial|steps? (to|for))\b/i.test(lastUser)) return 'instructions';
     if (!asksAction) return null;
     if (refuse) return 'refuse';
     // aucune action faite pendant ce tour : un plan / une annonce / une affirmation non vérifiée ne suffit pas
     if (!actions.length) return 'act';
     // création demandée mais rien n'a été écrit : il a seulement exploré puis répondu à côté (« voulez-vous que… »)
     const made = actions.some((x) => x.ok && /^(write|exec)$/.test(FAMILY(x.name)));
-    if (!made && /\b(cr[ée]e|cr[ée]er|fais|fait|faire|g[ée]n[èe]re|d[ée]veloppe|ajoute|modifie|corrige|installe|refais)\w*/i.test(lastUser)) return 'act';
+    if (!made && /\b(cr[ée]e|cr[ée]er|fais|fait|faire|g[ée]n[èe]re|d[ée]veloppe|ajoute|modifie|corrige|installe|refais|create|make|generate|develop|add|modify|edit|fix|install|redo|build)\w*/i.test(lastUser)) return 'act';
     return null;
   }
 
   if (!o.sub) {
-    o.onEvent({ type: 'stage', stage: 'plan', label: 'Préparation des étapes' });
+    o.onEvent({ type: 'stage', stage: 'plan', label: 'Preparing the steps' });
     await makePlan();
   }
 
@@ -2033,7 +2033,7 @@ async function run(o) {
     if (ctx.permission === 'plan' && ctx.planState.shown && (ctx.planState.stop || step >= 18)) break;
     if (ctx.permission === 'plan' && !ctx.planState.shown && !ctx.planState.nudged && ctx.planState.reads >= 6) {
       ctx.planState.nudged = true;
-      messages.push({ role: 'user', content: 'Tu as assez exploré. Appelle MAINTENANT update_plan avec les étapes concrètes (vrais chemins de fichiers), sans relire de fichier.' });
+      messages.push({ role: 'user', content: 'You\'ve explored enough. Call update_plan NOW with the concrete steps (real file paths), without reading any file again.' });
     }
     if (o.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
     // pause demandée par l'utilisateur : l'action précédente est finie, on attend la reprise
@@ -2044,8 +2044,8 @@ async function run(o) {
     if (notes.length) {
       steerCount++;
       for (const n of notes) o.onEvent({ type: 'steer', text: n });
-      ctx.request += `\n\nPrécision ajoutée en cours de route : ${notes.join(' / ')}`;
-      messages.push({ role: 'user', content: `NOUVELLE INDICATION de l'utilisateur, envoyée PENDANT ton travail — prends-la en compte MAINTENANT, sans abandonner ce qui est déjà fait ni la demande d'origine (« ${goal} ») :\n« ${notes.join('\n')} »\nAdapte la suite (et l'Atelier si c'est demandé), puis continue avec l'appel d'outil suivant.` });
+      ctx.request += `\n\nDetail added along the way: ${notes.join(' / ')}`;
+      messages.push({ role: 'user', content: `NEW HINT from the user, sent WHILE you work — take it into account NOW, without dropping what's already done or the original request (“${goal}”):\n“${notes.join('\n')}”\nAdapt what comes next (and the Atelier if asked), then carry on with the next tool call.` });
       planByModel = planByModel || false;
       nudges = 0;
     }
@@ -2060,9 +2060,9 @@ async function run(o) {
       if (e.name === 'AbortError' || o.signal.aborted || genRetries >= 3 || !/repeat|r[ée]p[ée]t|EOF|unexpected end|empty|OutOfHostMemory|OutOfDeviceMemory|out of memory|decode\(\) failed|garbage/i.test(String(e.message))) throw e;
       genRetries++;
       if (/memory|decode\(\)/i.test(String(e.message))) await new Promise((ok) => setTimeout(ok, 3000));
-      log.warn(`Génération interrompue (${e.message}) : reprise ${genRetries}/3`);
+      log.warn(`Generation interrupted (${e.message}): retry ${genRetries}/3`);
       o.onEvent({ type: 'retract', step });
-      messages.push({ role: 'user', content: `(Ta dernière réponse a été coupée : elle se répétait en boucle.) Reprends la demande : « ${goal} ». Écris l'appel d'outil suivant proprement, sans répéter de bloc ; pour un gros fichier, écris-le complet mais sans sections dupliquées.` });
+      messages.push({ role: 'user', content: `(Your last answer was cut off: it was repeating itself in a loop.) Pick up the request again: “${goal}”. Write the next tool call cleanly, without repeating any block; for a big file, write it in full but without duplicated sections.` });
       continue;
     }
     stats = r.stats || stats;
@@ -2072,7 +2072,7 @@ async function run(o) {
     if (previousPage && wantsRender && !actions.some((x) => x.name === 'preview' && x.ok)
       && (!call || call.error || /^(create_web_project|write_file)$/.test(call.name) || (call.name === 'preview' && !call.args?.url && !fss.existsSync(resolvePath(call.args?.path || ''))))) {
       o.onEvent({ type: 'retract', step });
-      r.text = '(ouverture du rendu)';
+      r.text = '(opening the result)';
       call = { name: 'preview', args: { path: previousPage }, end: 0, auto: true };
     }
     // page web collée dans la réponse (```html / ```css / ```js) suivie au mieux d'un « preview » sur des fichiers
@@ -2084,10 +2084,10 @@ async function run(o) {
       if (web) {
         if (call && call.name === 'preview') web.preview = true;
         // modification d'une page existante : on réécrit dans SON dossier, pas dans un nouveau
-        if (previousPage && /\b(modifie|change|ajoute|am[ée]liore|corrige|refai|refais|remplace|mets|rends)\w*/i.test(ctx.request.split('\n')[0])) web.dir = path.dirname(previousPage);
-        log.info(`Page collée dans la réponse : création de ${web.name} (${Object.keys(web.files).join(', ')})`);
+        if (previousPage && /\b(modifie|change|ajoute|am[ée]liore|corrige|refai|refais|remplace|mets|rends|modify|edit|add|improve|fix|redo|replace|make)\w*/i.test(ctx.request.split('\n')[0])) web.dir = path.dirname(previousPage);
+        log.info(`Page pasted in the answer: creating ${web.name} (${Object.keys(web.files).join(', ')})`);
         o.onEvent({ type: 'retract', step });
-        r.text = `(création de la page ${web.name})`;
+        r.text = `(creating the page ${web.name})`;
         call = { name: 'create_web_project', args: web, end: 0, auto: true };
       }
     }
@@ -2098,9 +2098,9 @@ async function run(o) {
       const code = block || (bare && bare[1].replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\"/g, '"').replace(/["'`]\s*\}\s*$/, ''));
       if (code && code.trim().length > 40) {
         const nm = (r.text.match(/name\s*:\s*["']([^"']{2,60})["']/) || [])[1] || 'modele';
-        log.info(`Script Blender écrit dans la réponse : exécution via blender_model (${code.length} caractères)`);
+        log.info(`Blender script written in the answer: running it through blender_model (${code.length} characters)`);
         o.onEvent({ type: 'retract', step });
-        r.text = '(modélisation dans Blender)';
+        r.text = '(modelling in Blender)';
         call = { name: 'blender_model', args: { name: nm, script: code }, end: 0, auto: true };
       }
     }
@@ -2112,12 +2112,12 @@ async function run(o) {
         ? require('./fivem').salvageResource(r.text, ctx.request,
           [...changedAll].map((f) => (String(f).match(/[\\/]resources[\\/](?:\[[^\]]+\][\\/])*([^\\/[\]]+)[\\/]/) || [])[1]).filter(Boolean).map((x) => x.toLowerCase())) : null;
       if (todo) {
-        if (!r.text.trim()) r.text = '(conversion du modèle 3D joint)';
+        if (!r.text.trim()) r.text = '(converting the attached 3D model)';
         call = { name: 'fivem_create_prop', args: { source: todo.path }, end: 0, auto: true };
       } else if (salvage && (nudges > 0 || /```/.test(r.text))) {
-        log.info(`Code collé dans la réponse : création de ${salvage.name} (${Object.keys(salvage.files).length} fichiers)`);
+        log.info(`Code pasted in the answer: creating ${salvage.name} (${Object.keys(salvage.files).length} files)`);
         o.onEvent({ type: 'retract', step });
-        r.text = `(création de la ressource ${salvage.name})`;
+        r.text = `(creating the resource ${salvage.name})`;
         call = { name: 'fivem_create_resource', args: salvage, end: 0, auto: true };
       } else if (brokenFiles.size && fixRounds < 4 && !o.signal.aborted && await (async () => {
         // des fichiers écrits pendant la tâche contiennent encore des erreurs : pas de conclusion avant correction
@@ -2129,11 +2129,11 @@ async function run(o) {
         }
         if (!left.length) return false;
         fixRounds++;
-        log.warn(`Conclusion refusée : ${left.length} erreur(s) restante(s) (tour ${fixRounds}/4)`);
+        log.warn(`Conclusion refused: ${left.length} error(s) left (round ${fixRounds}/4)`);
         o.onEvent({ type: 'retract', step });
-        o.onEvent({ type: 'stage', stage: 'fix', label: `Correction de ${left.length} erreur(s) avant de conclure` });
-        messages.push({ role: 'assistant', content: r.text.slice(0, 1500) || '(fin)' });
-        messages.push({ role: 'user', content: `PAS ENCORE FINI : la vérification automatique trouve encore ${left.length} erreur(s) dans les fichiers que tu as écrits :\n${chk.format(left, 25)}\nCorrige-les toutes (read_file autour de chaque ligne, edit_file), puis check_files sur la ressource pour confirmer. Ensuite seulement, conclus.` });
+        o.onEvent({ type: 'stage', stage: 'fix', label: `Fixing ${left.length} error(s) before concluding` });
+        messages.push({ role: 'assistant', content: r.text.slice(0, 1500) || '(end)' });
+        messages.push({ role: 'user', content: `NOT DONE YET: the automatic check still finds ${left.length} error(s) in the files you wrote:\n${chk.format(left, 25)}\nFix them all (read_file around each line, edit_file), then check_files on the resource to confirm. Only then conclude.` });
         return true;
       })()) {
         continue;
@@ -2142,8 +2142,8 @@ async function run(o) {
         // interface modifiée mais jamais regardée : on fait vérifier le rendu avant de conclure
         visualChecked = true;
         const html = [...changedAll].filter((f) => /\.html?$/i.test(f)).pop();
-        messages.push({ role: 'assistant', content: r.text.slice(0, 1500) || '(vérification)' });
-        messages.push({ role: 'user', content: `Avant de conclure, REGARDE ton résultat : appelle page_screenshot {"path": "${html.replace(/\\/g, '/')}"} et compare avec ma demande. Si quelque chose ne va pas, corrige les fichiers et recapture ; sinon résume en 2-3 lignes ce que tu vois.` });
+        messages.push({ role: 'assistant', content: r.text.slice(0, 1500) || '(checking)' });
+        messages.push({ role: 'user', content: `Before concluding, LOOK at your result: call page_screenshot {"path": "${html.replace(/\\/g, '/')}"} and compare it with my request. If something is wrong, fix the files and capture again; otherwise sum up in 2-3 lines what you see.` });
         o.onEvent({ type: 'retract', step });
         continue;
       } else if (nudges < 5 && (why = nudgeReason(r.text, messages))) {
@@ -2151,21 +2151,21 @@ async function run(o) {
         nudges++;
         o.onEvent({ type: 'retract', step });
         messages.push({ role: 'assistant', content: r.text.slice(0, 1500) });
-        if (why === 'fake') log.warn('Résultat inventé sans aucun outil exécuté : relance');
+        if (why === 'fake') log.warn('Made-up result with no tool run: retrying');
         messages.push({ role: 'user', content: why === 'fake'
-          ? 'STOP : AUCUN outil n\'a été exécuté. Tu as écrit l\'appel comme du texte puis INVENTÉ le résultat (fichier, faces, texture) : rien n\'existe sur le disque. Ne décris jamais un résultat que tu n\'as pas reçu dans un <tool_result>. Appelle MAINTENANT l\'outil pour de vrai, au format exact <tool>{"name": "...", "args": {...}}</tool>, puis attends son résultat.'
+          ? 'STOP: NO tool was run. You wrote the call as text and then MADE UP the result (file, faces, texture): nothing exists on disk. Never describe a result you didn\'t receive in a <tool_result>. Call the tool NOW for real, in the exact format <tool>{"name": "...", "args": {...}}</tool>, then wait for its result.'
           : why === 'instructions'
-          ? 'Ne me donne PAS d\'instructions (« ouvrez, vérifiez, assurez-vous, voici comment corriger… ») : je ne répare rien moi-même, c\'est TOI qui le fais, tout de suite (une erreur ? lis-la, vérifie avec list_dir / read_file, corrige, réessaie), avec les outils (web_search / fetch_url pour TROUVER la méthode officielle si tu ne la connais pas, puis download_file, extract_archive, start_program, run_powershell, write_file, open_path' +(o.pcEnabled ? ' ; screen_look / screen_click / key_type pour l\'écran' : '') + '). Tu es autonome : enchaîne les appels <tool> jusqu\'à ce que ce soit fini, puis résume ce que TU as fait.'
+          ? 'Do NOT give me instructions (“open, check, make sure, here\'s how to fix…”): I\'m not fixing anything myself, YOU do it, right now (an error? read it, check with list_dir / read_file, fix it, try again), with the tools (web_search / fetch_url to FIND the official method if you don\'t know it, then download_file, extract_archive, start_program, run_powershell, write_file, open_path' +(o.pcEnabled ? ' ; screen_look / screen_click / key_type for the screen' : '') + '). You\'re autonomous: chain the calls <tool> until it\'s done, then sum up what YOU did.'
           : why === 'code'
-          ?'Ne mets PAS de code dans ta réponse : je ne veux pas le voir. Écris-le dans les fichiers du projet avec les outils (fivem_create_resource pour une nouvelle ressource, write_file / edit_file sinon). Commence MAINTENANT par l\'appel <tool>. À la fin, résume en 2-4 lignes ce que tu as créé.'
-          : 'Tu as un accès réel à ce PC et aux fichiers du serveur grâce aux outils (list_dir, read_file, search_files, write_file, fivem_create_resource, open_path, run_powershell' + (o.pcEnabled ? ', screen_look, screen_click, key_type' : '') + '…). Ne réponds pas par un plan ou une explication : explore puis agis. Écris MAINTENANT l\'appel <tool>{"name": "...", "args": {...}}</tool> pour la première étape.' });
+          ?'Do NOT put code in your answer: I don\'t want to see it. Write it into the project files with the tools (fivem_create_resource for a new resource, write_file / edit_file otherwise). Start NOW with the call <tool>. At the end, sum up in 2-4 lines what you created.'
+          : 'You have real access to this PC and to the project files through the tools (list_dir, read_file, search_files, write_file, fivem_create_resource, open_path, run_powershell' + (o.pcEnabled ? ', screen_look, screen_click, key_type' : '') + '…). Don\'t answer with a plan or an explanation: explore, then act. Write NOW the call <tool>{"name": "...", "args": {...}}</tool> for the first step.' });
         continue;
       } else if (nudges < 5 && !o.signal.aborted && (why = unfinished(r.text))) {
         // fonction FiveM dont l'outil final n'a jamais réussi (ex. textures créées mais shell jamais construit),
         // ou réponse vide : ce n'est pas une conclusion → on relance sur la suite
         nudges++;
         o.onEvent({ type: 'retract', step });
-        messages.push({ role: 'assistant', content: r.text.slice(0, 1500) || '(réponse vide)' });
+        messages.push({ role: 'assistant', content: r.text.slice(0, 1500) || '(empty answer)' });
         messages.push({ role: 'user', content: why });
         continue;
       } else return finish({ actions, stats: stats && { ...stats, evalTokens: totalEval }, steps: step + 1, changed: [...changedAll] });
@@ -2179,7 +2179,7 @@ async function run(o) {
         return finish({ actions, stats: stats && { ...stats, evalTokens: totalEval }, steps: step + 1, changed: [...changedAll] });
       }
       messages.push({ role: 'assistant', content: r.text.slice(0, call.end || r.text.length) });
-      messages.push({ role: 'user', content: 'La tâche est TERMINÉE (l\'outil a réussi et a tout vérifié). N\'appelle plus aucun outil : réponds maintenant à l\'utilisateur en 3-4 lignes simples.' });
+      messages.push({ role: 'user', content: 'The task is FINISHED (the tool succeeded and checked everything). Don\'t call any more tools: answer the user now in 3-4 simple lines.' });
       continue;
     }
     if (call.name === 'fivem_create_prop') fillPropArgs(call.args);
@@ -2189,8 +2189,8 @@ async function run(o) {
     const callId = `t${step}`;
 
     if (call.error) {
-      log.warn(`Appel d'outil illisible : ${r.text.slice(-1500).replace(/\s+/g, ' ')}`);
-      o.onEvent({ type: 'tool_call', callId, name: 'erreur', label: 'Erreur', target: '' });
+      log.warn(`Unreadable tool call: ${r.text.slice(-1500).replace(/\s+/g, ' ')}`);
+      o.onEvent({ type: 'tool_call', callId, name: 'error', label: 'Error', target: '' });
       o.onEvent({ type: 'tool_result', callId, ok: false, summary: call.error });
       messages.push({ role: 'user', content: `<tool_result ok="false">\n${call.error}\n</tool_result>` });
       continue;
@@ -2201,11 +2201,11 @@ async function run(o) {
     if (key === lastKey) {
       repeats++;
       if (repeats >= 3) {
-        log.warn('Boucle détectée (appels identiques répétés) : arrêt de l\'agent.');
-        o.onEvent({ type: 'token', text: '\n\nJe tournais en rond sur la même action : je m\'arrête ici. Reformule ou précise la demande.' });
+        log.warn('Loop detected (identical calls repeated): agent stopped.');
+        o.onEvent({ type: 'token', text: '\n\nI was going round in circles on the same action: I\'m stopping here. Rephrase or clarify the request.' });
         return finish({ actions, stats, steps: step + 1, changed: [...changedAll] });
       }
-      messages.push({ role: 'user', content: `<tool_result name="${call.name}" ok="false">\nAppel identique au précédent : le résultat n'a pas changé. Ne le refais pas. Passe à l'action SUIVANTE (un autre outil) ou donne ta réponse finale sans <tool>.\n</tool_result>` });
+      messages.push({ role: 'user', content: `<tool_result name="${call.name}" ok="false">\nCall identical to the previous one: the result hasn't changed. Don't do it again. Move on to the NEXT action (another tool) or give your final answer without <tool>.\n</tool_result>` });
       continue;
     }
     lastKey = key;
@@ -2215,18 +2215,18 @@ async function run(o) {
     if (seen.get(key) > 2 && call.name !== 'update_plan' && !/^screen_|^mouse_|^key_/.test(call.name)) {
       loops++;
       if (loops >= 3) {
-        log.warn('Boucle détectée (mêmes appels en alternance) : arrêt de l\'agent.');
-        o.onEvent({ type: 'token', text: '\n\nJe répétais les mêmes actions sans avancer : je m\'arrête ici.' });
+        log.warn('Loop detected (same calls alternating): agent stopped.');
+        o.onEvent({ type: 'token', text: '\n\nI was repeating the same actions without making progress: I\'m stopping here.' });
         return finish({ actions, stats, steps: step + 1, changed: [...changedAll] });
       }
-      messages.push({ role: 'user', content: `<tool_result name="${call.name}" ok="false">\nTu as DÉJÀ fait exactement cet appel ${seen.get(key) - 1} fois : il ne fera rien de plus. Change de méthode (autre outil, autre commande) pour avancer, ou réponds sans <tool> si c'est fini.\n</tool_result>` });
+      messages.push({ role: 'user', content: `<tool_result name="${call.name}" ok="false">\nYou've ALREADY made exactly this call ${seen.get(key) - 1} times: it won't do anything more. Change method (another tool, another command) to move forward, or answer without <tool> if it's finished.\n</tool_result>` });
       continue;
     }
 
     const t = TOOLS[call.name];
     // demande de schéma : aucun fichier ni ressource, le dessin se fait dans l'Atelier
     if (ctx.drawOnly && (/^(write_file|edit_file|copy_file|fivem_create_resource|fivem_create_prop|fivem_create_shell|fivem_open_building|fivem_ai_prop|download_file|extract_archive)$/.test(call.name))) {
-      messages.push({ role: 'user', content: `<tool_result name="${call.name}" ok="false">\nRefusé : l'utilisateur demande un SCHÉMA. N'écris aucun fichier : dessine-le dans l'Atelier avec atelier op "visual" {title, html, css?, js?, kit?}, puis réponds en 2-3 phrases en français.\n</tool_result>` });
+      messages.push({ role: 'user', content: `<tool_result name="${call.name}" ok="false">\nRefused: the user is asking for a DIAGRAM. Don't write any file: draw it in the Atelier with atelier op "visual" {title, html, css?, js?, kit?}, then answer in 2-3 sentences.\n</tool_result>` });
       continue;
     }
     let target = '';
@@ -2240,7 +2240,7 @@ async function run(o) {
     try {
       for (const k of t.readPaths || []) if (call.args[k]) call.args[k] = assertRead(call.args[k]);
       const ok = await authorize(t, call, ctx);
-      if (!ok) throw new Error('Refusé par l\'utilisateur. Ne réessaie pas la même action ; propose une alternative ou arrête-toi.');
+      if (!ok) throw new Error('Refused by the user. Don\'t retry the same action; suggest an alternative or stop.');
       // contenu avant écriture (pour le compteur de lignes +ajoutées / −supprimées, comme Claude Code)
       const before = new Map();
       if (t.snapPaths) {
@@ -2264,9 +2264,9 @@ async function run(o) {
           for (let i = 0; i < 4 && d && !fss.existsSync(path.join(d, 'fxmanifest.lua')); i++) d = path.dirname(d);
           if (d && fss.existsSync(path.join(d, 'fxmanifest.lua'))) {
             const extra = await require('./fivem').ensureAutoSql(d, ctx);
-            if (extra.length) { result.changed.push(...extra.filter((x) => !result.changed.includes(x))); result.output += `\nBase de données : ${path.basename(d)} installe maintenant ce SQL tout seul au démarrage (server/_auto_sql.lua) — rien à importer à la main.`; }
+            if (extra.length) { result.changed.push(...extra.filter((x) => !result.changed.includes(x))); result.output += `\nDatabase: ${path.basename(d)} now installs this SQL by itself at startup (server/_auto_sql.lua) — nothing to import by hand.`; }
           }
-        } catch (e) { log.warn(`SQL automatique : ${e.message}`); }
+        } catch (e) { log.warn(`Automatic SQL: ${e.message}`); }
       }
       // VÉRIFICATION AUTOMATIQUE de chaque fichier écrit (syntaxe tous langages, SQL, encodage, références, images)
       if ((result.changed || []).length) {
@@ -2282,7 +2282,7 @@ async function run(o) {
             if (old == null) { try { const b = `${f}.bak`; if (Date.now() - fss.statSync(b).mtimeMs < 15 * 60_000) old = fss.readFileSync(b, 'utf8'); } catch { /* pas de version précédente */ } }
             if (old) {
               const was = new Set((await chk.checkText(f, old)).filter((i) => i.level === 'error').map((i) => i.msg));
-              for (const i of found) if (i.level === 'error' && was.has(i.msg)) { i.level = 'info'; i.msg = `(déjà présent avant) ${i.msg}`; preexisting++; }
+              for (const i of found) if (i.level === 'error' && was.has(i.msg)) { i.level = 'info'; i.msg = `(already there before) ${i.msg}`; preexisting++; }
             }
             all.push(...found);
           }
@@ -2290,14 +2290,14 @@ async function run(o) {
           for (const f of result.changed) brokenFiles.delete(path.resolve(f));
           for (const i of issues) if (i.level === 'error') brokenFiles.set(path.resolve(i.file), i);
           result.check = { files: result.changed.length, issues: issues.slice(0, 60) };
-          if (preexisting) result.output += `\n\n(Vérification : ${preexisting} problème(s) existaient DÉJÀ dans ces fichiers avant ta modification. Ce n'est pas ta tâche : n'y touche pas, ne réécris pas ces fichiers pour ça.)`;
+          if (preexisting) result.output += `\n\n(Check: ${preexisting} problem(s) ALREADY existed in these files before your change. It's not your task: don't touch them, don't rewrite these files for that.)`;
           if (issues.some((i) => i.level === 'error')) {
-            result.output += `\n\n⚠ VÉRIFICATION AUTOMATIQUE : ta modification a introduit des ERREURS (il plantera en jeu / à l'exécution) :\n${chk.format(issues, 25)}\nCorrige-les MAINTENANT (read_file autour de la ligne indiquée, puis edit_file), avant toute autre chose.`;
-            result.summary = `${result.summary || 'écrit'} · ${issues.filter((i) => i.level === 'error').length} erreur(s)`;
+            result.output += `\n\n⚠ AUTOMATIC CHECK: your change introduced ERRORS (it will crash in game / at runtime):\n${chk.format(issues, 25)}\nFix them NOW (read_file around the given line, then edit_file), before anything else.`;
+            result.summary = `${result.summary || 'written'} · ${issues.filter((i) => i.level === 'error').length} error(s)`;
           } else if (issues.length) {
-            result.output += `\n\nVérification automatique : pas d'erreur, ${issues.length} avertissement(s) :\n${chk.format(issues, 10)}`;
+            result.output += `\n\nAutomatic check: no errors, ${issues.length} warning(s):\n${chk.format(issues, 10)}`;
           }
-        } catch (e) { log.warn(`Vérification auto : ${e.message}`); }
+        } catch (e) { log.warn(`Auto check: ${e.message}`); }
       }
       // images repérées (logo, charte…) : proposées si la page référence un fichier absent
       for (const k of ['path', 'src']) {
@@ -2308,40 +2308,40 @@ async function run(o) {
       if (/^(page_screenshot|preview)$/.test(call.name) && changedAll.size && !o.sub) {
         try {
           const rev = webReview([...changedAll], webImages, webReviewed);
-          if (rev) { result.output += `\n\n${rev}`; log.info(`Relecture web : ${rev.replace(/\s+/g, ' ').slice(0, 300)}`); }
-        } catch (e) { log.warn(`Relecture web : ${e.message}`); }
+          if (rev) { result.output += `\n\n${rev}`; log.info(`Web review: ${rev.replace(/\s+/g, ' ').slice(0, 300)}`); }
+        } catch (e) { log.warn(`Web review: ${e.message}`); }
       }
       o.onEvent({ type: 'tool_result', callId, ok: true, summary: result.summary, output: result.output.slice(0, 4000), changed: result.changed || [], image: result.image || null, model3d: result.model3d || null, lines, name: call.name, check: result.check || null, diff: result.diff || null, gallery: result.gallery || null });
       actions.push({ name: call.name, target, ok: true });
-      if (typeof t.final === 'function' ? t.final(call.args, ctx) : t.final) finalDone = result.done || result.summary || 'C\'est fait.';
+      if (typeof t.final === 'function' ? t.final(call.args, ctx) : t.final) finalDone = result.done || result.summary || 'Done.';
       if (call.name === 'web_search' || call.name === 'fetch_url') noteUrls(result.output);
       if (call.name === 'update_plan') planByModel = true; else planProgress(call.name);
-      messages.push({ role: 'user', content: `<tool_result name="${call.name}" ok="true">\n${result.output}\n</tool_result>\nDemande à accomplir : « ${goal} ». Continue (outil suivant) jusqu'à ce qu'elle soit RÉELLEMENT faite, puis donne ta réponse finale sans <tool>.` });
+      messages.push({ role: 'user', content: `<tool_result name="${call.name}" ok="true">\n${result.output}\n</tool_result>\nRequest to carry out: “${goal}”. Keep going (next tool) until it's REALLY done, then give your final answer without <tool>.` });
     } catch (e) {
       if (e.name === 'AbortError') throw e;
-      log.warn(`${t.label} échoué : ${e.message}`);
+      log.warn(`${t.label} failed: ${e.message}`);
       o.onEvent({ type: 'tool_result', callId, ok: false, summary: e.message });
       actions.push({ name: call.name, target, ok: false });
       if (ctx.permission === 'plan' && /^Mode Plan/.test(e.message) && ctx.planState.shown) ctx.planState.stop = true;
-      messages.push({ role: 'user', content: `<tool_result name="${call.name}" ok="false">\nERREUR : ${e.message}\n</tool_result>\nNe dis JAMAIS à l'utilisateur comment réparer : trouve TOI-MÊME la cause (list_dir, read_file, search_files) et corrige-la avec les outils, puis continue la demande : « ${goal} ».` });
+      messages.push({ role: 'user', content: `<tool_result name="${call.name}" ok="false">\nERROR: ${e.message}\n</tool_result>\nNEVER tell the user how to fix it: find the cause YOURSELF (list_dir, read_file, search_files) and fix it with the tools, then carry on with the request: “${goal}”.` });
     }
   }
   // limite atteinte : au lieu de couper sec, on demande un bilan final (sans outil) de ce qui a été vérifié / fait
   try {
     if (ctx.permission === 'plan' && ctx.planState.shown) {
-      messages.push({ role: 'user', content: 'Exploration terminée : ton plan est affiché. N\'appelle PLUS AUCUN outil. Réponds maintenant en français : **But** (1 phrase), **Fichiers** (chemins exacts et ce qui change dans chacun), **Points d\'attention** (risques, choix à confirmer). Termine par la ligne « Plan prêt. »' });
+      messages.push({ role: 'user', content: 'Exploration finished: your plan is shown. Don\'t call ANY more tools. Answer now: **Goal** (1 sentence), **Files** (exact paths and what changes in each), **Watch out** (risks, choices to confirm). End with the line “Plan ready.”' });
       o.onEvent({ type: 'token', text: '\n\n' });
       const fin = await o.step(messages, o.signal, (t) => o.onEvent({ type: 'token', text: t }));
       if (String(fin?.text || '').replace(/<tool>[\s\S]*?<\/tool>/g, '').trim()) return finish({ actions, stats, steps: o.maxSteps || MAX_STEPS, changed: [...changedAll] });
     }
-    messages.push({ role: 'user', content: `Tu as atteint la limite d'actions. N'appelle PLUS AUCUN outil. Donne maintenant ta réponse finale à « ${goal} » : ce que tu as vérifié ou fait, les résultats concrets, et ce qui reste éventuellement à faire.` });
+    messages.push({ role: 'user', content: `You've reached the action limit. Don't call ANY more tools. Give your final answer to “${goal}” now: what you checked or did, the concrete results, and anything left to do.` });
     o.onEvent({ type: 'token', text: '\n\n' });
     const fin = await o.step(messages, o.signal, (t) => o.onEvent({ type: 'token', text: t }));
     if (String(fin?.text || '').replace(/<tool>[\s\S]*?<\/tool>/g, '').trim()) {
       return finish({ actions, stats, steps: o.maxSteps || MAX_STEPS, changed: [...changedAll] });
     }
-  } catch (e) { if (e.name === 'AbortError') throw e; log.warn(`Bilan final : ${e.message}`); }
-  o.onEvent({ type: 'token', text: '\n\n*Limite d\'étapes atteinte : tâche interrompue.*' });
+  } catch (e) { if (e.name === 'AbortError') throw e; log.warn(`Final check: ${e.message}`); }
+  o.onEvent({ type: 'token', text: '\n\n*Step limit reached: task interrupted.*' });
   return finish({ actions, stats, steps: o.maxSteps || MAX_STEPS, changed: [...changedAll] });
 }
 

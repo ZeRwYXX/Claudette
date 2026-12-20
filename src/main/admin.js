@@ -39,10 +39,10 @@ async function relaunchElevated() {
   const cmd = `Start-Process -FilePath ${psQuote(process.execPath)} -ArgumentList @(${argList}) -WorkingDirectory ${psQuote(process.cwd())} -Verb RunAs`;
   try {
     await ex('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true });
-    log.info('Relance en administrateur acceptée.');
+    log.info('Restart as administrator accepted.');
     return true;
   } catch {
-    log.warn('Élévation refusée ou annulée — poursuite en mode standard.');
+    log.warn('Elevation refused or cancelled — continuing in standard mode.');
     return false;
   }
 }

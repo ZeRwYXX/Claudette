@@ -144,7 +144,7 @@ function checkLua(file, code) {
   const js = bare.match(/=>|\.then\s*\(|\bfetch\s*\(|JSON\.stringify|^\s*(const|let)\s+\w+\s*=|console\.log|[\w)\]]\s*(?:!==|===)\s*[\w'"(]|\}\s*else\s*\{/m);
   if (js && !/^\s*=+\s*$/.test(code.split('\n')[lineCol(code, js.index).line - 1] || '')) {
     const lc = lineCol(code, js.index);
-    out.push(issue(file, lc.line, lc.col, 'error', `syntaxe JavaScript dans du Lua (« ${js[0].trim()} ») : en Lua → function(...) end, local, ~=, ==, nil, json.encode`));
+    out.push(issue(file, lc.line, lc.col, 'error', `JavaScript syntax in Lua (“${js[0].trim()}”): in Lua → function(...) end, local, ~=, ==, nil, json.encode`));
   }
   try {
     require('luaparse').parse(cfxToLua(code), { luaVersion: '5.3', comments: false, locations: false });
@@ -154,11 +154,11 @@ function checkLua(file, code) {
   }
   // API qui N'EXISTENT PAS dans la base (inventées par les modèles) : erreur avec la bonne méthode
   const FAKE = [
-    [/(?:FROM|INTO|UPDATE|JOIN|TABLE)\s+`?esx_society\b/i, 'la table esx_society n\'existe pas (ESX Legacy) : métier = tables jobs + job_grades, argent = addon_account « society_<job> »'],
-    [/ESX\.GetSocietyAccount|ESX\.GetSociety\s*\(|ESX\.GetSocietyMoney/, 'ESX.GetSocietyAccount n\'existe pas : TriggerEvent(\'esx_addonaccount:getSharedAccount\', \'society_<job>\', function(acc) ... acc.addMoney(n) end)'],
-    [/TriggerEvent\(\s*['"]esx:getSharedObject['"]/, 'ancienne méthode : mets \'@es_extended/imports.lua\' dans shared_scripts (ESX est alors global)'],
-    [/Zox\.rateLimit\([^)]*,\s*\d{1,3}\s*\)/, 'Zox.rateLimit : le dernier argument est en MILLISECONDES (ex. 20000 pour 20 s)'],
-    [/GetPlayerServerId\(\s*Zox\.closestPlayer\(/, 'Zox.closestPlayer() renvoie déjà l\'ID serveur : pas de GetPlayerServerId autour'],
+    [/(?:FROM|INTO|UPDATE|JOIN|TABLE)\s+`?esx_society\b/i, 'the esx_society table doesn\'t exist (ESX Legacy): job = jobs + job_grades tables, money = addon_account “society_<job> »'],
+    [/ESX\.GetSocietyAccount|ESX\.GetSociety\s*\(|ESX\.GetSocietyMoney/, 'ESX.GetSocietyAccount doesn\'t exist: TriggerEvent(\'esx_addonaccount:getSharedAccount\', \'society_<job>\', function(acc) ... acc.addMoney(n) end)'],
+    [/TriggerEvent\(\s*['"]esx:getSharedObject['"]/, 'old method: put \'@es_extended/imports.lua\' in shared_scripts (ESX is then global)'],
+    [/Zox\.rateLimit\([^)]*,\s*\d{1,3}\s*\)/, 'Zox.rateLimit: the last argument is in MILLISECONDS (e.g. 20000 for 20 s)'],
+    [/GetPlayerServerId\(\s*Zox\.closestPlayer\(/, 'Zox.closestPlayer() already returns the server ID: no GetPlayerServerId around it'],
   ];
   for (const [re, msg] of FAKE) {
     const m = bare.match(re) || code.match(re);
@@ -193,14 +193,14 @@ function checkLua(file, code) {
       for (const m of bare.matchAll(/\bfunction\s+(\w+)[.:]\w+\s*\(/g)) {
         if (KNOWN.has(m[1]) || defined.has(m[1])) continue;
         const lc = lineCol(code, m.index);
-        out.push(issue(file, lc.line, lc.col, 'error', `La table « ${m[1]} » n'est jamais créée : ajoute « ${m[1]} = ${m[1]} or {} » en haut du fichier (sinon « attempt to index a nil value » au chargement)`));
+        out.push(issue(file, lc.line, lc.col, 'error', `The table “${m[1]}” is never created: add “${m[1]} = ${m[1]} or {}” at the top of the file (otherwise “attempt to index a nil value” on load)`));
         defined.add(m[1]);
       }
       const declared = new Set([...code.matchAll(/RegisterNetEvent\s*\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1]));
       for (const m of code.matchAll(/AddEventHandler\s*\(\s*['"]([^'"]+)['"]/g)) {
         if (sent.has(m[1]) && !declared.has(m[1]) && bare.slice(m.index, m.index + 15) === 'AddEventHandler') {
           const lc = lineCol(code, m.index);
-          out.push(issue(file, lc.line, lc.col, 'error', `Événement « ${m[1]} » envoyé par l'autre côté (Trigger…Event) mais pas déclaré ici : écris RegisterNetEvent('${m[1]}', function(...) ... end) au lieu de AddEventHandler, sinon il n'arrive jamais`));
+          out.push(issue(file, lc.line, lc.col, 'error', `Event “${m[1]}” sent by the other side (Trigger…Event) but not declared here: write RegisterNetEvent('${m[1]}', function(...) ... end) instead of AddEventHandler, otherwise it never arrives`));
         }
       }
     }
@@ -220,7 +220,7 @@ function checkLua(file, code) {
     if (ex.dynamic || !ex.names.size || ex.names.has(fn)) continue;
     const lc = lineCol(code, m.index);
     const list = [...ex.names].slice(0, 25).join(', ');
-    out.push(issue(file, lc.line, lc.col, 'error', `API : exports.${res}:${fn}() n'existe pas — ${res} n'exporte ${list ? `que : ${list}` : 'aucune fonction'}. Pour ESX / Zox / Eco : globals via shared_scripts (@es_extended/imports.lua, @zox_lib/import.lua, @zox_economy/import.lua).`));
+    out.push(issue(file, lc.line, lc.col, 'error', `API: exports.${res}:${fn}() doesn't exist — ${res} exports ${list ? `only: ${list}` : 'no functions'}. For ESX / Zox / Eco: globals via shared_scripts (@es_extended/imports.lua, @zox_lib/import.lua, @zox_economy/import.lua).`));
   }
   // requêtes SQL dans le Lua (oxmysql / mysql-async)
   const re = /(?:MySQL\.(?:query|insert|update|scalar|single|prepare|execute|rawExecute|transaction|Async\.\w+|Sync\.\w+)(?:\.await)?|exports\.oxmysql:\w+|exports\[['"]oxmysql['"]\]:\w+)\s*\(\s*(["'])((?:\\.|(?!\1).)*)\1|(?:MySQL\.\w+(?:\.await)?)\s*\(\s*\[\[([\s\S]*?)\]\]/g;
@@ -242,7 +242,7 @@ function checkLua(file, code) {
   if (side) {
     for (const r of WRONG[side]) {
       const m2 = bare.match(r);
-      if (m2) { const lc = lineCol(code, m2.index); out.push(issue(file, lc.line, lc.col, 'error', `« ${m2[0].replace(/\s*\($/, '')} » n'existe que côté ${side === 'client' ? 'serveur' : 'client'} : dans un script ${side}, passe par un event (TriggerServerEvent / TriggerClientEvent) ou un callback`)); }
+      if (m2) { const lc = lineCol(code, m2.index); out.push(issue(file, lc.line, lc.col, 'error', `“${m2[0].replace(/\s*\($/, '')}” only exists on the ${side === 'client' ? 'serveur' : 'client'} side: in a ${side} script, go through an event (TriggerServerEvent / TriggerClientEvent) or a callback`)); }
     }
   }
   // require() : FiveM ne le fournit pas (sauf avec @ox_lib/init.lua) → le fichier doit être déclaré dans fxmanifest.lua
@@ -255,12 +255,12 @@ function checkLua(file, code) {
     }
     if (manifest && !/@ox_lib\/init\.lua/.test(manifest)) {
       const lc = lineCol(code, req.index + req[1].length);
-      out.push(issue(file, lc.line, lc.col, 'error', 'require() n\'existe pas dans FiveM (sans ox_lib) : retire-le et déclare le fichier dans fxmanifest.lua (client_scripts / server_scripts)'));
+      out.push(issue(file, lc.line, lc.col, 'error', 'require() doesn\'t exist in FiveM (without ox_lib): remove it and declare the file in fxmanifest.lua (client_scripts / server_scripts)'));
     }
   }
   // fonctions ESX souvent inventées par les modèles
   const fake = bare.match(/\bESX\.(InputBox|ShowInputBox|OpenInputDialog|Notify|GetPlayer|AddMoney)\s*\(/);
-  if (fake) { const lc = lineCol(code, fake.index); out.push(issue(file, lc.line, lc.col, 'error', `ESX.${fake[1]} n'existe pas : vérifie l'API avec read_docs ou search_files (saisie : ESX.UI.Menu.Open('dialog', …) ou lib.inputDialog d'ox_lib)`)); }
+  if (fake) { const lc = lineCol(code, fake.index); out.push(issue(file, lc.line, lc.col, 'error', `ESX.${fake[1]} doesn't exist: check the API with read_docs or search_files (input: ESX.UI.Menu.Open('dialog', …) or ox_lib's lib.inputDialog)`)); }
   return out;
 }
 
@@ -279,7 +279,7 @@ function sqlError(sql) {
     // l'analyseur ne connaît pas toutes les extensions MariaDB : on ne bloque que les erreurs de syntaxe nettes
     const msg = String(firstErr?.message || firstErr || '');
     const near = msg.match(/but "([^"]+)" found/);
-    return `${near ? `syntaxe invalide près de « ${near[1]} »` : msg.slice(0, 160)}`;
+    return `${near ? `invalid syntax near “${near[1]}”` : msg.slice(0, 160)}`;
   } catch (e) { return null; }
 }
 function checkSqlFile(file, code) {
@@ -342,18 +342,18 @@ function checkHtml(file, code) {
   for (const tag of ['div', 'section', 'ul', 'table', 'form', 'script', 'style', 'main', 'header', 'footer', 'nav', 'button', 'span']) {
     const open = (code.match(new RegExp(`<${tag}\\b`, 'gi')) || []).length;
     const close = (code.match(new RegExp(`</${tag}\\s*>`, 'gi')) || []).length;
-    if (open !== close && open + close > 0) out.push(issue(file, 0, 0, open > close ? 'error' : 'warn', `HTML : <${tag}> ouvert ${open} fois, fermé ${close} fois`));
+    if (open !== close && open + close > 0) out.push(issue(file, 0, 0, open > close ? 'error' : 'warn', `HTML : <${tag}> opened ${open} times, closed ${close} times`));
   }
   // scripts inline
   for (const m of code.matchAll(/<script\b(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)) {
     if (/type=["'](?!text\/javascript|module)/i.test(m[1]) || !m[2].trim()) continue;
     const base = lineCol(code, m.index + m[0].indexOf('>') + 1).line - 1;
-    for (const i of checkJs(file, m[2], '.js')) out.push({ ...i, line: i.line + base, msg: `script intégré : ${i.msg}` });
+    for (const i of checkJs(file, m[2], '.js')) out.push({ ...i, line: i.line + base, msg: `inline script: ${i.msg}` });
   }
   // styles inline
   for (const m of code.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
     const base = lineCol(code, m.index + m[0].indexOf('>') + 1).line - 1;
-    for (const i of checkCss(file, m[1])) out.push({ ...i, line: i.line + base, msg: `style intégré : ${i.msg}` });
+    for (const i of checkCss(file, m[1])) out.push({ ...i, line: i.line + base, msg: `inline style: ${i.msg}` });
   }
   // fichiers locaux référencés (src / href) introuvables
   const dir = path.dirname(file);
@@ -361,7 +361,7 @@ function checkHtml(file, code) {
     const ref = m[1].trim();
     if (!ref || /^(https?:|nui:|data:|mailto:|tel:|javascript:|\/\/|#|\{|\$)/i.test(ref) || /cfx-nui-/.test(ref)) continue;
     const abs = ref.startsWith('/') ? null : path.resolve(dir, decodeURIComponent(ref));
-    if (abs && !fs.existsSync(abs)) { const lc = lineCol(code, m.index); out.push(issue(file, lc.line, lc.col, 'error', `fichier référencé introuvable : ${ref}`)); }
+    if (abs && !fs.existsSync(abs)) { const lc = lineCol(code, m.index); out.push(issue(file, lc.line, lc.col, 'error', `referenced file not found: ${ref}`)); }
   }
   return out;
 }
@@ -375,7 +375,7 @@ function checkCss(file, code) {
   } catch (e) { out.push(issue(file, 0, 0, 'error', `CSS : ${e.message}`)); }
   const open = (code.match(/\{/g) || []).length;
   const close = (code.match(/\}/g) || []).length;
-  if (open !== close) out.push(issue(file, 0, 0, 'error', `CSS : ${open} « { » pour ${close} « } »`));
+  if (open !== close) out.push(issue(file, 0, 0, 'error', `CSS: ${open} “{” for ${close} “}”`));
   return out.slice(0, 15);
 }
 
@@ -393,7 +393,7 @@ function checkXml(file, code) {
   try {
     const r = require('fast-xml-parser').XMLValidator.validate(code.replace(/^\uFEFF/, ''), { allowBooleanAttributes: true });
     if (r === true) return [];
-    return [issue(file, r.err?.line, r.err?.col, 'error', `XML : ${r.err?.msg || 'invalide'}`)];
+    return [issue(file, r.err?.line, r.err?.col, 'error', `XML : ${r.err?.msg || 'invalid'}`)];
   } catch (e) { return [issue(file, 0, 0, 'error', `XML : ${e.message}`)]; }
 }
 function checkYaml(file, code) {
@@ -451,7 +451,7 @@ function checkManifest(file, code) {
   const out = [];
   const dir = path.dirname(file);
   if (!/\bfx_version\b/.test(code)) out.push(issue(file, 1, 1, 'error', 'fxmanifest : fx_version manquant (ex. fx_version \'cerulean\')'));
-  if (!/\bgame\s*['"]|\bgames\s*\{/.test(code)) out.push(issue(file, 1, 1, 'warn', 'fxmanifest : game \'gta5\' manquant'));
+  if (!/\bgame\s*['"]|\bgames\s*\{/.test(code)) out.push(issue(file, 1, 1, 'warn', 'fxmanifest: game \'gta5\' missing'));
   const re = /\b(client_scripts?|server_scripts?|shared_scripts?|files?|ui_page|data_file\s*['"][^'"]+['"])\s*(\{[\s\S]*?\}|['"][^'"]+['"])/g;
   let m;
   while ((m = re.exec(code))) {
@@ -460,7 +460,7 @@ function checkManifest(file, code) {
       if (ref.startsWith('@') || /^https?:/.test(ref) || /^(gta5|rdr3|cerulean|bodacious|adamant)$/.test(ref)) continue;
       // audio : FiveM résout « x_game.dat » en « x_game.dat151.rel » (idem .dat54 / .dat10…)
       const audioRel = /\.dat$/i.test(ref) && (() => { try { return fs.readdirSync(path.join(dir, path.dirname(ref))).some((f) => f.toLowerCase().startsWith(path.basename(ref).toLowerCase()) && /\.rel$/i.test(f)); } catch { return false; } })();
-      if (!audioRel && !globExists(dir, ref)) { const lc = lineCol(code, m.index); out.push(issue(file, lc.line, lc.col, 'error', `fxmanifest : « ${ref} » introuvable dans la ressource`)); }
+      if (!audioRel && !globExists(dir, ref)) { const lc = lineCol(code, m.index); out.push(issue(file, lc.line, lc.col, 'error', `fxmanifest: “${ref}” not found in the resource`)); }
     }
   }
   return out;
@@ -490,7 +490,7 @@ function checkCfg(file, code) {
   const names = resourceNames(res);
   code.split('\n').forEach((l, i) => {
     const m = l.match(/^\s*(?:ensure|start)\s+([^\s#]+)/i);
-    if (m && !/^\[.*\]$/.test(m[1]) && !names.has(m[1].toLowerCase())) out.push(issue(file, i + 1, 1, 'warn', `server.cfg : ressource « ${m[1]} » introuvable dans resources/`));
+    if (m && !/^\[.*\]$/.test(m[1]) && !names.has(m[1].toLowerCase())) out.push(issue(file, i + 1, 1, 'warn', `server.cfg: resource “${m[1]}” not found in resources/`));
   });
   return out;
 }
@@ -500,7 +500,7 @@ function checkCfg(file, code) {
 // ---------------------------------------------------------------------------
 const pow2 = (n) => n > 0 && (n & (n - 1)) === 0;
 function sniff(buf) {
-  if (buf.length < 12) return 'vide';
+  if (buf.length < 12) return 'empty';
   if (buf[0] === 0x89 && buf.toString('ascii', 1, 4) === 'PNG') return 'png';
   if (buf[0] === 0xFF && buf[1] === 0xD8) return 'jpg';
   if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'webp';
@@ -514,7 +514,7 @@ function sniff(buf) {
   if (buf.toString('ascii', 0, 4) === 'wOFF' || buf.toString('ascii', 0, 4) === 'wOF2') return 'woff';
   if (buf.readUInt32BE(0) === 0x00010000 || buf.toString('ascii', 0, 4) === 'OTTO') return 'ttf';
   if (buf.toString('ascii', 0, 2) === 'PK') return 'zip';
-  return 'inconnu';
+  return 'unknown';
 }
 const EXT_KIND = { png: 'png', jpg: 'jpg', jpeg: 'jpg', webp: 'webp', gif: 'gif', bmp: 'bmp', dds: 'dds', ogg: 'ogg', mp3: 'mp3', wav: 'wav', woff: 'woff', woff2: 'woff', ttf: 'ttf', otf: 'ttf', ydr: 'rsc7', ydd: 'rsc7', yft: 'rsc7', ytd: 'rsc7', ybn: 'rsc7', ycd: 'rsc7', ynv: 'rsc7', ymap: 'rsc7?', ytyp: 'rsc7?', zip: 'zip', rpf: 'rpf' };
 function imageSize(buf, kind) {
@@ -545,37 +545,37 @@ function checkBinary(file) {
   const out = [];
   const ext = path.extname(file).slice(1).toLowerCase();
   let buf;
-  try { buf = fs.readFileSync(file); } catch (e) { return [issue(file, 0, 0, 'error', `illisible : ${e.message}`)]; }
+  try { buf = fs.readFileSync(file); } catch (e) { return [issue(file, 0, 0, 'error', `unreadable: ${e.message}`)]; }
   const kind = sniff(buf);
   const want = EXT_KIND[ext];
-  if (kind === 'vide') return [issue(file, 0, 0, 'error', 'fichier vide ou tronqué')];
-  if (want === 'rpf') return buf.toString('ascii', 0, 4) === 'RPF7' ? [] : [issue(file, 0, 0, 'error', 'archive RPF invalide (en-tête RPF7 absent)')];
-  if (want === 'rsc7?') { if (kind !== 'rsc7' && !/^\s*</.test(buf.toString('utf8', 0, 64))) out.push(issue(file, 0, 0, 'error', `.${ext} corrompu (ni ressource RSC7 ni XML)`)); return out; }
+  if (kind === 'empty') return [issue(file, 0, 0, 'error', 'empty or truncated file')];
+  if (want === 'rpf') return buf.toString('ascii', 0, 4) === 'RPF7' ? [] : [issue(file, 0, 0, 'error', 'invalid RPF archive (RPF7 header missing)')];
+  if (want === 'rsc7?') { if (kind !== 'rsc7' && !/^\s*</.test(buf.toString('utf8', 0, 64))) out.push(issue(file, 0, 0, 'error', `.${ext} corrupted (neither an RSC7 resource nor XML)`)); return out; }
   if (want && want !== kind) {
-    out.push(issue(file, 0, 0, 'error', kind === 'inconnu' ? `fichier .${ext} corrompu ou d'un autre format` : `le fichier .${ext} est en réalité un ${kind.toUpperCase()} : renomme-le ou convertis-le`));
+    out.push(issue(file, 0, 0, 'error', kind === 'unknown' ? `.${ext} file corrupted or in another format` : `the .${ext} file is actually a ${kind.toUpperCase()}: rename or convert it`));
     return out;
   }
   if (/^(png|jpg|webp|gif|bmp)$/.test(kind)) {
     const size = imageSize(buf, kind);
-    if (!size || !size[0] || !size[1]) return [issue(file, 0, 0, 'error', 'image corrompue (dimensions illisibles)')];
+    if (!size || !size[0] || !size[1]) return [issue(file, 0, 0, 'error', 'corrupted image (unreadable dimensions)')];
     if (kind !== 'webp') {
       try {
         const img = require('electron').nativeImage.createFromBuffer(buf);
-        if (img.isEmpty() && /^(png|jpg|bmp)$/.test(kind)) out.push(issue(file, 0, 0, 'error', 'image corrompue (impossible à décoder)'));
+        if (img.isEmpty() && /^(png|jpg|bmp)$/.test(kind)) out.push(issue(file, 0, 0, 'error', 'corrupted image (can\'t be decoded)'));
       } catch { /* hors Electron */ }
     }
     const [w, h] = size;
     const texture = /[\\/](stream|textures?|ytd)[\\/]/i.test(file) || /_(d|n|s|diff|norm|spec|albedo|normal|rough)\.\w+$/i.test(file);
-    if (texture && (!pow2(w) || !pow2(h))) out.push(issue(file, 0, 0, 'warn', `texture ${w}x${h} : pas en puissance de 2 (512, 1024, 2048…) → flou / mipmaps cassés en jeu`));
-    if (w > 8192 || h > 8192) out.push(issue(file, 0, 0, 'warn', `image énorme (${w}x${h})`));
-    if (buf.length > 6 * 1024 * 1024 && /[\\/](html|web|ui|nui|assets|img|images)[\\/]/i.test(file)) out.push(issue(file, 0, 0, 'warn', `image lourde pour une interface (${(buf.length / 1048576).toFixed(1)} Mo) : compresse-la (WebP / JPG)`));
+    if (texture && (!pow2(w) || !pow2(h))) out.push(issue(file, 0, 0, 'warn', `texture ${w}x${h}: not a power of 2 (512, 1024, 2048…) → blurry / broken mipmaps in game`));
+    if (w > 8192 || h > 8192) out.push(issue(file, 0, 0, 'warn', `huge image (${w}x${h})`));
+    if (buf.length > 6 * 1024 * 1024 && /[\\/](html|web|ui|nui|assets|img|images)[\\/]/i.test(file)) out.push(issue(file, 0, 0, 'warn', `heavy image for an interface (${(buf.length / 1048576).toFixed(1)} MB): compress it (WebP / JPG)`));
   } else if (kind === 'dds') {
     const [w, h] = imageSize(buf, 'dds') || [0, 0];
-    if (!w || !h) out.push(issue(file, 0, 0, 'error', 'DDS corrompu'));
-    else if (!pow2(w) || !pow2(h)) out.push(issue(file, 0, 0, 'warn', `texture DDS ${w}x${h} : pas en puissance de 2`));
-    if (buf.length < 128 + (w * h) / 2 / 2) out.push(issue(file, 0, 0, 'error', 'DDS tronqué (données incomplètes)'));
+    if (!w || !h) out.push(issue(file, 0, 0, 'error', 'corrupted DDS'));
+    else if (!pow2(w) || !pow2(h)) out.push(issue(file, 0, 0, 'warn', `DDS texture ${w}x${h}: not a power of 2`));
+    if (buf.length < 128 + (w * h) / 2 / 2) out.push(issue(file, 0, 0, 'error', 'truncated DDS (incomplete data)'));
   } else if (kind === 'rsc7') {
-    if (buf.length < 16) out.push(issue(file, 0, 0, 'error', 'ressource GTA tronquée'));
+    if (buf.length < 16) out.push(issue(file, 0, 0, 'error', 'truncated GTA resource'));
   }
   return out;
 }
@@ -591,9 +591,9 @@ async function checkText(file, code) {
   const ext = path.extname(file).toLowerCase();
   const base = path.basename(file).toLowerCase();
   const out = [];
-  if (code.includes('\u0000')) out.push(issue(file, 0, 0, 'error', 'caractère nul dans un fichier texte (fichier binaire ou corrompu)'));
+  if (code.includes('\u0000')) out.push(issue(file, 0, 0, 'error', 'null character in a text file (binary or corrupted file)'));
   const mj = code.match(MOJIBAKE);
-  if (mj) { const lc = lineCol(code, mj.index); out.push(issue(file, lc.line, lc.col, 'error', `texte mal encodé (« ${code.slice(mj.index, mj.index + 12).split('\n')[0]} ») : accents cassés, réécris en UTF-8`)); }
+  if (mj) { const lc = lineCol(code, mj.index); out.push(issue(file, lc.line, lc.col, 'error', `badly encoded text (“${code.slice(mj.index, mj.index + 12).split('\n')[0]}”): broken accents, rewrite it in UTF-8`)); }
   if (ext === '.lua') { out.push(...checkLua(file, code)); if (base === 'fxmanifest.lua' || base === '__resource.lua') out.push(...checkManifest(file, code)); }
   else if (/^\.(js|mjs|cjs|jsx|ts|tsx|mts|cts)$/.test(ext)) out.push(...checkJs(file, code, ext));
   else if (ext === '.json') out.push(...checkJson(file, code));
@@ -648,8 +648,8 @@ async function checkPath(p, { maxFiles = 600 } = {}) {
 function format(issues, max = 30) {
   const errs = issues.filter((i) => i.level === 'error');
   const warns = issues.filter((i) => i.level === 'warn');
-  const lines = [...errs, ...warns].slice(0, max).map((i) => `${i.level === 'error' ? 'ERREUR' : 'attention'} ${i.file.replace(/\\/g, '/')}${i.line ? `:${i.line}${i.col ? `:${i.col}` : ''}` : ''} — ${i.msg}`);
-  if (errs.length + warns.length > max) lines.push(`… et ${errs.length + warns.length - max} autre(s)`);
+  const lines = [...errs, ...warns].slice(0, max).map((i) => `${i.level === 'error' ? 'ERROR' : 'attention'} ${i.file.replace(/\\/g, '/')}${i.line ? `:${i.line}${i.col ? `:${i.col}` : ''}` : ''} — ${i.msg}`);
+  if (errs.length + warns.length > max) lines.push(`… and ${errs.length + warns.length - max} more`);
   return lines.join('\n');
 }
 

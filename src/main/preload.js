@@ -12,6 +12,9 @@ const on = (channel, cb) => {
 };
 
 contextBridge.exposeInMainWorld('api', {
+  i18n: {
+    get: () => { try { return ipcRenderer.sendSync('i18n:get'); } catch { return { lang: 'en', dict: {} }; } }
+  },
   settings: {
     get: () => invoke('settings:get'),
     set: (patch) => invoke('settings:set', patch),

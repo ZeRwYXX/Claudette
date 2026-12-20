@@ -25,8 +25,8 @@ function list() {
 function save(snippet) {
   const s = {
     id: snippet.id || `user-${Date.now().toString(36)}`,
-    category: String(snippet.category || 'Perso').slice(0, 40),
-    title: String(snippet.title || 'Sans titre').slice(0, 120),
+    category: String(snippet.category || 'Custom').slice(0, 40),
+    title: String(snippet.title || 'Untitled').slice(0, 120),
     lang: String(snippet.lang || 'plaintext').slice(0, 20),
     code: String(snippet.code || '')
   };

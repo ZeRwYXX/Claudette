@@ -23,7 +23,7 @@ function sizeFromFlags(f) {
 const FMT = { 0x31545844: 'DXT1', 0x35545844: 'DXT5', 21: 'ARGB' };
 
 function open(file) {
-  if (file.readUInt32LE(0) !== 0x37435352) throw new Error('pas une ressource RSC7');
+  if (file.readUInt32LE(0) !== 0x37435352) throw new Error('not an RSC7 resource');
   return { head: file.subarray(0, 16), body: zlib.inflateRawSync(file.subarray(16)), sys: sizeFromFlags(file.readUInt32LE(8)) };
 }
 function close(r) { return Buffer.concat([Buffer.from(r.head), zlib.deflateRawSync(r.body, { level: 9 })]); }
@@ -145,7 +145,7 @@ function kindOf(name) {
   return 'diffuse';
 }
 const FILL = { normal: [128, 128, 255, 255], ao: [255, 255, 255, 255], spec: [0, 0, 0, 255], diffuse: [0, 0, 0, 0] };
-const FILL_LABEL = { normal: 'normale plate (128,128,255)', ao: 'AO blanc', spec: 'spéculaire noir', diffuse: 'transparent' };
+const FILL_LABEL = { normal: 'flat normal (128,128,255)', ao: 'white AO', spec: 'black specular', diffuse: 'transparent' };
 // base d'un groupe (le logo et ses cartes _n / _s / _ao… vont ensemble)
 const baseOf = (name) => String(name).toLowerCase().replace(/(_n|_nm|_nrml|_norm|_normal|_ao|_s|_sp|_spec|_gloss|_glos|_ref|_d|_diff|_a|_alpha|_op|_opacity)\d*$/i, '');
 
@@ -161,10 +161,10 @@ function solidChain(S, [r, g, b, a]) {
 }
 const chainBytes = (s) => { let n = 0; for (let x = s; x >= 1; x >>= 1) n += x * x * 4; return n; };
 
-const PROMPT = 'Texture d\'un véhicule GTA. Est-ce UNIQUEMENT un logo, badge, emblème, sticker ou plaque constructeur d\'une MARQUE RÉELLE '
-  + '(BMW, Mercedes, Audi, Porsche, Ferrari, Brembo, Recaro…) ? Réponds « non » si c\'est un tableau de bord, un compteur, un pictogramme, '
-  + 'une étiquette (airbag…), une plaque d\'immatriculation, une livrée, de la carrosserie, de l\'intérieur, une planche qui MÉLANGE un logo et autre chose, '
-  + 'ou une marque fictive de GTA (Annis, Dinka, Obey, Pfister…). Réponds UNIQUEMENT en JSON : {"logo": true|false, "melange": true|false, "marque": "..."}';
+const PROMPT = 'Texture from a GTA vehicle. Is it ONLY a logo, badge, emblem, sticker or maker\'s plate of a REAL BRAND '
+  + '(BMW, Mercedes, Audi, Porsche, Ferrari, Brembo, Recaro…)? Answer “no” if it\'s a dashboard, a gauge, a pictogram, '
+  + 'a label (airbag…), a number plate, a livery, bodywork, interior, a sheet that MIXES a logo and something else, '
+  + 'or a fictional GTA brand (Annis, Dinka, Obey, Pfister…). Answer ONLY in JSON: {"logo": true|false, "melange": true|false, "marque": "..."}';
 
 /**
  * Retire les logos de marques réelles d'un .ytd (méthode « debadge »).
@@ -174,12 +174,12 @@ const PROMPT = 'Texture d\'un véhicule GTA. Est-ce UNIQUEMENT un logo, badge, e
  */
 async function removeLogos(fileBuf, { file = '', brandOf = () => null, see, onProgress, signal, memo = new Map(), deadline = Infinity }) {
   const report = [];
-  if (fileBuf.readUInt32LE(0) !== 0x37435352) return { data: null, cleared: [], report, skipped: 'pas une ressource RSC7' };
+  if (fileBuf.readUInt32LE(0) !== 0x37435352) return { data: null, cleared: [], report, skipped: 'not an RSC7 resource' };
   // en-tête RSC7 version 5 (format « Enhanced » / gen9) au lieu de 13 : lu de travers (largeurs à 0) → ON NE SAUVEGARDE PAS
   const version = fileBuf.readUInt32LE(4);
   if (version !== 13) {
-    report.push({ file, texture: '*', type: '', action: 'ignoré', detail: `en-tête RSC7 version ${version} (format Enhanced/gen9 ou inconnu) : non modifié` });
-    return { data: null, cleared: [], report, skipped: `RSC7 v${version} (gen9) non géré` };
+    report.push({ file, texture: '*', type: '', action: 'skipped', detail: `RSC7 header version ${version} (Enhanced/gen9 or unknown format): not changed` });
+    return { data: null, cleared: [], report, skipped: `RSC7 v${version} (gen9) not supported` };
   }
   const r = open(fileBuf);
   const tex = allTextures(r);
@@ -191,8 +191,8 @@ async function removeLogos(fileBuf, { file = '', brandOf = () => null, see, onPr
     const n = t.name;
     const real = brandOf(n);
     if (!(LOGO_WORD.test(n) || real)) continue;
-    if (NEVER.test(n)) { report.push({ file, texture: n, type: kindOf(n), action: 'gardé', detail: 'exclu (tableau de bord, écran, plaque, livrée…)' }); continue; }
-    if (GTA_BRANDS.test(n) && !real) { report.push({ file, texture: n, type: kindOf(n), action: 'gardé', detail: 'marque fictive GTA' }); continue; }
+    if (NEVER.test(n)) { report.push({ file, texture: n, type: kindOf(n), action: 'kept', detail: 'excluded (dashboard, screen, plate, livery…)' }); continue; }
+    if (GTA_BRANDS.test(n) && !real) { report.push({ file, texture: n, type: kindOf(n), action: 'kept', detail: 'fictional GTA brand' }); continue; }
     const k = baseOf(n);
     if (!groups.has(k)) groups.set(k, { members: [], real: false, logoWord: false });
     const g = groups.get(k);
@@ -221,31 +221,31 @@ async function removeLogos(fileBuf, { file = '', brandOf = () => null, see, onPr
         const key = `${main.name}|${main.w}x${main.h}`;
         verdict = memo.get(key) || null;
         if (!verdict) {
-          onProgress?.(`Vérification des logos : ${main.name} (${i}/${groups.size})`);
+          onProgress?.(`Checking logos: ${main.name} (${i}/${groups.size})`);
           try {
             const rgba = decode(r.body, readable.get(main.data));
             const txt = await see(previewPng(rgba, main.w, main.h, path.join(tmp, `${main.name}.png`)), PROMPT);
             verdict = JSON.parse(String(txt).replace(/^[^{]*/, '').replace(/[^}]*$/, ''));
             memo.set(key, verdict);
-          } catch (e) { if (e.name === 'AbortError') throw e; log.warn(`${main.name} : vision illisible (${e.message})`); verdict = null; }
+          } catch (e) { if (e.name === 'AbortError') throw e; log.warn(`${main.name}: unreadable vision (${e.message})`); verdict = null; }
         }
       }
       let ok; let why;
       if (verdict && typeof verdict.logo === 'boolean') {
         ok = verdict.logo === true && verdict.melange !== true;
-        why = ok ? `logo ${verdict.marque || ''} (vérifié à l'image)`.replace(/\s+/g, ' ') : verdict.melange ? 'planche mélangée : gardée' : 'pas un logo de marque réelle (vérifié à l\'image)';
+        why = ok ? `logo ${verdict.marque || ''} (checked on the image)`.replace(/\s+/g, ' ') : verdict.melange ? 'mixed sheet: kept' : 'not a real brand\'s logo (checked on the image)';
       } else {
         // sans vérification à l'image : seulement un nom sans ambiguïté ET une petite texture (un badge fait rarement
         // plus de 512 px ; au-delà, c'est souvent une planche qui mélange logo et autre chose → on ne touche pas)
         const big = g.members.some((t) => Math.max(t.w, t.h) > 512);
         ok = strong && !big;
-        why = ok ? 'nom sans ambiguïté (logo + marque réelle), image non vérifiable'
-          : strong && big ? 'grande texture (> 512 px) non vérifiable à l\'image : possible planche mélangée, gardée'
-            : 'non vérifiable à l\'image et nom ambigu : gardé';
+        why = ok ? 'unambiguous name (logo + real brand), image can\'t be checked'
+          : strong && big ? 'large texture (> 512 px) can\'t be checked on the image: possibly a mixed sheet, kept'
+            : 'can\'t be checked on the image and ambiguous name: kept';
       }
       for (const t of g.members) {
         if (ok) chosen.push({ t, why });
-        else report.push({ file, texture: t.name, type: kindOf(t.name), action: 'gardé', detail: why });
+        else report.push({ file, texture: t.name, type: kindOf(t.name), action: 'kept', detail: why });
       }
     }
   } finally { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* */ } }
@@ -258,7 +258,7 @@ async function removeLogos(fileBuf, { file = '', brandOf = () => null, see, onPr
     const kind = kindOf(t.name);
     let S = 32;
     while (S > 4 && chainBytes(S) > t.size) S >>= 1;
-    if (chainBytes(S) > t.size) { report.push({ file, texture: t.name, type: kind, action: 'gardé', detail: 'emplacement trop petit pour la texture de remplacement' }); continue; }
+    if (chainBytes(S) > t.size) { report.push({ file, texture: t.name, type: kind, action: 'kept', detail: 'slot too small for the replacement texture' }); continue; }
     if (!done.has(t.data)) { solidChain(S, FILL[kind]).copy(r.body, r.sys + t.data); done.add(t.data); }
     const b = r.body;
     b.writeUInt16LE(S, t.at + 0x50);
@@ -267,14 +267,14 @@ async function removeLogos(fileBuf, { file = '', brandOf = () => null, see, onPr
     b.writeUInt32LE(21, t.at + 0x58); // D3DFMT_A8R8G8B8
     b[t.at + 0x5d] = Math.log2(S) + 1;
     cleared.push(`${t.name} → ${FILL_LABEL[kind]}`);
-    report.push({ file, texture: t.name, type: kind, action: 'remplacé', detail: `${t.w}×${t.h} → ${S}×${S} A8R8G8B8, ${FILL_LABEL[kind]} — ${why}` });
+    report.push({ file, texture: t.name, type: kind, action: 'replaced', detail: `${t.w}×${t.h} → ${S}×${S} A8R8G8B8, ${FILL_LABEL[kind]} — ${why}` });
   }
   if (!cleared.length) return { data: null, cleared, report };
   const out = close(r);
   // relecture : même nombre de textures, sinon on ne livre pas le fichier
   const check = allTextures(open(out)).length;
   if (check !== tex.length) {
-    report.push({ file, texture: '*', type: '', action: 'annulé', detail: `relecture : ${check} textures au lieu de ${tex.length}` });
+    report.push({ file, texture: '*', type: '', action: 'cancelled', detail: `re-read: ${check} textures instead of ${tex.length}` });
     return { data: null, cleared: [], report };
   }
   return { data: out, cleared, report };
@@ -317,7 +317,7 @@ function allTextures(r) {
     if (!/^[\w .+-]{1,}$/.test(name)) continue;
     const fmtCode = body.readUInt32LE(t + 0x58);
     const f = FORMATS[fmtCode];
-    if (!f) throw new Error(`texture ${name} : format inconnu (0x${fmtCode.toString(16)}), allègement impossible sans risque`);
+    if (!f) throw new Error(`texture ${name}: unknown format (0x${fmtCode.toString(16)}), can't be lightened safely`);
     let size = 0;
     for (let l = 0; l < levels; l++) size += levelSize(f, Math.max(1, w >> l), Math.max(1, h >> l));
     out.push({ at: t, name, w, h, levels, f, data: dp - 0x60000000, size });
@@ -438,11 +438,11 @@ function shrinkYtd(fileBuf, { maxPhys = 32 * 1024 * 1024, minSize = 256 } = {}) 
   const before = r.body.length - r.sys;
   if (before <= maxPhys) return null;
   const tex = allTextures(r);
-  if (!tex.length) throw new Error('aucune texture trouvée');
+  if (!tex.length) throw new Error('no texture found');
   const blocks = new Map();
   for (const t of tex) if (!blocks.has(t.data)) blocks.set(t.data, t);
   const used = [...blocks.values()].reduce((s, t) => s + t.size, 0);
-  if (used < before * 0.5) throw new Error(`structure inattendue (textures = ${Math.round(used / 1048576)} Mo sur ${Math.round(before / 1048576)} Mo)`);
+  if (used < before * 0.5) throw new Error(`unexpected structure (textures = ${Math.round(used / 1048576)} MB out of ${Math.round(before / 1048576)} MB)`);
   // pixels décodés (une fois) des textures à ré-encoder
   const rgbaCache = new Map();
   const rgbaOf = (t) => {
@@ -503,7 +503,7 @@ function shrinkYtd(fileBuf, { maxPhys = 32 * 1024 * 1024, minSize = 256 } = {}) 
   let p = plan(limit);
   let L = layout(p);
   while (L.total > maxPhys && limit > minSize) { limit >>= 1; p = plan(limit); L = layout(p); }
-  if (L.pages > 127) throw new Error('trop de données même après réduction');
+  if (L.pages > 127) throw new Error('too much data even after reduction');
   const phys = Buffer.alloc(L.total);
   const result = new Map();
   for (const x of p) {

@@ -17,7 +17,7 @@ const opts = { windowsHide: true, encoding: 'utf8' };
 
 function letter() {
   const L = String(settings.get().drive.letter || 'P').trim().toUpperCase().replace(/[:\\]/g, '');
-  if (!/^[D-Z]$/.test(L)) throw new Error(`Lettre de lecteur invalide : ${L} (D à Z uniquement)`);
+  if (!/^[D-Z]$/.test(L)) throw new Error(`Invalid drive letter: ${L} (D to Z only)`);
   return L;
 }
 
@@ -66,20 +66,20 @@ async function mount() {
   const L = letter();
   const st = await status();
   if (st.mounted) {
-    log.info(`${L}: déjà présent (${st.type}${st.target ? ' → ' + st.target : ''}).`);
+    log.info(`${L}: already there (${st.type}${st.target ? ' → ' + st.target : ''}).`);
     return st;
   }
   const src = String(d.source || '').trim();
-  if (!src) throw new Error('Aucune source configurée pour le lecteur (Paramètres → Lecteur).');
+  if (!src) throw new Error('No source set for the drive (Settings → Drive).');
 
   if (d.mode === 'netuse') {
-    if (!/^\\\\[^\\]+\\[^\\]+/.test(src)) throw new Error(`Chemin UNC invalide : ${src} (attendu \\\\serveur\\partage)`);
+    if (!/^\\\\[^\\]+\\[^\\]+/.test(src)) throw new Error(`Invalid UNC path: ${src} (expected \\\\server\\share)`);
     await ex('net', ['use', `${L}:`, src, '/persistent:no'], opts);
   } else {
-    if (!fs.existsSync(src) || !fs.statSync(src).isDirectory()) throw new Error(`Dossier source introuvable : ${src}`);
+    if (!fs.existsSync(src) || !fs.statSync(src).isDirectory()) throw new Error(`Source folder not found: ${src}`);
     await ex('subst', [`${L}:`, src], opts);
   }
-  log.info(`${L}: monté → ${src} (${d.mode}).`);
+  log.info(`${L}: mounted → ${src} (${d.mode}).`);
   return status();
 }
 
@@ -88,9 +88,9 @@ async function unmount() {
   const L = st.letter;
   if (st.type === 'subst') await ex('subst', [`${L}:`, '/D'], opts);
   else if (st.type === 'netuse') await ex('net', ['use', `${L}:`, '/delete', '/y'], opts);
-  else if (st.type === 'foreign') throw new Error(`${L}: n'a pas été monté par subst/net use (disque physique ou mappage externe) — démontage refusé.`);
+  else if (st.type === 'foreign') throw new Error(`${L}: wasn't mounted by subst/net use (physical disk or external mapping) — unmount refused.`);
   else return st;
-  log.info(`${L}: démonté.`);
+  log.info(`${L}: unmounted.`);
   return status();
 }
 

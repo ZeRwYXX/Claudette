@@ -68,8 +68,8 @@ function replay(m, port) {
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('base64') }));
     });
-    req.on('timeout', () => req.destroy(new Error('délai dépassé')));
-    req.on('error', (e) => resolve({ status: 502, headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify({ error: `accès web local : ${e.message}` })).toString('base64') }));
+    req.on('timeout', () => req.destroy(new Error('timed out')));
+    req.on('error', (e) => resolve({ status: 502, headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify({ error: `local web access: ${e.message}` })).toString('base64') }));
     if (body) req.write(body);
     req.end();
   });
@@ -79,7 +79,7 @@ function connect() {
   clearTimeout(timer);
   timer = null;
   const c = cfg();
-  if (!c.enabled || !c.url) { state = { status: 'off', error: c.enabled && !c.url ? 'adresse du relais manquante' : '', since: Date.now() }; return; }
+  if (!c.enabled || !c.url) { state = { status: 'off', error: c.enabled && !c.url ? 'relay address missing' : '', since: Date.now() }; return; }
   const { deviceId, deviceKey, deviceToken } = ident();
   const wsUrl = baseUrl(c.url).replace(/^http/i, 'ws') + '/agent';
   state = { status: 'connecting', error: '', since: Date.now() };
@@ -93,7 +93,7 @@ function connect() {
   sock.on('open', () => {
     backoff = 3000;
     state = { status: 'online', error: '', since: Date.now() };
-    log.info(`Connecté au relais ${baseUrl(c.url)}`);
+    log.info(`Connected to the relay ${baseUrl(c.url)}`);
   });
   sock.on('message', async (data) => {
     let m;
@@ -103,17 +103,17 @@ function connect() {
     try { sock.send(JSON.stringify({ t: 'res', rid: m.rid, ...r })); } catch { /* connexion perdue */ }
   });
   sock.on('unexpected-response', (_req, res) => {
-    state = { status: 'error', error: res.statusCode === 401 ? 'connexion refusée par le relais (relais privé ?)' : res.statusCode === 409 ? 'identifiant déjà utilisé par un autre PC' : res.statusCode === 429 ? 'relais complet ou trop de connexions' : `réponse ${res.statusCode} du relais`, since: Date.now() };
+    state = { status: 'error', error: res.statusCode === 401 ? 'connection refused by the relay (private relay?)' : res.statusCode === 409 ? 'ID already used by another PC' : res.statusCode === 429 ? 'relay full or too many connections' : `answer ${res.statusCode} from the relay`, since: Date.now() };
   });
   sock.on('error', (e) => {
-    log.warn(`Relais : ${e.code || e.message}`);
-    if (state.status !== 'error') state = { status: 'error', error: e.code === 'ENOTFOUND' ? 'domaine introuvable' : e.code === 'ECONNREFUSED' ? 'relais injoignable (serveur arrêté ou mauvais port)' : /certificate|self.signed|CERT/i.test(e.message) ? 'certificat HTTPS invalide (le relais a-t-il obtenu son certificat ?)' : e.message, since: Date.now() };
+    log.warn(`Relay: ${e.code || e.message}`);
+    if (state.status !== 'error') state = { status: 'error', error: e.code === 'ENOTFOUND' ? 'domain not found' : e.code === 'ECONNREFUSED' ? 'relay unreachable (server stopped or wrong port)' : /certificate|self.signed|CERT/i.test(e.message) ? 'invalid HTTPS certificate (did the relay get its certificate?)' : e.message, since: Date.now() };
   });
   sock.on('close', () => {
     if (ws !== sock) return;
     ws = null;
     timer = null;
-    if (state.status === 'online') { state = { status: 'error', error: 'connexion perdue, reconnexion…', since: Date.now() }; log.warn('Relais : connexion perdue'); }
+    if (state.status === 'online') { state = { status: 'error', error: 'connection lost, reconnecting…', since: Date.now() }; log.warn('Relay: connection lost'); }
     if (cfg().enabled) {
       timer = setTimeout(() => { timer = null; connect(); }, backoff);
       backoff = Math.min(backoff * 2, 60_000);
@@ -153,7 +153,7 @@ function init() {
   settings.onChange(() => apply());
   // garde-fou : relais éteint au démarrage, coupure Internet, PC sorti de veille… on se reconnecte tout seul
   setInterval(() => {
-    if (cfg().enabled && !ws && !timer) { log.info('Relais : nouvelle tentative de connexion'); connect(); }
+    if (cfg().enabled && !ws && !timer) { log.info('Relay: retrying the connection'); connect(); }
   }, 30_000);
 }
 

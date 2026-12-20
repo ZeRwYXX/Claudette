@@ -30,7 +30,7 @@ function isEnabled() {
 }
 
 function ensureEnabled() {
-  if (!isEnabled()) throw new Error('Contrôle de Chrome désactivé (interrupteur « Chrome » dans la barre du haut).');
+  if (!isEnabled()) throw new Error('Chrome control turned off (“Chrome” switch in the top bar).');
 }
 
 function embeddedDir() {
@@ -48,7 +48,7 @@ function detect() {
   const list = [
     ['Google Chrome', path.join(pf, 'Google\\Chrome\\Application\\chrome.exe')],
     ['Google Chrome (x86)', path.join(pf86, 'Google\\Chrome\\Application\\chrome.exe')],
-    ['Google Chrome (utilisateur)', path.join(local, 'Google\\Chrome\\Application\\chrome.exe')],
+    ['Google Chrome (user)', path.join(local, 'Google\\Chrome\\Application\\chrome.exe')],
     ['Microsoft Edge', path.join(pf86, 'Microsoft\\Edge\\Application\\msedge.exe')],
     ['Microsoft Edge', path.join(pf, 'Microsoft\\Edge\\Application\\msedge.exe')],
     ['Brave', path.join(pf, 'BraveSoftware\\Brave-Browser\\Application\\brave.exe')]
@@ -67,15 +67,15 @@ async function executablePath() {
   const c = cfg();
   if (c.source === 'embedded') {
     const p = await embeddedPath();
-    if (!p) throw new Error('Chromium embarqué non téléchargé (Paramètres → Chrome → Télécharger).');
+    if (!p) throw new Error('Bundled Chromium not downloaded (Settings → Chrome → Download).');
     return p;
   }
   if (c.executablePath) {
-    if (!exists(c.executablePath)) throw new Error(`Navigateur introuvable : ${c.executablePath}`);
+    if (!exists(c.executablePath)) throw new Error(`Browser not found: ${c.executablePath}`);
     return c.executablePath;
   }
   const found = detect()[0];
-  if (!found) throw new Error('Aucun Chrome/Edge détecté — indique le chemin de chrome.exe ou télécharge le Chromium embarqué.');
+  if (!found) throw new Error('No Chrome/Edge found — give the path to chrome.exe or download the bundled Chromium.');
   return found.path;
 }
 
@@ -84,7 +84,7 @@ async function installEmbedded(onProgress) {
   const b = require('@puppeteer/browsers');
   const platform = b.detectBrowserPlatform();
   const buildId = await b.resolveBuildId(b.Browser.CHROME, platform, 'stable');
-  log.info(`Téléchargement de Chrome for Testing ${buildId}…`);
+  log.info(`Downloading Chrome for Testing ${buildId}…`);
   let lastPct = -1;
   const r = await b.install({
     browser: b.Browser.CHROME,
@@ -95,7 +95,7 @@ async function installEmbedded(onProgress) {
       if (pct !== lastPct) { lastPct = pct; onProgress?.({ pct }); if (pct % 20 === 0) log.info(`   ${pct}%`); }
     }
   });
-  log.info(`Chromium embarqué prêt : ${r.executablePath}`);
+  log.info(`Bundled Chromium ready: ${r.executablePath}`);
   return { ok: true, path: r.executablePath, buildId };
 }
 
@@ -111,7 +111,7 @@ async function getBrowser() {
     puppeteer ||= require('puppeteer-core');
     const exe = await executablePath();
     const userDataDir = c.profileDir || path.join(app.getPath('userData'), 'chrome-profile');
-    log.info(`Lancement de ${path.basename(exe)} (${c.headless ? 'headless' : 'visible'}) — profil ${userDataDir}`);
+    log.info(`Starting ${path.basename(exe)} (${c.headless ? 'headless' : 'visible'}) — profile ${userDataDir}`);
     browser = await puppeteer.launch({
       executablePath: exe,
       headless: !!c.headless,
@@ -120,7 +120,7 @@ async function getBrowser() {
       args: ['--no-first-run', '--no-default-browser-check', '--disable-features=Translate,MediaRouter', '--lang=fr-FR']
     });
     launchedWith = sig;
-    browser.on('disconnected', () => { log.info('Navigateur fermé.'); browser = null; page = null; });
+    browser.on('disconnected', () => { log.info('Browser closed.'); browser = null; page = null; });
     return browser;
   })().finally(() => { launching = null; });
   return launching;
@@ -138,7 +138,7 @@ async function getPage() {
     await cdp.send('Browser.setDownloadBehavior', { behavior: 'deny' }).catch(() => {});
   }
   page.on('framenavigated', (f) => { if (f === page.mainFrame()) log.info(`${f.url()}`); });
-  page.on('popup', (p) => log.info(`Popup ouverte : ${p.url()}`));
+  page.on('popup', (p) => log.info(`Popup opened: ${p.url()}`));
   return page;
 }
 
@@ -162,19 +162,19 @@ async function extract(p, maxChars) {
 async function open(url, { maxChars = 12000 } = {}) {
   const u = assertUrl(url);
   const p = await getPage();
-  log.info(`Ouverture ${u.href}`);
+  log.info(`Opening ${u.href}`);
   const t0 = Date.now();
   await p.goto(u.href, { waitUntil: 'domcontentloaded' });
   await p.waitForNetworkIdle({ idleTime: 500, timeout: 6000 }).catch(() => {});
   const data = await extract(p, maxChars);
-  log.info(`   « ${data.title} » — ${data.text.length} caractères, ${data.links.length} liens (${Date.now() - t0} ms)`);
+  log.info(`   “${data.title}” — ${data.text.length} characters, ${data.links.length} links (${Date.now() - t0} ms)`);
   return data;
 }
 
 async function screenshot() {
   const p = await getPage();
   const b64 = await p.screenshot({ encoding: 'base64', type: 'jpeg', quality: 70 });
-  log.info(`Capture de ${p.url()}`);
+  log.info(`Capturing ${p.url()}`);
   return { url: p.url(), dataUrl: `data:image/jpeg;base64,${b64}` };
 }
 
@@ -192,11 +192,11 @@ async function searchDuck(query, region) {
  *          wait{ms} · expectText{text} · expectTitle{text} · extract{} · screenshot{}
  */
 async function runSteps(steps) {
-  if (!Array.isArray(steps) || !steps.length) throw new Error('Scénario vide (tableau JSON d\'étapes attendu).');
-  if (steps.length > 50) throw new Error('50 étapes maximum.');
+  if (!Array.isArray(steps) || !steps.length) throw new Error('Empty scenario (JSON array of steps expected).');
+  if (steps.length > 50) throw new Error('50 steps max.');
   const p = await getPage();
   const results = [];
-  log.info(`Scénario web : ${steps.length} étape(s)`);
+  log.info(`Web scenario: ${steps.length} step(s)`);
   for (const [i, s] of steps.entries()) {
     const label = `${i + 1}. ${s.action}`;
     try {
@@ -211,14 +211,14 @@ async function runSteps(steps) {
           else if (s.text) {
             const el = await p.waitForSelector(`::-p-text(${s.text})`, { timeout: 8000 });
             await el.click();
-          } else throw new Error('selector ou text requis');
+          } else throw new Error('selector or text required');
           info = s.selector || s.text;
-          log.info(`   clic : ${info}`);
+          log.info(`   click: ${info}`);
           break;
         case 'type':
           await p.type(s.selector, String(s.text ?? ''), { delay: 15 });
           info = `${s.selector} ← ${String(s.text).slice(0, 40)}`;
-          log.info(`   ⌨ saisie : ${s.selector}`);
+          log.info(`   ⌨ input: ${s.selector}`);
           break;
         case 'press':
           await p.keyboard.press(s.key || 'Enter');
@@ -234,13 +234,13 @@ async function runSteps(steps) {
           break;
         case 'expectText': {
           const body = await p.evaluate(() => document.body.innerText);
-          if (!body.includes(s.text)) throw new Error(`texte absent : « ${s.text} »`);
-          info = `« ${s.text} » trouvé`;
+          if (!body.includes(s.text)) throw new Error(`text missing: “${s.text}”`);
+          info = `“${s.text}” found`;
           break;
         }
         case 'expectTitle': {
           const t = await p.title();
-          if (!t.includes(s.text)) throw new Error(`titre « ${t} » ne contient pas « ${s.text} »`);
+          if (!t.includes(s.text)) throw new Error(`title “${t}” doesn't contain “${s.text}”`);
           info = t;
           break;
         }
@@ -255,7 +255,7 @@ async function runSteps(steps) {
           continue;
         }
         default:
-          throw new Error(`action inconnue « ${s.action} »`);
+          throw new Error(`unknown action “${s.action}”`);
       }
       results.push({ step: label, ok: true, info });
     } catch (e) {
@@ -265,7 +265,7 @@ async function runSteps(steps) {
     }
   }
   const ok = results.every((r) => r.ok) && results.length === steps.length;
-  log[ok ? 'info' : 'warn'](`Scénario ${ok ? 'réussi ' : 'en échec '} (${results.filter((r) => r.ok).length}/${steps.length})`);
+  log[ok ? 'info' : 'warn'](`Scenario ${ok ? 'succeeded ' : 'failed '} (${results.filter((r) => r.ok).length}/${steps.length})`);
   return { ok, results };
 }
 

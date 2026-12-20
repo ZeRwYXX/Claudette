@@ -28,7 +28,7 @@ App.terminal = (() => {
   async function runCommand(command, { source = 'user' } = {}) {
     command = String(command || '').trim();
     if (!command) return null;
-    if (current) { toast('Une commande est déjà en cours (pour l\'interrompre).', 'warn'); return null; }
+    if (current) { toast('A command is already running (to interrupt it).', 'warn'); return null; }
     App.bottom.show('terminal');
 
     const id = uid();
@@ -43,17 +43,17 @@ App.terminal = (() => {
       let r = await window.api.ps.run({ id, command, cwd });
       if (r.status === 'needs-confirm') {
         const ok = await App.modal.guardDialog(command, r);
-        if (!ok) { print('Annulé par l\'utilisateur.', 'sys'); return { status: 'canceled' }; }
+        if (!ok) { print('Cancelled by the user.', 'sys'); return { status: 'canceled' }; }
         r = await window.api.ps.run({ id, command, cwd, confirmed: true });
       }
       if (r.status === 'blocked') {
-        print(`BLOQUÉ par le garde-fou : ${r.reasons.join(' · ')}`, 'blocked');
+        print(`BLOCKED by the safeguard: ${r.reasons.join(' · ')}`, 'blocked');
         await App.modal.guardDialog(command, r);
         return r;
       }
       if (r.status === 'done') {
         cwd = r.cwd || cwd;
-        if (r.code) print(`(code de sortie ${r.code})`, 'sys');
+        if (r.code) print(`(exit code ${r.code})`, 'sys');
         last = { command, output: current.output, code: r.code };
       }
       return r;
@@ -82,11 +82,11 @@ App.terminal = (() => {
   }
 
   function sendToChat() {
-    if (!last) return toast('Aucune sortie de commande à envoyer.', 'warn');
+    if (!last) return toast('No command output to send.', 'warn');
     App.chat.addAttachment({
-      name: `Sortie : ${last.command.slice(0, 40)}`,
+      name: `Output: ${last.command.slice(0, 40)}`,
       icon: 'terminal',
-      content: `### Commande PowerShell exécutée (code ${last.code})\n\`\`\`powershell\n${last.command}\n\`\`\`\n### Sortie\n\`\`\`\n${last.output.slice(-15000) || '(aucune sortie)'}\n\`\`\``
+      content: `### PowerShell command run (code ${last.code})\n\`\`\`powershell\n${last.command}\n\`\`\`\n### Output\n\`\`\`\n${last.output.slice(-15000) || '(no output)'}\n\`\`\``
     });
     App.ui.showTab('chat');
     $('#input').focus();
@@ -95,7 +95,7 @@ App.terminal = (() => {
   function init(settings) {
     cwd = settings.terminal.startDir || '';
     setPrompt();
-    print('Terminal PowerShell — chaque commande passe par le garde-fou (System32, HKLM, disques… sont bloqués).', 'sys');
+    print('PowerShell terminal — every command goes through the safeguard (System32, HKLM, disks… are blocked).', 'sys');
     window.api.ps.onData(onData);
 
     const input = $('#termInput');
@@ -129,7 +129,7 @@ App.terminal = (() => {
   function kill() {
     if (!current) return;
     window.api.ps.kill(current.id);
-    print('^C, interruption demandée', 'sys');
+    print('^C, interrupt requested', 'sys');
   }
 
   return { init, runCommand, prefill, sendToChat };

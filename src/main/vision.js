@@ -13,13 +13,13 @@ const settings = require('./settings');
 const log = require('./logger').scope('vision');
 
 const PROMPT = [
-  'Tu analyses une image envoyée par un développeur de serveur FiveM (GTA V roleplay).',
-  'Décris-la précisément en français, de façon factuelle :',
-  '1. Type d\'image (capture du jeu, éditeur, console, code, site web, photo…).',
-  '2. TOUT le texte lisible (titres, noms de modèles, valeurs, coordonnées, messages d\'erreur) recopié exactement.',
-  '3. Les éléments d\'interface et leur état (boutons actifs, interrupteurs, sélection).',
-  '4. Ce qui est visible ou anormal dans la scène (objet manquant, invisible, mal placé, erreur affichée…).',
-  'Ne devine pas ce qui n\'est pas visible. Sois exhaustif sur le texte.'
+  'You analyse an image sent by a developer (often a FiveM / GTA V roleplay server developer).',
+  'Describe it precisely in __LANG__, factually:',
+  '1. Type of image (game screenshot, editor, console, code, website, photo…).',
+  '2. ALL the readable text (titles, model names, values, coordinates, error messages) copied exactly.',
+  '3. The interface elements and their state (active buttons, switches, selection).',
+  '4. What\'s visible or abnormal in the scene (missing, invisible or misplaced object, error shown…).',
+  'Don\'t guess what isn\'t visible. Be exhaustive about the text.'
 ].join('\n');
 
 function model() {
@@ -53,9 +53,9 @@ async function freeVram(http, keep) {
     for (const m of ps.models || []) {
       if (m.name === keep || m.model === keep) continue;
       await http('/api/generate', { method: 'POST', body: JSON.stringify({ model: m.name, keep_alive: 0 }) }, 30_000);
-      log.info(`Mémoire vidéo libérée : ${m.name} déchargé le temps de l'analyse d'image`);
+      log.info(`Video memory freed: ${m.name} unloaded during the image analysis`);
     }
-  } catch (e) { log.warn(`Libération mémoire vidéo : ${e.message}`); }
+  } catch (e) { log.warn(`Freeing video memory: ${e.message}`); }
 }
 
 /**
@@ -94,14 +94,14 @@ async function describe(file, question, { http, signal } = {}) {
       options: { temperature: 0.1, num_ctx: main && main.ctx ? main.ctx : 8192, num_predict: 900 },
       messages: [{
         role: 'user',
-        content: `${PROMPT}\n\nContexte : l'utilisateur demande « ${String(question || '').slice(0, 600)} ».`,
+        content: `${PROMPT}\n\nContext: the user is asking “${String(question || '').slice(0, 600)}”.`,
         images: [encode(file)]
       }]
     })
   }, 5 * 60_000);
   const j = await res.json();
   const text = (j.message?.content || '').trim();
-  log.info(`Image analysée (${path.basename(file)}) par ${use} en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  log.info(`Image analysed (${path.basename(file)}) by ${use} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   return text;
 }
 

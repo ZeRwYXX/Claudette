@@ -20,7 +20,7 @@ moe.setHooks({
     const ps = await (await rawHttp('/api/ps', {}, 3000)).json().catch(() => ({ models: [] }));
     for (const m of ps.models || []) {
       await rawHttp('/api/generate', { method: 'POST', body: JSON.stringify({ model: m.name, keep_alive: 0 }) }, 30_000).catch(() => {});
-      log.info(`${m.name} déchargé pour laisser la place au modèle MoE`);
+      log.info(`${m.name} unloaded to make room for the MoE model`);
     }
   }
 });
@@ -28,12 +28,12 @@ moe.setHooks({
 const active = new Map(); // id requête -> AbortController
 
 const DRAFT_PROMPT = [
-  'Tu es un pré-analyseur rapide. Tu ne réponds PAS à la demande.',
-  'Produis en 10 lignes maximum, en français :',
-  '- l\'objectif réel de la demande',
-  '- les fichiers / ressources / frameworks concernés',
-  '- les contraintes et pièges probables (sécurité, sync client/serveur, SQL, perf)',
-  '- un plan d\'action en étapes numérotées.'
+  'You are a quick pre-analyser. You do NOT answer the request.',
+  'Produce, in 10 lines at most, in __LANG__:',
+  '- the real goal of the request',
+  '- the files / resources / frameworks involved',
+  '- the likely constraints and pitfalls (security, client/server sync, SQL, performance)',
+  '- an action plan in numbered steps.'
 ].join('\n');
 
 function base() {
@@ -49,6 +49,8 @@ function base() {
 }
 
 async function http(pathname, opts = {}, timeoutMs = 4000) {
+  // langue de l'interface → langue des réponses (« Answer in __LANG__ » dans les consignes)
+  if (opts.body && typeof opts.body === 'string' && opts.body.includes('__LANG__')) opts = { ...opts, body: opts.body.split('__LANG__').join(require('./i18n').languageName()) };
   // gros modèles MoE (moe:…) : servis par llama.cpp, même API vue d'ici
   if (moe.wants(pathname, opts)) return moe.handle(pathname, opts);
   if (pathname === '/api/ps') {
@@ -171,7 +173,7 @@ async function status() {
 }
 
 async function pull(name, onProgress) {
-  log.info(`Téléchargement du modèle ${name}…`);
+  log.info(`Downloading the model ${name}…`);
   const res = await http('/api/pull', { method: 'POST', body: JSON.stringify({ model: name, stream: true }) }, 6 * 3600 * 1000);
   let lastLogged = '';
   for await (const j of ndjson(res.body)) {
@@ -179,7 +181,7 @@ async function pull(name, onProgress) {
     onProgress({ name, status: j.status, total: j.total || 0, completed: j.completed || 0 });
     if (j.status !== lastLogged && !j.total) { log.info(`[pull ${name}] ${j.status}`); lastLogged = j.status; }
   }
-  log.info(`Modèle ${name} prêt.`);
+  log.info(`Model ${name} ready.`);
   return { ok: true };
 }
 
@@ -230,11 +232,11 @@ async function warm(model) {
     const cur = (ps.models || []).find((m) => m.name === model);
     const want = baseCtx(await contextWindow(model));
     if (cur && (!cur.context_length || cur.context_length === want)) return;
-    log.info(`Préchargement de ${model} (contexte ${want})…`);
+    log.info(`Preloading ${model} (context ${want})…`);
     const t0 = Date.now();
     await http('/api/generate', { method: 'POST', body: JSON.stringify({ model, keep_alive: KEEP, options: { num_ctx: want } }) }, 180_000);
-    log.info(`${model} prêt en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  } catch (e) { log.warn(`Préchargement ${model} : ${e.message}`); } finally { warming.delete(model); }
+    log.info(`${model} ready in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  } catch (e) { log.warn(`Preloading ${model}: ${e.message}`); } finally { warming.delete(model); }
 }
 
 // ---------------------------------------------------------------------------
@@ -276,10 +278,10 @@ async function autoModel(req, assistant, forced) {
   const needsVision = Array.isArray(req.images) && req.images.length;
   // les mots de l'utilisateur seulement : sans fichiers joints (### …) ni note de l'application sur les actions passées
   const last = String([...(req.messages || [])].reverse().find((m) => m.role === 'user')?.content || '')
-    .split('\n\n### ')[0].split('\n\n(Note de l\'application')[0];
+    .split('\n\n### ')[0].split('\n\n(Note from the app')[0];
   const light = !needsVision && last.length < 400 && !/```|\b(cr[ée]e|code|script|site|ressource|corrige|d[ée]veloppe|installe)\w*/i.test(last);
   let pick = best;
-  let reason = 'le plus puissant installé';
+  let reason = 'the most powerful installed';
   // Gros MoE (GLM Air, GPT-OSS 120B) : 35 s à 4 min par réponse sur un PC 12 Go de carte. Mesuré sur de vraies
   // demandes, qwen3.6 35B-A3B répond 5 à 10 fois plus vite pour une qualité proche : le MoE est gardé pour le
   // travail lourd (niveau Architecte / Débogage, audit, refonte, très longue demande).
@@ -288,23 +290,23 @@ async function autoModel(req, assistant, forced) {
   const fastest = ranked.find((m) => !moe.isMoe(m.name) && !/vl|vision|llava|moondream/i.test(m.name));
   if (moe.isMoe(best) && !heavy && !needsVision && fastest && fastest.score >= 80) {
     pick = fastest.name;
-    reason = 'rapide et solide (le gros modèle est gardé pour les demandes lourdes)';
-  } else if (moe.isMoe(best) && heavy) reason = 'demande lourde : le plus puissant installé';
+    reason = 'fast and solid (the big model is kept for heavy requests)';
+  } else if (moe.isMoe(best) && heavy) reason = 'heavy request: the most powerful installed';
   if (needsVision) {
-    for (const m of ranked) if ((await capsOf(m.name)).includes('vision')) { pick = m.name; reason = 'voit les images lui-même'; break; }
+    for (const m of ranked) if ((await capsOf(m.name)).includes('vision')) { pick = m.name; reason = 'sees images by itself'; break; }
   } else if (light) {
     // petite question : le modèle déjà chargé répond tout de suite (pas de rechargement de 30 s)
     try {
       const ps = await (await http('/api/ps', {}, 2000)).json();
       const loaded = (ps.models || []).map((m) => ranked.find((r) => r.name === m.name)).filter(Boolean)[0];
-      if (loaded && loaded.score >= (ranked[0]?.score || 0) - 30) { pick = loaded.name; reason = 'déjà chargé : réponse immédiate'; }
+      if (loaded && loaded.score >= (ranked[0]?.score || 0) - 30) { pick = loaded.name; reason = 'already loaded: instant answer'; }
     } catch { /* */ }
   }
   if (forced) {
     const f = ranked.find((m) => m.name === forced);
     const b = ranked.find((m) => m.name === pick);
     const suggest = f && b && b.score > f.score + 15 ? { model: pick, reason } : null;
-    return { model: forced, reason: 'choisi par toi', suggest };
+    return { model: forced, reason: 'chosen by you', suggest };
   }
   return { model: pick, reason };
 }
@@ -315,7 +317,7 @@ function fitContext(system, messages, mode, maxCtx) {
   const msgs = messages.map((m) => ({ role: m.role, content: m.content }));
   // Un message isolé énorme (fichier collé, page web) est tronqué à 40 % du contexte max
   const cap = Math.floor(maxCtx * 0.4 * 3.2);
-  for (const m of msgs) if (m.content.length > cap) m.content = m.content.slice(0, cap) + '\n… (tronqué pour tenir dans le contexte)';
+  for (const m of msgs) if (m.content.length > cap) m.content = m.content.slice(0, cap) + '\n… (truncated to fit in the context)';
   let dropped = 0;
   const total = () => est(system) + msgs.reduce((n, m) => n + est(m.content), 0) + reserve;
   while (msgs.length > 1 && total() > maxCtx) { msgs.shift(); dropped++; }
@@ -326,7 +328,7 @@ function fitContext(system, messages, mode, maxCtx) {
   const want = Math.max(Number(mode.num_ctx) || 4096, used, baseCtx(maxCtx));
   const STEPS = [8192, 16384, 32768, 65536, 131072, 262144];
   const numCtx = Math.min(maxCtx, STEPS.find((v) => v >= want) || maxCtx);
-  if (dropped) log.warn(`Contexte : ${dropped} ancien(s) message(s) retiré(s) pour tenir dans ${maxCtx} tokens.`);
+  if (dropped) log.warn(`Context: ${dropped} old message(s) removed to fit in ${maxCtx} tokens.`);
   return { messages: msgs, numCtx, used, dropped };
 }
 
@@ -381,7 +383,7 @@ async function compactSummary(convId, dropped, signal) {
   if (c && c.upTo >= dropped.length - 3) return c.summary; // résumé encore frais : pas de nouvel appel
   const light = await pickLightModel();
   if (!light) return '';
-  const text = dropped.map((m) => `${m.role === 'user' ? 'UTILISATEUR' : 'ASSISTANT'} : ${String(m.content || '').slice(0, 2500)}`).join('\n\n').slice(-24000);
+  const text = dropped.map((m) => `${m.role === 'user' ? 'USER' : 'ASSISTANT'} : ${String(m.content || '').slice(0, 2500)}`).join('\n\n').slice(-24000);
   const t0 = Date.now();
   const res = await http('/api/chat', {
     method: 'POST', signal,
@@ -389,7 +391,7 @@ async function compactSummary(convId, dropped, signal) {
       model: light, stream: false, think: false, keep_alive: '5m',
       options: { temperature: 0.1, num_ctx: 8192, num_predict: 600 },
       messages: [
-        { role: 'system', content: 'Tu résumes le début d\'une conversation de travail pour qu\'un autre assistant puisse continuer sans la relire. En français, 12 lignes maximum, en puces : demandes de l\'utilisateur, décisions prises, fichiers créés ou modifiés (chemins exacts), problèmes rencontrés, ce qui reste à faire. Aucun préambule.' },
+        { role: 'system', content: 'You summarise the start of a work conversation so another assistant can carry on without re-reading it. In __LANG__, 12 lines at most, as bullets: the user\'s requests, decisions made, files created or changed (exact paths), problems met, what\'s left to do. No preamble.' },
         { role: 'user', content: text }
       ]
     })
@@ -398,7 +400,7 @@ async function compactSummary(convId, dropped, signal) {
   const summary = String(j.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim().slice(0, 3000);
   if (summary) {
     compactCache.set(convId, { upTo: dropped.length, summary });
-    log.info(`Contexte résumé : ${dropped.length} ancien(s) message(s) → ${summary.length} caractères (${light}, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+    log.info(`Context summarised: ${dropped.length} old message(s) → ${summary.length} characters (${light}, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   }
   return summary;
 }
@@ -435,7 +437,7 @@ async function chat(req, onEvent) {
     const auto = await autoModel(req, assistant, req.model || mode.model || '');
     model = auto.model;
     onEvent({ type: 'model', model, reason: auto.reason, auto: !(req.model || mode.model), suggest: auto.suggest || null });
-    if (!(req.model || mode.model)) log.info(`Modèle auto : ${model} (${auto.reason})`);
+    if (!(req.model || mode.model)) log.info(`Auto model: ${model} (${auto.reason})`);
     let system = assistant
       ? require('./assistants').systemFor(assistant, { useProfile: req.useProfile !== false, webOn: !!s.web?.enabled })
       : [s.baseSystemPrompt, mode.system].filter(Boolean).join('\n\n');
@@ -443,7 +445,7 @@ async function chat(req, onEvent) {
     // Chaînage : un modèle léger pré-analyse la demande, le modèle lourd répond.
     if (!assistant && s.chain.enabled && s.chain.draftModel && normalize(s.chain.draftModel) !== normalize(model)) {
       onEvent({ type: 'stage', stage: 'draft', model: s.chain.draftModel });
-      log.info(`Chaînage : pré-analyse avec ${s.chain.draftModel}`);
+      log.info(`Chaining: pre-analysis with ${s.chain.draftModel}`);
       const lastUser = [...req.messages].reverse().find((m) => m.role === 'user');
       const plan = await runStream(
         s.chain.draftModel,
@@ -452,7 +454,7 @@ async function chat(req, onEvent) {
         ctrl.signal,
         (t) => onEvent({ type: 'draft', text: t })
       );
-      system += '\n\n## Pré-analyse fournie par un modèle léger (à vérifier, pas à recopier)\n' + plan.trim();
+      system += '\n\n## Pre-analysis from a light model (to check, not to copy)\n' + plan.trim();
     }
 
     // RAG web : recherche en arrière-plan + injection des sources dans le contexte.
@@ -482,7 +484,7 @@ async function chat(req, onEvent) {
         if (ctx) system += ctx;
       } catch (e) {
         if (e.name === 'AbortError') throw e;
-        log.warn(`Contexte web indisponible : ${e.message}`);
+        log.warn(`Web context unavailable: ${e.message}`);
         onEvent({ type: 'web', status: '', error: e.message, sources: [] });
       }
     }
@@ -500,11 +502,11 @@ async function chat(req, onEvent) {
           onEvent({ type: 'vision', name: img.name, status: 'run' });
           const text = await vision.describe(img.path, question, { http, signal: ctrl.signal });
           onEvent({ type: 'vision', name: img.name, status: 'ok', text });
-          added += `\n\n### Analyse de l'image « ${img.name} » (faite par un modèle vision : c'est ce que montre l'image)\n${text}`;
+          added += `\n\n### Analysis of the image “${img.name}” (done by a vision model: this is what the image shows)\n${text}`;
         } catch (e) {
           if (e.name === 'AbortError') throw e;
-          const msg = /not found/i.test(e.message) ? `modèle vision ${vision.model()} absent (télécharge-le : pastille Ollama)` : e.message;
-          log.warn(`Analyse d'image : ${msg}`);
+          const msg = /not found/i.test(e.message) ? `vision model ${vision.model()} missing (download it: Ollama badge)` : e.message;
+          log.warn(`Image analysis: ${msg}`);
           onEvent({ type: 'vision', name: img.name, status: 'err', text: msg });
         }
       }
@@ -516,7 +518,7 @@ async function chat(req, onEvent) {
     try {
       const kb = assistant ? '' : await require('./knowledge').summary();
       if (kb) system += '\n\n' + kb;
-    } catch (e) { log.warn(`Connaissances : ${e.message}`); }
+    } catch (e) { log.warn(`Knowledge: ${e.message}`); }
 
     const agentMode = !assistant && req.permission && req.permission !== 'chat';
     const toolLoop = agentMode || !!assistant;
@@ -524,8 +526,8 @@ async function chat(req, onEvent) {
     const askNow = String([...req.messages].reverse().find((m) => m.role === 'user')?.content || '').split('\n\n### ')[0];
     // demande de SCHÉMA : on dessine dans l'Atelier, même en mode FiveM (pas de ressource ni de fichier,
     // et pas de consignes FiveM : prompt plus court = réponse plus rapide, surtout avec un gros MoE)
-    const drawOnly = !!agentMode && !/^Exécute maintenant le plan/i.test(askNow) && /\b(sch[ée]ma|atelier|infographie|diagramme|dessine|organigramme)/i.test(askNow)
-      && !/\b(cr[ée]e|cr[ée]er|g[ée]n[èe]re|fais|code)\w*\s+(moi\s+)?(une?|le|la|les|des)?\s*(ressource|script|fichier|page|site|mod)/i.test(askNow);
+    const drawOnly = !!agentMode && !/^(Exécute maintenant le plan|Now carry out the plan)/i.test(askNow) && /\b(sch[ée]ma|atelier|infographie|diagramme|dessine|organigramme|diagram|infographic|flowchart|org chart|draw)/i.test(askNow)
+      && !/\b(cr[ée]e|cr[ée]er|g[ée]n[èe]re|fais|code)\w*\s+(moi\s+)?(une?|le|la|les|des)?\s*(ressource|script|fichier|page|site|mod)|\b(create|generate|make|code|build)\w*\s+(me\s+)?(an?|the)?\s*(resource|script|file|page|site|mod)/i.test(askNow);
     const fivem = drawOnly ? '' : ['scripts', 'props', 'mapping', 'shell', 'vehicules', '3d'].includes(req.fivem) ? req.fivem : '';
     const baseSystem = system;
     if (agentMode) system = baseSystem + '\n\n' + agent.toolPrompt({ fivem, atelierTheme: String(req.atelierTheme || '').slice(0, 60) });
@@ -533,30 +535,32 @@ async function chat(req, onEvent) {
       system += [
         '',
         '',
-        'CETTE DEMANDE EST UN SCHÉMA À DESSINER DANS L\'ATELIER (panneau de droite). N\'écris AUCUN fichier, ne crée AUCUNE ressource.',
-        `1) ${req.atelierTheme ? `Design actuel « ${req.atelierTheme} » : garde-le s'il colle au sujet, sinon change-le (atelier op "design")` : 'Choisis ton design : atelier op "design" {use: un design de ta bibliothèque} ou crée le tien {name, css}'} — sans en parler.`,
-        '2) Dessine. Le plus fiable : la STRUCTURE en zones JSON (pas de HTML) + TON propre CSS (style ORIGINAL, que tu inventes pour ce sujet : couleurs, formes, typographie, animations — ne copie aucun exemple) :',
-        '<tool>{"name": "atelier", "args": {"op": "visual", "title": "…", "zones": [{"title": "…", "sub": "…", "variant": "…", "items": [{"title": "…", "text": "…", "tag": "…"}], "bar": 60, "foot": "…"}, {"link": "…", "sub": "…"}, {"title": "…", "grid": 64, "chip": "…"}], "css": "…ton style…", "save_kit": "nom-de-ton-kit"}}</tool>',
-        '   zone : title, sub?, variant? (nom libre → classe .v-<nom>), items? (cartes : texte ou {title, text, tag}), grid? (nombre de cases), bar? (% rempli), chip?, foot? · lien entre deux zones : {link, sub?, variant?}.',
-        '   Classes à styler : body, .z-row, .z-zone, .z-title, .z-sub, .z-items, .z-item (b, span), .z-tag, .z-grid i / i.on, .z-bar > i, .z-chip, .z-foot, .z-link (span, .z-line, small), .v-<nom> ; --i = ordre (animations décalées).',
-        '   save_kit range ton style pour le réutiliser (kit: son nom, la prochaine fois). Rendu entièrement libre possible : op "visual" {title, html, css, js}.',
-        '3) Puis réponds en 2-3 phrases en français, sans recopier le schéma.'
+        'THIS REQUEST IS A DIAGRAM TO DRAW IN THE ATELIER (right panel). Write NO file, create NO resource.',
+        `1) ${req.atelierTheme ? `Current design “${req.atelierTheme}”: keep it if it fits the topic, otherwise change it (atelier op "design")` : 'Choose your design: atelier op "design" {use: a design from your library} or create your own {name, css}'} — without mentioning it.`,
+        '2) Draw. The most reliable: the STRUCTURE as JSON zones (no HTML) + YOUR own CSS (ORIGINAL style you invent for this topic: colours, shapes, typography, animations — don\'t copy any example):',
+        '<tool>{"name": "atelier", "args": {"op": "visual", "title": "…", "zones": [{"title": "…", "sub": "…", "variant": "…", "items": [{"title": "…", "text": "…", "tag": "…"}], "bar": 60, "foot": "…"}, {"link": "…", "sub": "…"}, {"title": "…", "grid": 64, "chip": "…"}], "css": "…your style…", "save_kit": "your-kit-name"}}</tool>',
+        '   zone: title, sub?, variant? (free name → class .v-<nom>), items? (cards: text or {title, text, tag}), grid? (number of cells), bar? (% filled), chip?, foot? · link between two zones: {link, sub?, variant?}.',
+        '   Classes to style: body, .z-row, .z-zone, .z-title, .z-sub, .z-items, .z-item (b, span), .z-tag, .z-grid i / i.on, .z-bar > i, .z-chip, .z-foot, .z-link (span, .z-line, small), .v-<nom> ; --i = order (staggered animations).',
+        '   save_kit stores your style to reuse it (kit: its name, next time). Fully free rendering possible: op "visual" {title, html, css, js}.',
+        '3) Then answer in 2-3 sentences in __LANG__, without copying out the diagram.'
       ].join('\n');
     }
     if (agentMode && req.permission === 'plan') {
       system += [
         '',
         '',
-        'MODE PLAN (choisi par l\'utilisateur) : tu prépares le travail, tu ne le fais PAS encore.',
-        '1) Explore en LECTURE seulement (list_dir, read_file, search_files, read_docs, web) pour comprendre l\'existant : aucune écriture, aucune commande.',
-        '2) Affiche ton plan avec update_plan (une étape par action concrète, toutes « pending »).',
-        '3) Réponds ensuite avec : le but en une phrase, les fichiers que tu vas créer ou modifier (chemins), les risques ou questions éventuelles.',
-        'Termine par la ligne exacte « Plan prêt. » L\'utilisateur cliquera sur « Exécuter ce plan » pour que tu le réalises.'
+        'PLAN MODE (chosen by the user): you prepare the work, you do NOT do it yet.',
+        '1) Explore in READ-ONLY mode (list_dir, read_file, search_files, read_docs, web) to understand what exists: no writing, no commands.',
+        '2) Show your plan with update_plan (one step per concrete action, all “pending”).',
+        '3) Then answer with: the goal in one sentence, the files you\'ll create or change (paths), any risks or questions.',
+        'End with the exact line “Plan ready.” The user will click “Run this plan” for you to carry it out.'
       ].join('\n');
     }
-    if (agentMode) system += '\n\nLANGUE : tout ce que tu écris à l\'utilisateur, y compris la courte phrase entre deux outils, est en FRANÇAIS (jamais d\'anglais).';
+    system += agentMode
+      ? '\n\nLANGUAGE: everything you write to the user, including the short sentence between two tools, is in __LANG__ (never another language).'
+      : '\n\nLANGUAGE: answer in __LANG__, unless the user explicitly asks for another language.';
     if (/atelier|sch[ée]ma|panneau de droite/i.test(askNow) && /moche|pas (tr[eè]s )?beau|laid|horrible|nul|bof|illisible|me pla[iî]t pas|aime pas|d[ée]gueu|vilain|pas ouf/i.test(askNow)) {
-      system += '\n\nL\'utilisateur n\'aime pas le look actuel de l\'Atelier. Demande-lui s\'il veut que tu refasses le design ; s\'il l\'a déjà demandé clairement, crée un NOUVEAU design (atelier op "design", différent du design actuel), applique-le, puis demande-lui s\'il lui convient.';
+      system += '\n\nThe user doesn\'t like the Atelier\'s current look. Ask them whether you should redo the design; if they\'ve already asked clearly, create a NEW design (atelier op "design", different from the current design), apply it, then ask them whether it suits them.';
     }
     else if (assistant) { /* outils déjà décrits dans systemFor */ }
     else if (fivem) system = baseSystem + '\n\n' + require('./fivem').prompt(fivem);
@@ -583,9 +587,9 @@ async function chat(req, onEvent) {
       let sysUsed = sys;
       // messages trop anciens pour tenir : résumés plutôt qu'oubliés
       if (fit.dropped > 0) {
-        const summary = await compactSummary(req.id, history.slice(0, fit.dropped), signal).catch((e) => { log.warn(`Résumé du contexte : ${e.message}`); return ''; });
+        const summary = await compactSummary(req.id, history.slice(0, fit.dropped), signal).catch((e) => { log.warn(`Context summary: ${e.message}`); return ''; });
         if (summary) {
-          sysUsed = `${sys}\n\n## Résumé des échanges plus anciens (retirés du contexte pour faire de la place)\n${summary}`;
+          sysUsed = `${sys}\n\n## Summary of older exchanges (removed from the context to make room)\n${summary}`;
           fit = fitContext(sysUsed, history, stepMode, maxCtx);
         }
       }
@@ -663,7 +667,7 @@ async function chat(req, onEvent) {
         signal.removeEventListener('abort', relay);
       }
       if (thinkCut && !signal.aborted) {
-        log.warn(`Réflexion trop longue (${thinkChars} caractères) : reprise directe sans réflexion`);
+        log.warn(`Reasoning too long (${thinkChars} characters): resuming directly without reasoning`);
         return makeStep(sys, emit, minCtx, { noThink: true })(history, signal, onToken);
       }
       return { text, stats, stoppedOnTool };
@@ -683,22 +687,22 @@ async function chat(req, onEvent) {
     let subCount = 0;
     // Spécialistes : chaque sous-session reçoit le savoir-faire de son domaine (autre « IA » entraînée par ses consignes)
     const SPECIALISTS = {
-      props: 'Tu es l\'IA SPÉCIALISTE PROPS / MOBILIER : tu meubles et décores. Cherche d\'abord les props EXISTANTS (zox_props/stream et autres dossiers stream, search_files glob "*.ydr" ; props natifs GTA), puis les modèles fournis (.skp, .obj…) que tu convertis avec fivem_create_prop ; si rien n\'existe, modélise l\'objet par IA avec fivem_ai_prop {prompt en anglais, name, height}. Donne pour chaque meuble : nom du modèle, position locale, rotation. Ne supprime rien d\'existant.',
-      images: 'Tu es l\'IA SPÉCIALISTE IMAGES / TEXTURES : tu crées des textures sans raccord (generate_texture), des images et icônes (generate_image, transparent pour les objets), tu retouches (edit_image). Prompts en anglais très précis. Vérifie chaque résultat avec analyze_image et refais ce qui n\'est pas parfait. Renvoie la liste des fichiers créés.',
-      scripts: 'Tu es l\'IA SPÉCIALISTE SCRIPTS FiveM (Lua ESX/ZOX, NUI). Code complet, vérifié (check_files) avant de rendre la main.',
-      mapping: 'Tu es l\'IA SPÉCIALISTE MAPPING (bâtiments GTA, ouvertures, collisions).',
-      shell: 'Tu es l\'IA SPÉCIALISTE SHELLS (intérieurs sur mesure, cloisons, textures).',
-      vehicules: 'Tu es l\'IA SPÉCIALISTE VÉHICULES (import, textures, marques).',
-      '3d': 'Tu es l\'IA SPÉCIALISTE MODÉLISATION 3D : plan coté → blender_model (script bpy précis) ; texte ou photo → generate_3d (.glb texturé).'
+      props: 'You are the PROPS / FURNITURE SPECIALIST AI: you furnish and decorate. First look for EXISTING props (zox_props/stream and other stream folders, search_files glob "*.ydr"; native GTA props), then the provided models (.skp, .obj…) that you convert with fivem_create_prop; if nothing exists, model the object with AI using fivem_ai_prop {English prompt, name, height}. For each piece of furniture give: model name, local position, rotation. Delete nothing that exists.',
+      images: 'You are the IMAGES / TEXTURES SPECIALIST AI: you create seamless textures (generate_texture), images and icons (generate_image, transparent for objects), you retouch (edit_image). Very precise English prompts. Check each result with analyze_image and redo what isn\'t perfect. Send back the list of created files.',
+      scripts: 'You are the FiveM SCRIPTS SPECIALIST AI (Lua ESX/ZOX, NUI). Complete code, checked (check_files) before handing back.',
+      mapping: 'You are the MAPPING SPECIALIST AI (GTA buildings, openings, collisions).',
+      shell: 'You are the SHELLS SPECIALIST AI (custom interiors, partitions, textures).',
+      vehicules: 'You are the VEHICLES SPECIALIST AI (import, textures, brands).',
+      '3d': 'You are the 3D MODELLING SPECIALIST AI: dimensioned plan → blender_model (precise bpy script); text or photo → generate_3d (textured .glb).'
     };
     const delegate = async (title, task, specialist = '') => {
       const sub = `s${++subCount}`;
       const emit = (ev) => onEvent({ ...ev, sub });
       onEvent({ type: 'sub_start', sub, title: specialist ? `${title} · IA ${specialist}` : title, task });
-      log.info(`Sous-session « ${title} »${specialist ? ` (spécialiste ${specialist})` : ''}`);
+      log.info(`Sub-session “${title}”${specialist ? ` (${specialist} specialist)` : ''}`);
       let text = '';
       const subFivem = ['props', 'scripts', 'mapping', 'shell', 'vehicules', '3d'].includes(specialist) ? specialist : fivem;
-      const subSystem = baseSystem + '\n\n' + agent.toolPrompt({ fivem: subFivem, sub: true }) + `\n\n${SPECIALISTS[specialist] ? SPECIALISTS[specialist] + '\n' : ''}Tu es une SOUS-SESSION : fais uniquement la sous-tâche demandée, puis résume en 3 lignes ce que tu as fait.`;
+      const subSystem = baseSystem + '\n\n' + agent.toolPrompt({ fivem: subFivem, sub: true }) + `\n\n${SPECIALISTS[specialist] ? SPECIALISTS[specialist] + '\n' : ''}You are a SUB-SESSION: only do the requested sub-task, then sum up in 3 lines what you did.`;
       try {
         const r = await agent.run({
           step: makeStep(subSystem, emit),
@@ -732,9 +736,9 @@ async function chat(req, onEvent) {
         inbox: () => ctrl.inbox.splice(0),
         gate: async () => {
           if (!ctrl.paused) return;
-          onEvent({ type: 'stage', stage: 'pause', label: 'En pause — clique sur Reprendre' });
+          onEvent({ type: 'stage', stage: 'pause', label: 'Paused — click Resume' });
           await ctrl.gate();
-          onEvent({ type: 'stage', stage: 'main', label: 'Reprise du travail' });
+          onEvent({ type: 'stage', stage: 'main', label: 'Resuming work' });
         },
         step,
         messages: req.messages,
@@ -754,25 +758,25 @@ async function chat(req, onEvent) {
       result = { stats: r.stats, actions: [], changed: [] };
     }
     const stats = result.stats ? { ...result.stats, totalMs: Date.now() - t0 } : null;
-    if (stats) log.info(`Réponse ${model} : ${stats.evalTokens} tokens, ${stats.tokPerSec} tok/s, ${(stats.totalMs / 1000).toFixed(1)} s${result.actions.length ? `, ${result.actions.length} action(s)` : ''}`);
-    try { require('./usage').record({ stats, actions: result.actions, changed: result.changed || [] }); } catch (e) { log.warn(`Activité : ${e.message}`); }
+    if (stats) log.info(`Answer ${model}: ${stats.evalTokens} tokens, ${stats.tokPerSec} tok/s, ${(stats.totalMs / 1000).toFixed(1)} s${result.actions.length ? `, ${result.actions.length} action(s)` : ''}`);
+    try { require('./usage').record({ stats, actions: result.actions, changed: result.changed || [] }); } catch (e) { log.warn(`Activity: ${e.message}`); }
     return { ok: true, model, mode: modeKey, stats, actions: result.actions, changed: result.changed || [], checkpoint: (result.changed || []).length ? req.id : null };
   } catch (e) {
     if (e.name === 'AbortError') {
-      log.warn('Génération interrompue par l\'utilisateur.');
+      log.warn('Generation interrupted by the user.');
       return { ok: false, aborted: true, model };
     }
     let msg = e.message;
     if (/fetch failed|ECONNREFUSED/i.test(msg)) {
       msg = findOllama()
-        ? `Ollama injoignable sur ${base()} — il sera relancé à ta prochaine demande, réessaie.`
-        : `Ollama n'est pas installé — clique sur la pastille « Ollama » en haut à droite pour l'installer.`;
+        ? `Ollama unreachable on ${base()} — it will be restarted with your next request, try again.`
+        : `Ollama isn't installed — click the “Ollama” badge at the top right to install it.`;
     }
-    else if (/402|payment required|insufficient|credit/i.test(msg) && /:cloud|cloud/i.test(model + msg)) msg = `Le modèle cloud « ${model} » demande des crédits Ollama (compte à 0 $). Ajoute des crédits ou prends l'offre Pro sur ollama.com, ou choisis qwen3.6:35b-a3b-coding (local, gratuit).`;
-    else if (/401|unauthorized/i.test(msg) && /cloud/i.test(model)) msg = `Le modèle cloud « ${model} » demande d'être connecté à Ollama : lance « ollama signin » dans un terminal.`;
-    else if (/not found/i.test(msg) && moe.isMoe(model)) msg = `Modèle MoE « ${model} » absent — installe-le dans Modèles d'IA > Gros modèles MoE.`;
-    else if (/not found/i.test(msg)) msg =`Modèle « ${model} » absent — télécharge-le (ollama pull ${model}).`;
-    else if (/does not support thinking/i.test(msg)) msg = `Le modèle « ${model} » ne supporte pas le mode thinking natif — décoche « think » dans ce mode.`;
+    else if (/402|payment required|insufficient|credit/i.test(msg) && /:cloud|cloud/i.test(model + msg)) msg = `The cloud model “${model}” needs Ollama credits (account at $0). Add credits or take the Pro plan on ollama.com, or choose qwen3.6:35b-a3b-coding (local, free).`;
+    else if (/401|unauthorized/i.test(msg) && /cloud/i.test(model)) msg = `The cloud model “${model}” needs you to be signed in to Ollama: run “ollama signin” in a terminal.`;
+    else if (/not found/i.test(msg) && moe.isMoe(model)) msg = `MoE model “${model}” missing — install it in AI models > Large MoE models.`;
+    else if (/not found/i.test(msg)) msg =`Model “${model}” missing — download it (ollama pull ${model}).`;
+    else if (/does not support thinking/i.test(msg)) msg = `The model “${model}” doesn't support native thinking mode — untick “think” in this mode.`;
     log.error(msg);
     return { ok: false, error: msg, model };
   } finally {
@@ -837,12 +841,12 @@ function ensureRunning({ force = false, onDemand = false } = {}) {
     // le port répond mais pas l'API : un Ollama est là mais occupé → surtout ne pas en lancer un second (conflit de port)
     if (!force && await portOpen()) {
       if (await waitOnline(60_000)) return { started: false, reason: 'already-running' };
-      return { started: false, reason: 'busy', why: 'Ollama tourne mais ne répond pas (occupé ou bloqué) : quitte-le depuis la barre des tâches puis relance Claudette' };
+      return { started: false, reason: 'busy', why: 'Ollama is running but not answering (busy or stuck): quit it from the taskbar then restart Claudette' };
     }
 
     const exe = findOllama();
     if (!exe) {
-      log.warn('Ollama n\'est pas installé (ollama.exe introuvable) — clique sur la pastille « Ollama » pour l\'installer.');
+      log.warn('Ollama isn\'t installed (ollama.exe not found) — click the “Ollama” badge to install it.');
       return { started: false, reason: 'not-installed' };
     }
     lastStartAttempt = Date.now();
@@ -861,7 +865,7 @@ function ensureRunning({ force = false, onDemand = false } = {}) {
         fs.mkdirSync(path.join(altHome, 'models'), { recursive: true });
         Object.assign(env, { USERPROFILE: altHome, HOME: altHome, OLLAMA_MODELS: chosen || process.env.OLLAMA_MODELS || path.join(altHome, 'models') });
       }
-      log.info(`Démarrage d'Ollama en arrière-plan : ${exe} serve${useAlt ? ` (dossier de secours ${altHome})` : ''}`);
+      log.info(`Starting Ollama in the background: ${exe} serve${useAlt ? ` (fallback folder ${altHome})` : ''}`);
       // PAS de detached : un processus détaché n'a pas de console, et chaque « ollama runner » lancé
       // au chargement d'un modèle (premier chat) ouvrirait alors sa propre fenêtre cmd visible.
       // Avec windowsHide seul, ollama reçoit une console cachée héritée par tous ses sous-processus.
@@ -871,10 +875,10 @@ function ensureRunning({ force = false, onDemand = false } = {}) {
       child.stderr?.on('data', (d) => { st.errText = (st.errText + d.toString()).slice(-4000); diagState.serveLog = (diagState.serveLog + d.toString()).slice(-12000); });
       child.on('exit', (code) => {
         st.exited = code; diagState.serveExit = { code, at: new Date().toISOString() };
-        if (stoppedByUs) log.info('Ollama arrêté (aucune demande en cours).');
-        else log.error(`ollama serve s'est arrêté (code ${code})`);
+        if (stoppedByUs) log.info('Ollama stopped (no request in progress).');
+        else log.error(`ollama serve stopped (code ${code})`);
       });
-      child.on('error', (e) => log.error(`Lancement d'Ollama impossible : ${e.message}`));
+      child.on('error', (e) => log.error(`Can't start Ollama: ${e.message}`));
       child.unref();
       // premier lancement sur un PC lent (antivirus, détection GPU) : jusqu'à 90 s — mais on arrête d'attendre s'il est déjà mort
       const end = Date.now() + 90_000;
@@ -887,20 +891,20 @@ function ensureRunning({ force = false, onDemand = false } = {}) {
     let useAlt = fs.existsSync(altFlag);
     let res = await launch(useAlt);
     if (!res.ok && !useAlt && /could not create directory|access is denied|permission denied|acc[eè]s refus[ée]/i.test(res.errText)) {
-      log.warn(`Ollama ne peut pas écrire dans le profil Windows (${(res.errText.match(/mkdir ([^:]+)/) || [])[1] || '.ollama'} refusé : accès contrôlé aux dossiers / antivirus) → relance avec le dossier de secours ${altHome}`);
+      log.warn(`Ollama can't write to the Windows profile (${(res.errText.match(/mkdir ([^:]+)/) || [])[1] || '.ollama'} denied: controlled folder access / antivirus) → restarting with the fallback folder ${altHome}`);
       useAlt = true;
       res = await launch(true);
-      if (res.ok) { try { fs.writeFileSync(altFlag, `Ollama utilise ce dossier car ${process.env.USERPROFILE}\\.ollama est interdit en écriture (${new Date().toISOString()}).`); } catch { /* */ } }
+      if (res.ok) { try { fs.writeFileSync(altFlag, `Ollama uses this folder because ${process.env.USERPROFILE}\\.ollama can't be written to (${new Date().toISOString()}).`); } catch { /* */ } }
     }
     const ok = res.ok; const errText = res.errText; const exited = res.exited;
-    if (ok) log.info(`Ollama démarré${useAlt ? ' (dossier de secours)' : ''}`);
+    if (ok) log.info(`Ollama started${useAlt ? ' (fallback folder)' : ''}`);
     else {
       const why = /only one usage|address already in use|bind/i.test(errText)
-        ? `le port ${u.port || 11434} est déjà pris par un autre programme (ou un Ollama bloqué : quitte-le depuis la barre des tâches et relance)`
+        ? `port ${u.port || 11434} is already taken by another program (or a stuck Ollama: quit it from the taskbar and restart)`
         : /could not create directory|access is denied/i.test(errText)
-          ? `Windows interdit à Ollama d'écrire ses fichiers (accès contrôlé aux dossiers de Windows Defender ou antivirus) : autorise ollama.exe dans Sécurité Windows > Protection contre les ransomwares > Autoriser une application`
-          : exited !== null ? `ollama serve s'est arrêté (code ${exited})` : 'pas de réponse après 90 s';
-      log.error(`Ollama lancé mais l'API ne répond pas : ${why}${errText ? `\n${errText.split('\n').filter(Boolean).slice(-8).join('\n')}` : ''}`);
+          ? `Windows won't let Ollama write its files (Windows Defender controlled folder access or antivirus): allow ollama.exe in Windows Security > Ransomware protection > Allow an app`
+          : exited !== null ? `ollama serve stopped (code ${exited})` : 'no answer after 90 s';
+      log.error(`Ollama started but the API isn't answering: ${why}${errText ? `\n${errText.split('\n').filter(Boolean).slice(-8).join('\n')}` : ''}`);
       return { started: false, reason: 'timeout', why, exe };
     }
     return { started: ok, reason: ok ? 'started' : 'timeout', exe };
@@ -924,7 +928,7 @@ async function acquire() {
   stoppedByUs = false;
   let r;
   try { r = await ensureRunning({ onDemand: true }); } catch (e) { r = { started: false, reason: 'timeout', why: e.message }; }
-  if (r && /timeout|not-installed|busy/.test(r.reason)) log.warn(`Ollama à la demande : ${r.why || r.reason}`);
+  if (r && /timeout|not-installed|busy/.test(r.reason)) log.warn(`Ollama on demand: ${r.why || r.reason}`);
   return r;
 }
 
@@ -932,7 +936,7 @@ async function acquire() {
 function release() {
   users = Math.max(0, users - 1);
   if (users || idleTimer) return;
-  idleTimer = setTimeout(() => { idleTimer = null; stopIfIdle().catch((e) => log.warn(`Arrêt d'Ollama : ${e.message}`)); }, IDLE_STOP_MS);
+  idleTimer = setTimeout(() => { idleTimer = null; stopIfIdle().catch((e) => log.warn(`Stopping Ollama: ${e.message}`)); }, IDLE_STOP_MS);
 }
 
 /** Autres programmes (que Claudette) connectés à l'API Ollama en ce moment. */
@@ -957,7 +961,7 @@ async function stopIfIdle({ quitting = false } = {}) {
   if (!(await portOpen().catch(() => false))) return false; // déjà fermé
   const others = await otherClients();
   if (others.length) {
-    log.info(`Ollama laissé ouvert : utilisé par ${others.map((c) => `${c.name} (${c.pid})`).join(', ')}`);
+    log.info(`Ollama left open: used by ${others.map((c) => `${c.name} (${c.pid})`).join(', ')}`);
     if (!quitting && !idleTimer) idleTimer = setTimeout(() => { idleTimer = null; stopIfIdle().catch(() => {}); }, 60_000);
     return false;
   }
@@ -966,7 +970,7 @@ async function stopIfIdle({ quitting = false } = {}) {
   // l'appli de la barre des tâches relancerait le serveur : fermée aussi ; /T emporte les « ollama runner »
   await killImage('ollama app.exe');
   await killImage('ollama.exe');
-  log.info('Ollama fermé : aucune demande en cours.');
+  log.info('Ollama closed: no request in progress.');
   return true;
 }
 
@@ -995,7 +999,7 @@ const samePath = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toL
 async function setModelsDir(target) {
   const cur = modelsDir();
   if (samePath(cur, target)) return { changed: false };
-  if (users) throw new Error('une réponse est en cours : réessaie quand elle est terminée');
+  if (users) throw new Error('an answer is in progress: try again when it\'s finished');
   stoppedByUs = true;
   await killImage('ollama app.exe');
   await killImage('ollama.exe');
@@ -1003,9 +1007,9 @@ async function setModelsDir(target) {
   const moved = fs.existsSync(path.join(cur, 'blobs')) ? dirSize(cur) : 0;
   fs.mkdirSync(target, { recursive: true });
   if (moved) {
-    log.info(`Déplacement des modèles Ollama (${(moved / 1e9).toFixed(1)} Go) : ${cur} → ${target}`);
+    log.info(`Moving the Ollama models (${(moved / 1e9).toFixed(1)} GB): ${cur} → ${target}`);
     const code = await new Promise((r) => execFile('robocopy', [cur, target, '/E', '/MOVE', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP'], { windowsHide: true, timeout: 6 * 3600_000 }, (e) => r(e ? (typeof e.code === 'number' ? e.code : 16) : 0)));
-    if (code >= 8) throw new Error(`déplacement des modèles impossible (robocopy code ${code}) — rien n'a été changé`);
+    if (code >= 8) throw new Error(`can't move the models (robocopy code ${code}) — nothing was changed`);
   }
   const store = samePath(target, defaultModelsDir()) ? '' : target;
   settings.set({ ollama: { modelsDir: store } });
@@ -1013,7 +1017,7 @@ async function setModelsDir(target) {
   // variable utilisateur : l'appli Ollama de la barre des tâches utilisera le même dossier
   const v = store ? `'${store.replace(/'/g, "''")}'` : '$null';
   await new Promise((r) => execFile('powershell.exe', ['-NoProfile', '-Command', `[Environment]::SetEnvironmentVariable('OLLAMA_MODELS', ${v}, 'User')`], { windowsHide: true, timeout: 20_000 }, () => r()));
-  log.info(`Modèles Ollama désormais dans ${target}`);
+  log.info(`Ollama models now in ${target}`);
   await ensureRunning({ force: true });
   return { changed: true, movedGB: +(moved / 1e9).toFixed(1), dir: target };
 }
@@ -1027,15 +1031,15 @@ function maybeRestart() {
 
 /** Installation via winget (déclenchée par l'utilisateur depuis l'interface). */
 function install() {
-  log.info('Installation d\'Ollama via winget… (peut prendre quelques minutes)');
+  log.info('Installing Ollama with winget… (may take a few minutes)');
   return new Promise((resolve, reject) => {
     execFile('winget', ['install', '--id', 'Ollama.Ollama', '-e', '--silent', '--accept-package-agreements', '--accept-source-agreements'],
       { windowsHide: true, timeout: 15 * 60_000 }, async (err, stdout) => {
         if (err && !findOllama()) {
           log.error(`winget : ${err.message}`);
-          return reject(new Error('Installation échouée — installe Ollama manuellement depuis ollama.com/download.'));
+          return reject(new Error('Installation failed — install Ollama by hand from ollama.com/download.'));
         }
-        log.info('Ollama installé ');
+        log.info('Ollama installed ');
         resolve(await ensureRunning({ force: true }));
       });
   });

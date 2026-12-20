@@ -18,7 +18,7 @@ App.modal = (() => {
     });
   }
 
-  const confirm = ({ title, body, kind = 'warn', ok = 'Confirmer', okClass = 'danger', icon = 'alert', cancel = 'Annuler' }) =>
+  const confirm = ({ title, body, kind = 'warn', ok = 'Confirm', okClass = 'danger', icon = 'alert', cancel = 'Cancel' }) =>
     open({ title, body, kind, icon, buttons: [{ label: cancel, class: 'ghost', value: false }, { label: ok, class: okClass, value: true }] }).then(Boolean);
 
   const alert = ({ title, body, kind = '', icon = 'info' }) => open({ title, body, kind, icon, buttons: [{ label: 'OK', class: 'primary', value: true }] });
@@ -28,13 +28,13 @@ App.modal = (() => {
     const blocked = verdict.level === 'blocked';
     const body = el('div', {}, [
       el('p', {}, blocked
-        ? 'Cette commande touche une zone interdite. Elle ne sera pas exécutée.'
-        : 'Cette commande est jugée critique. Vérifie-la avant de l\'exécuter :'),
+        ? 'This command touches a forbidden area. It won\'t be run.'
+        : 'This command is flagged as critical. Check it before running it:'),
       el('ul', { class: 'reasons' }, verdict.reasons.map((r) => el('li', {}, r))),
       el('pre', {}, el('code', { class: 'hljs', html: hljs.highlight(command, { language: 'powershell', ignoreIllegals: true }).value }))
     ]);
-    if (blocked) return alert({ title: 'Commande bloquée par le garde-fou', body, kind: 'danger', icon: 'lock' }).then(() => false);
-    return confirm({ title: 'Validation requise', body, ok: 'Exécuter quand même', icon: 'shield' });
+    if (blocked) return alert({ title: 'Command blocked by the safeguard', body, kind: 'danger', icon: 'lock' }).then(() => false);
+    return confirm({ title: 'Approval required', body, ok: 'Run anyway', icon: 'shield' });
   }
 
   return { open, confirm, alert, guardDialog };

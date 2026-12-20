@@ -94,14 +94,14 @@ async function modelsDir(needGB) {
   if (cfg().dir) {
     // disque choisi par l'utilisateur : on vérifie qu'il a la place
     const d = ds.find((x) => x.drive.toUpperCase() === cfg().dir.slice(0, 2).toUpperCase());
-    if (d && d.freeGB < needGB + 5) throw new Error(`Pas assez de place sur ${d.drive} : ${Math.floor(d.freeGB)} Go libres, il en faut ${Math.ceil(needGB + 5)}. Choisis un autre disque dans Modèles d'IA.`);
+    if (d && d.freeGB < needGB + 5) throw new Error(`Not enough space on ${d.drive}: ${Math.floor(d.freeGB)} GB free, ${Math.ceil(needGB + 5)} needed. Choose another disk in AI models.`);
     return cfg().dir;
   }
   const sys = (process.env.SystemDrive || 'C:').toUpperCase();
   const sysD = ds.find((d) => d.drive.toUpperCase() === sys);
   if (sysD && sysD.freeGB > needGB + 25) return path.join(ROOT(), 'modeles');
   const best = ds.sort((a, b) => b.freeGB - a.freeGB)[0];
-  if (!best || best.freeGB < needGB + 5) throw new Error(`Pas assez de place : il faut ${Math.ceil(needGB + 5)} Go libres sur un disque (le plus libre : ${best ? `${best.drive} ${Math.floor(best.freeGB)} Go` : 'aucun'}).`);
+  if (!best || best.freeGB < needGB + 5) throw new Error(`Not enough space: ${Math.ceil(needGB + 5)} GB free needed on a disk (the emptiest: ${best ? `${best.drive} ${Math.floor(best.freeGB)} Go` : 'none'}).`);
   return best.drive.toUpperCase() === sys ? path.join(ROOT(), 'modeles') : path.join(`${best.drive}\\`, 'Claudette-modeles');
 }
 
@@ -120,16 +120,16 @@ function readGguf(file) {
     const len = Math.max(n, 8 << 20);
     const b = Buffer.alloc(len);
     const got = fs.readSync(fd, b, 0, len, pos);
-    if (got < n) throw new Error('fichier GGUF tronqué');
+    if (got < n) throw new Error('truncated GGUF file');
     buf = b.subarray(0, got); bufPos = pos;
   };
   const at = () => pos - bufPos;
   const u32 = () => { need(4); const v = buf.readUInt32LE(at()); pos += 4; return v; };
   const u64 = () => { need(8); const v = Number(buf.readBigUInt64LE(at())); pos += 8; return v; };
-  const str = () => { const n = u64(); if (n > 1 << 26) throw new Error('GGUF : chaîne invalide'); need(n); const v = buf.toString('utf8', at(), at() + n); pos += n; return v; };
+  const str = () => { const n = u64(); if (n > 1 << 26) throw new Error('GGUF: invalid string'); need(n); const v = buf.toString('utf8', at(), at() + n); pos += n; return v; };
   const scalar = (t) => {
     const s = SCALAR[t];
-    if (!s) throw new Error(`GGUF : type ${t} inconnu`);
+    if (!s) throw new Error(`GGUF: unknown type ${t}`);
     need(s);
     const o = at();
     const v = [() => buf.readUInt8(o), () => buf.readInt8(o), () => buf.readUInt16LE(o), () => buf.readInt16LE(o), () => buf.readUInt32LE(o), () => buf.readInt32LE(o), () => buf.readFloatLE(o), () => !!buf.readUInt8(o), null, null,
@@ -143,17 +143,17 @@ function readGguf(file) {
     const it = u32();
     const n = u64();
     if (it === 8) { for (let i = 0; i < n; i++) str(); return { array: n }; } // vocabulaire : ignoré
-    if (it === 9 || !SCALAR[it]) throw new Error('GGUF : tableau imbriqué');
+    if (it === 9 || !SCALAR[it]) throw new Error('GGUF: nested array');
     if (n <= 512) { const a = []; for (let i = 0; i < n; i++) a.push(scalar(it)); return a; }
     pos += n * SCALAR[it];
     return { array: n };
   };
   try {
     need(4);
-    if (buf.toString('ascii', 0, 4) !== 'GGUF') throw new Error(`${path.basename(file)} n'est pas un fichier GGUF`);
+    if (buf.toString('ascii', 0, 4) !== 'GGUF') throw new Error(`${path.basename(file)} isn't a GGUF file`);
     pos = 4;
     const version = u32();
-    if (version < 2) throw new Error('GGUF v1 non géré');
+    if (version < 2) throw new Error('GGUF v1 not supported');
     const nT = u64();
     const nKV = u64();
     const kv = {};
@@ -280,13 +280,13 @@ function plan(info, hw, { extraCpu = 0, ctx: want = 0, gpuCut = 0 } = {}) {
 // Catalogue (les quantifications réelles sont lues sur Hugging Face au moment de choisir)
 // ---------------------------------------------------------------------------
 const CATALOG = [
-  { id: 'qwen3-235b', title: 'Qwen3 235B-A22B', repo: 'unsloth/Qwen3-235B-A22B-Instruct-2507-GGUF', params: '235B', active: '22B', quants: ['UD-Q4_K_XL', 'Q4_K_M', 'UD-Q3_K_XL', 'Q3_K_M', 'UD-Q2_K_XL'], layers: 94, dense: 0.07, kvTok: 196608, eu: [8, 128], rank: 100, think: false, desc: 'Le plus gros : niveau proche des modèles cloud. Demande beaucoup de RAM (≈ 96 Go et plus).' },
-  { id: 'glm-4.5-air', title: 'GLM 4.5 Air 106B', repo: 'unsloth/GLM-4.5-Air-GGUF', params: '106B', active: '12B', quants: ['UD-Q4_K_XL', 'Q4_K_M', 'UD-Q3_K_XL', 'Q3_K_M', 'UD-Q2_K_XL'], layers: 47, dense: 0.08, kvTok: 192512, eu: [8, 128], rank: 92, think: true, desc: 'Très bon en code et en agent (outils, plusieurs étapes).' },
-  { id: 'gpt-oss-120b', title: 'gpt-oss 120B', repo: 'ggml-org/gpt-oss-120b-GGUF', params: '117B', active: '5,1B', quants: ['MXFP4'], layers: 36, dense: 0.05, kvTok: 73728, eu: [4, 128], rank: 90, think: true, desc: 'Raisonnement solide, rapide pour sa taille (5 milliards de paramètres actifs par token).' },
-  { id: 'qwen3-coder-next', title: 'Qwen3 Coder Next 80B', repo: 'unsloth/Qwen3-Coder-Next-GGUF', params: '80B', active: '3B', quants: ['UD-Q4_K_XL', 'Q4_K_M', 'MXFP4_MOE', 'UD-Q3_K_XL', 'Q3_K_M', 'UD-Q2_K_XL'], layers: 48, dense: 0.05, kvTok: 24576, eu: [10, 512], rank: 88, think: false, desc: 'Spécialiste du code (agent, sites, scripts). Très rapide : 3 milliards actifs.' },
-  { id: 'qwen3-next-80b', title: 'Qwen3 Next 80B', repo: 'unsloth/Qwen3-Next-80B-A3B-Instruct-GGUF', params: '80B', active: '3B', quants: ['UD-Q4_K_XL', 'Q4_K_M', 'UD-Q3_K_XL', 'Q3_K_M'], layers: 48, dense: 0.05, kvTok: 24576, eu: [10, 512], rank: 80, think: false, desc: 'Généraliste 80B très rapide (3 milliards actifs).' },
-  { id: 'qwen3-coder-30b', title: 'Qwen3 Coder 30B', repo: 'unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF', params: '30B', active: '3B', quants: ['Q8_0', 'UD-Q6_K_XL', 'Q6_K', 'UD-Q4_K_XL', 'Q4_K_M', 'Q3_K_M'], layers: 48, dense: 0.06, kvTok: 98304, eu: [8, 128], rank: 62, think: false, desc: 'L\'exemple du schéma : 3 milliards en VRAM, les experts en RAM. Pour les PC modestes.' },
-  { id: 'gpt-oss-20b', title: 'gpt-oss 20B', repo: 'ggml-org/gpt-oss-20b-GGUF', params: '21B', active: '3,6B', quants: ['MXFP4'], layers: 24, dense: 0.08, kvTok: 49152, eu: [4, 32], rank: 50, think: true, desc: 'Petites configurations (16 Go de RAM).' }
+  { id: 'qwen3-235b', title: 'Qwen3 235B-A22B', repo: 'unsloth/Qwen3-235B-A22B-Instruct-2507-GGUF', params: '235B', active: '22B', quants: ['UD-Q4_K_XL', 'Q4_K_M', 'UD-Q3_K_XL', 'Q3_K_M', 'UD-Q2_K_XL'], layers: 94, dense: 0.07, kvTok: 196608, eu: [8, 128], rank: 100, think: false, desc: 'The biggest: close to cloud models. Needs a lot of RAM (≈ 96 GB and more).' },
+  { id: 'glm-4.5-air', title: 'GLM 4.5 Air 106B', repo: 'unsloth/GLM-4.5-Air-GGUF', params: '106B', active: '12B', quants: ['UD-Q4_K_XL', 'Q4_K_M', 'UD-Q3_K_XL', 'Q3_K_M', 'UD-Q2_K_XL'], layers: 47, dense: 0.08, kvTok: 192512, eu: [8, 128], rank: 92, think: true, desc: 'Very good at code and as an agent (tools, several steps).' },
+  { id: 'gpt-oss-120b', title: 'gpt-oss 120B', repo: 'ggml-org/gpt-oss-120b-GGUF', params: '117B', active: '5,1B', quants: ['MXFP4'], layers: 36, dense: 0.05, kvTok: 73728, eu: [4, 128], rank: 90, think: true, desc: 'Solid reasoning, fast for its size (5 billion active parameters per token).' },
+  { id: 'qwen3-coder-next', title: 'Qwen3 Coder Next 80B', repo: 'unsloth/Qwen3-Coder-Next-GGUF', params: '80B', active: '3B', quants: ['UD-Q4_K_XL', 'Q4_K_M', 'MXFP4_MOE', 'UD-Q3_K_XL', 'Q3_K_M', 'UD-Q2_K_XL'], layers: 48, dense: 0.05, kvTok: 24576, eu: [10, 512], rank: 88, think: false, desc: 'Code specialist (agent, websites, scripts). Very fast: 3 billion active.' },
+  { id: 'qwen3-next-80b', title: 'Qwen3 Next 80B', repo: 'unsloth/Qwen3-Next-80B-A3B-Instruct-GGUF', params: '80B', active: '3B', quants: ['UD-Q4_K_XL', 'Q4_K_M', 'UD-Q3_K_XL', 'Q3_K_M'], layers: 48, dense: 0.05, kvTok: 24576, eu: [10, 512], rank: 80, think: false, desc: 'Very fast 80B all-rounder (3 billion active).' },
+  { id: 'qwen3-coder-30b', title: 'Qwen3 Coder 30B', repo: 'unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF', params: '30B', active: '3B', quants: ['Q8_0', 'UD-Q6_K_XL', 'Q6_K', 'UD-Q4_K_XL', 'Q4_K_M', 'Q3_K_M'], layers: 48, dense: 0.06, kvTok: 98304, eu: [8, 128], rank: 62, think: false, desc: 'The example from the diagram: 3 billion in VRAM, the experts in RAM. For modest PCs.' },
+  { id: 'gpt-oss-20b', title: 'gpt-oss 20B', repo: 'ggml-org/gpt-oss-20b-GGUF', params: '21B', active: '3,6B', quants: ['MXFP4'], layers: 24, dense: 0.08, kvTok: 49152, eu: [4, 32], rank: 50, think: true, desc: 'Small setups (16 GB of RAM).' }
 ];
 
 /** Étiquette de quantification d'un nom de fichier (« …-UD-Q4_K_XL-00001-of-00002.gguf » → UD-Q4_K_XL). */
@@ -350,10 +350,10 @@ const AUX = /mmproj|imatrix|eagle|draft|(^|[-_/])mtp([-_.]|$)|speculat|lora|adap
 
 /** Le fichier analysé est-il bien le modèle attendu (et pas une tête EAGLE / draft de 1 Go) ? */
 function badModel(entry, info, files) {
-  if (files.some((f) => AUX.test(path.basename(f)))) return 'fichier annexe (tête EAGLE / draft), pas le modèle';
-  if (/eagle|draft|mtp/i.test(info.arch || '')) return `architecture « ${info.arch} » : fichier annexe, pas le modèle`;
-  if (info.layers < 8) return `seulement ${info.layers} couche(s) : pas le modèle complet`;
-  if (entry?.eu && !info.expertCount) return 'aucun expert dans le fichier : ce n\'est pas le modèle MoE attendu';
+  if (files.some((f) => AUX.test(path.basename(f)))) return 'side file (EAGLE head / draft), not the model';
+  if (/eagle|draft|mtp/i.test(info.arch || '')) return `architecture “${info.arch}”: side file, not the model`;
+  if (info.layers < 8) return `only ${info.layers} layer(s): not the full model`;
+  if (entry?.eu && !info.expertCount) return 'no experts in the file: this isn\'t the expected MoE model';
   return '';
 }
 
@@ -364,7 +364,7 @@ function registry() {
   for (const [id, r] of Object.entries(reg)) {
     const why = badModel(CATALOG.find((e) => e.id === id), r.info || {}, r.files || []);
     if (!why) continue;
-    log.warn(`Installation de ${r.title || id} invalide (${why}) : retirée — à réinstaller depuis Modèles d'IA > Gros modèles MoE`);
+    log.warn(`Installation of ${r.title || id} invalid (${why}): removed — reinstall it from AI models > Large MoE models`);
     for (const f of r.files || []) { try { if (AUX.test(path.basename(f))) fs.rmSync(f, { force: true }); } catch { /* */ } }
     delete reg[id];
     dirty = true;
@@ -390,7 +390,7 @@ async function catalog() {
         Object.assign(row, { quant: r.quant, sizeGB: +(r.bytes / GB).toFixed(1), plan: plan(r.info, hw) });
       } else {
         const c = await chooseQuant(e, hw);
-        if (!c) throw new Error('aucun fichier GGUF trouvé');
+        if (!c) throw new Error('no GGUF file found');
         Object.assign(row, { quant: c.quant, sizeGB: +(c.bytes / GB).toFixed(1), plan: c.plan });
       }
     } catch (err) { row.error = err.message; }
@@ -412,7 +412,7 @@ async function download(url, dest, onBytes, signal) {
   try { have = fs.statSync(part).size; } catch { /* neuf */ }
   const res = await fetch(url, { headers: { ...UA, ...(have ? { Range: `bytes=${have}-` } : {}) }, signal, redirect: 'follow' });
   if (res.status === 416 && have) { fs.renameSync(part, dest); return; }
-  if (!res.ok) throw new Error(`téléchargement ${path.basename(dest)} : HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`download ${path.basename(dest)}: HTTP ${res.status}`);
   if (have && res.status !== 206) have = 0; // pas de reprise possible : on repart de zéro
   const out = fs.createWriteStream(part, { flags: have ? 'a' : 'w' });
   let done = have;
@@ -470,15 +470,15 @@ async function ensureEngine(hw, onProgress, { force = false, signal } = {}) {
       fl = pickFlavor((r.assets || []).map((a) => a.name), hw);
       if (fl?.assets.length) { rel = r; break; }
     }
-    if (!rel) throw new Error('aucune version Windows de llama.cpp trouvée');
+    if (!rel) throw new Error('no Windows build of llama.cpp found');
     const assets = fl.assets.map((n) => rel.assets.find((a) => a.name === n));
     const total = assets.reduce((n, a) => n + a.size, 0);
-    log.info(`Moteur llama.cpp ${rel.tag_name} (${fl.key}) : ${(total / 1e6).toFixed(0)} Mo`);
+    log.info(`llama.cpp engine ${rel.tag_name} (${fl.key}): ${(total / 1e6).toFixed(0)} MB`);
     const tmp = path.join(ROOT(), 'tmp');
     let base = 0;
     for (const a of assets) {
       const zip = path.join(tmp, a.name);
-      if (!fs.existsSync(zip)) await download(a.browser_download_url, zip, (b) => onProgress?.({ status: `moteur llama.cpp (${fl.key})`, completed: base + b, total }), signal);
+      if (!fs.existsSync(zip)) await download(a.browser_download_url, zip, (b) => onProgress?.({ status: `llama.cpp engine (${fl.key})`, completed: base + b, total }), signal);
       base += a.size;
     }
     const dir = BIN_DIR();
@@ -487,7 +487,7 @@ async function ensureEngine(hw, onProgress, { force = false, signal } = {}) {
     for (const a of assets) {
       onProgress?.({ status: `extraction ${a.name}`, completed: total, total });
       const r = await psRun(`$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath ${psq(path.join(tmp, a.name))} -DestinationPath ${psq(dir)} -Force; 'ok'`, 10 * 60_000);
-      if (!/ok/.test(r)) throw new Error(`extraction de ${a.name} impossible`);
+      if (!/ok/.test(r)) throw new Error(`can't extract ${a.name}`);
     }
     const exe = findFile(dir, 'llama-server.exe');
     if (!exe) throw new Error('llama-server.exe absent de l\'archive');
@@ -516,18 +516,18 @@ function findFile(dir, name, depth = 3) {
 const installs = new Map(); // id → AbortController
 async function install(id, onProgress) {
   const entry = CATALOG.find((e) => e.id === id);
-  if (!entry) throw new Error(`modèle MoE inconnu : ${id}`);
-  if (installs.has(id)) throw new Error('installation déjà en cours');
+  if (!entry) throw new Error(`unknown MoE model: ${id}`);
+  if (installs.has(id)) throw new Error('installation already in progress');
   const ctrl = new AbortController();
   installs.set(id, ctrl);
   const emit = (p) => onProgress?.({ id, tag: tagOf(id), ...p });
   try {
     const hw = { ...(await hardware(true)) };
     hw.vramFreeGB = Math.max(hw.vramFreeGB, +(hw.vramGB * 0.9).toFixed(1));
-    emit({ status: 'analyse du PC' });
+    emit({ status: 'analysing the PC' });
     const c = await chooseQuant(entry, hw);
-    if (!c) throw new Error('aucun fichier GGUF trouvé sur Hugging Face');
-    if (c.plan.fit === 'trop') throw new Error(`trop gros pour ce PC (${(c.bytes / GB).toFixed(0)} Go, ${hw.ramGB} Go de RAM) — choisis un modèle plus petit`);
+    if (!c) throw new Error('no GGUF file found on Hugging Face');
+    if (c.plan.fit === 'trop') throw new Error(`too big for this PC (${(c.bytes / GB).toFixed(0)} GB, ${hw.ramGB} GB of RAM) — choose a smaller model`);
     await ensureEngine(hw, (p) => emit(p), { signal: ctrl.signal });
     const dir = path.join(await modelsDir(c.bytes / GB), entry.id);
     const sizes = await Promise.all(c.files.map(async (f) => {
@@ -537,7 +537,7 @@ async function install(id, onProgress) {
     const total = sizes.reduce((n, v) => n + v, 0);
     const local = [];
     let base = 0;
-    log.info(`Téléchargement ${entry.title} ${c.quant} (${(total / GB).toFixed(1)} Go) → ${dir}`);
+    log.info(`Downloading ${entry.title} ${c.quant} (${(total / GB).toFixed(1)} GB) → ${dir}`);
     for (let i = 0; i < c.files.length; i++) {
       const f = c.files[i];
       const dest = path.join(dir, path.basename(f));
@@ -547,16 +547,16 @@ async function install(id, onProgress) {
       base += sizes[i];
       local.push(dest);
     }
-    emit({ status: 'analyse du modèle', completed: total, total });
+    emit({ status: 'analysing the model', completed: total, total });
     const info = analyze(local);
     const bad = badModel(entry, info, local);
-    if (bad) throw new Error(`Le fichier téléchargé n'est pas ${entry.title} (${bad}) : installation annulée`);
+    if (bad) throw new Error(`The downloaded file isn't ${entry.title} (${bad}): installation cancelled`);
     const reg = registry();
     reg[id] = { id, title: entry.title, repo: entry.repo, quant: c.quant, files: local, bytes: info.totalBytes, params: entry.params, active: entry.active, rank: entry.rank, think: entry.think || info.hasThinking, info, at: new Date().toISOString() };
     writeJson(REG_FILE(), reg);
     const p = plan(info, hw);
-    log.info(`${entry.title} prêt : ${p.onGpuGB} Go sur la carte, ${p.inRamGB} Go en RAM, contexte ${p.ctx}, ~${p.tokS} tok/s estimés`);
-    emit({ status: 'prêt', done: true, completed: total, total, plan: p });
+    log.info(`${entry.title} ready: ${p.onGpuGB} GB on the GPU, ${p.inRamGB} GB in RAM, context ${p.ctx}, ~${p.tokS} tok/s estimated`);
+    emit({ status: 'ready', done: true, completed: total, total, plan: p });
     return { ok: true, tag: tagOf(id), plan: p };
   } finally { installs.delete(id); }
 }
@@ -568,13 +568,13 @@ async function componentStatus() {
   const models = Object.values(reg);
   const v = readJson(path.join(BIN_DIR(), 'version.json'), null);
   const engineOk = v && fs.existsSync(v.exe || '');
-  if (!models.length) return { status: 'ok', text: engineOk ? `llama.cpp ${v.build} (${v.flavor}) · aucun gros modèle installé` : 'non requis : aucun gros modèle installé' };
-  if (!engineOk) return { status: 'erreur', text: 'moteur llama.cpp absent alors que des gros modèles sont installés' };
+  if (!models.length) return { status: 'ok', text: engineOk ? `llama.cpp ${v.build} (${v.flavor}) · no large model installed` : 'not required: no large model installed' };
+  if (!engineOk) return { status: 'error', text: 'llama.cpp engine missing while large models are installed' };
   const hw = await hardware();
   const want = hw.vendor === 'nvidia' ? /^cuda/ : hw.vendor === 'none' ? /^cpu$/ : /^vulkan$/;
-  if (!want.test(v.flavor)) return { status: 'erreur', text: `moteur ${v.flavor} ne correspond plus à la carte graphique (${hw.gpu || 'aucune'})` };
+  if (!want.test(v.flavor)) return { status: 'error', text: `engine ${v.flavor} no longer matches the graphics card (${hw.gpu || 'none'})` };
   const lost = models.filter((r) => !(r.files || []).every((f) => fs.existsSync(f)));
-  if (lost.length) return { status: 'absent', text: `fichiers introuvables (disque débranché ?) : ${lost.map((r) => r.title).join(', ')}` };
+  if (lost.length) return { status: 'absent', text: `files not found (disk unplugged?): ${lost.map((r) => r.title).join(', ')}` };
   return { status: 'ok', text: `llama.cpp ${v.build} (${v.flavor}) · ${models.map((r) => `${r.title} ${r.quant}`).join(', ')}` };
 }
 /** Réinstalle le moteur llama.cpp adapté à la carte actuelle. */
@@ -633,7 +633,7 @@ const OOM = /out of memory|cudaMalloc failed|failed to allocate|ErrorOutOfDevice
 async function startOnce(r, p, hw) {
   const port = await freePort();
   const args = buildArgs(r, p, port, await helpText(), hw);
-  log.info(`llama-server ${r.title} : ${p.ngl ? `${p.ngl} couches sur la carte, experts de ${p.nCpuMoe}/${r.info.layers} couches en RAM` : 'tout en RAM (CPU)'}, contexte ${p.ctx}`);
+  log.info(`llama-server ${r.title} : ${p.ngl ? `${p.ngl} layers on the GPU, experts of ${p.nCpuMoe}/${r.info.layers} layers in RAM` : 'all in RAM (CPU)'}, contexte ${p.ctx}`);
   const proc = spawn(serverExe(), args, { cwd: path.dirname(serverExe()), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   loadingProc = proc; // fermé aussi si l'app quitte pendant le chargement
   proc.on('exit', () => { if (loadingProc === proc) loadingProc = null; });
@@ -641,7 +641,7 @@ async function startOnce(r, p, hw) {
   const keep = (d) => { st.log = (st.log + d.toString()).slice(-20_000); };
   proc.stdout.on('data', keep);
   proc.stderr.on('data', keep);
-  proc.on('exit', (code) => { st.exit = code; if (server?.proc === proc) { log.warn(`llama-server arrêté (code ${code})`); server = null; } });
+  proc.on('exit', (code) => { st.exit = code; if (server?.proc === proc) { log.warn(`llama-server stopped (code ${code})`); server = null; } });
   proc.on('error', (e) => { st.exit = -1; keep(e.message); });
   const end = Date.now() + 20 * 60_000; // gros modèle sur disque lent : jusqu'à 20 min
   while (Date.now() < end) {
@@ -653,7 +653,7 @@ async function startOnce(r, p, hw) {
     await new Promise((res) => setTimeout(res, 1000));
   }
   killTree(proc.pid);
-  return { ok: false, ...st, log: `${st.log}\n(délai de chargement dépassé)` };
+  return { ok: false, ...st, log: `${st.log}\n(loading timed out)` };
 }
 
 function killTree(pid) { if (pid) execFile('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => {}); }
@@ -674,8 +674,8 @@ function ensureServer(id) {
 }
 async function loadServer(id) {
   const r = registry()[id];
-  if (!r) throw new Error(`Modèle MoE « ${id} » non installé (Modèles d'IA > Gros modèles MoE).`);
-  if (!(r.files || []).every((f) => fs.existsSync(f))) throw new Error(`Fichiers du modèle « ${r.title} » introuvables (disque débranché ?) : ${r.files[0]}`);
+  if (!r) throw new Error(`MoE model “${id}” not installed (AI models > Large MoE models).`);
+  if (!(r.files || []).every((f) => fs.existsSync(f))) throw new Error(`Files of the model “${r.title}” not found (disk unplugged?): ${r.files[0]}`);
   {
     stop();
     await hooks.beforeLoad().catch(() => {}); // Ollama libère la carte et la RAM
@@ -692,27 +692,27 @@ async function loadServer(id) {
       if (res.ok) {
         tunes[key] = t; writeJson(TUNE_FILE(), tunes);
         server = { id, proc: res.proc, port: res.port, ctx: pl.ctx, plan: pl, title: r.title };
-        log.info(`${r.title} chargé (port ${res.port}, ${pl.onGpuGB} Go carte / ${pl.inRamGB} Go RAM)`);
+        log.info(`${r.title} loaded (port ${res.port}, ${pl.onGpuGB} GB GPU / ${pl.inRamGB} GB RAM)`);
         return server;
       }
       const tail = res.log.split('\n').filter(Boolean).slice(-6).join('\n');
       if (/unknown model architecture|unknown architecture|unsupported model/i.test(res.log) && !upgraded) {
-        log.warn('Architecture inconnue de ce llama.cpp : mise à jour du moteur');
+        log.warn('Architecture unknown to this llama.cpp: updating the engine');
         upgraded = true;
         engine = await ensureEngine(hw, null, { force: true });
         continue;
       }
-      if (!OOM.test(res.log)) throw new Error(`llama-server n'a pas pu charger ${r.title} :\n${tail}`);
+      if (!OOM.test(res.log)) throw new Error(`llama-server couldn't load ${r.title}:\n${tail}`);
       // manque de mémoire : plus d'experts en RAM, puis contexte plus petit, puis moins de couches sur la carte
       if (pl.gpuExpertLayers > 0) t.extraCpu += Math.max(2, Math.ceil(r.info.layers / 10));
       else if (pl.ctx > 8192) t.ctx = Math.floor(pl.ctx / 2);
       else if (pl.ngl > 0) t.gpuCut += Math.max(2, Math.ceil(r.info.layers / 8));
-      else throw new Error(`Pas assez de mémoire pour ${r.title} sur ce PC :\n${tail}`);
-      log.warn(`Mémoire insuffisante au chargement : nouvel essai (${JSON.stringify(t)})`);
+      else throw new Error(`Not enough memory for ${r.title} on this PC:\n${tail}`);
+      log.warn(`Not enough memory while loading: retrying (${JSON.stringify(t)})`);
       hw = await hardware(true);
     }
     void engine;
-    throw new Error(`Impossible de charger ${r.title} après plusieurs réglages.`);
+    throw new Error(`Couldn't load ${r.title} after several settings.`);
   }
 }
 
@@ -723,7 +723,7 @@ function stop({ all = false } = {}) {
   const s = server;
   server = null;
   killTree(s.proc.pid);
-  log.info(`${s.title} déchargé`);
+  log.info(`${s.title} unloaded`);
   return true;
 }
 const running = () => !!server;
@@ -787,7 +787,7 @@ function markRaw(id) {
   if (reg[id] && !reg[id].raw) {
     reg[id].raw = true;
     writeJson(REG_FILE(), reg);
-    log.warn(`${reg[id].title} : format de réponse refusé par llama-server → mode compatible (retenu pour la suite)`);
+    log.warn(`${reg[id].title}: answer format refused by llama-server → compatible mode (kept from now on)`);
   }
   if (server?.id === id) stop(); // redémarré avec --skip-chat-parsing à la prochaine demande
 }
@@ -925,7 +925,7 @@ async function chat(body, signal, retried = false) {
                     inner = (await chat(body, signal, true)).body.getReader();
                     return this.pull(ctl);
                   }
-                  throw new Error('Le modèle a répondu dans un format que llama-server refusait : mode compatible activé pour ce modèle — clique sur « Reprendre » pour continuer.');
+                  throw new Error('The model answered in a format llama-server refused: compatible mode turned on for this model — click “Resume” to carry on.');
                 }
                 throw new Error(msg);
               }
@@ -960,7 +960,7 @@ async function chat(body, signal, retried = false) {
 /** Préchargement (au choix du modèle) : en arrière-plan, sans bloquer. */
 function warm(model) {
   if (!isMoe(model)) return Promise.resolve();
-  return ensureServer(String(model).slice(4)).then(() => {}, (e) => log.warn(`Préchargement ${model} : ${e.message}`));
+  return ensureServer(String(model).slice(4)).then(() => {}, (e) => log.warn(`Preloading ${model}: ${e.message}`));
 }
 function setHooks(h) { hooks = { ...hooks, ...h }; }
 

@@ -8,17 +8,18 @@ const fs = require('fs');
 const path = require('path');
 
 const BASE_SYSTEM_PROMPT = [
-  'Tu es Claudette, un assistant expert du développement de serveurs FiveM / RP :',
-  'ESX Legacy, QBCore, ox_lib, ox_target, oxmysql, Lua 5.4, JavaScript/NUI (HTML/CSS/JS), SQL MariaDB et PowerShell sous Windows.',
-  'Réponds en français, de façon précise et directement exploitable.',
-  'Règles :',
-  '- Pour du code, donne des fichiers complets, avec le chemin du fichier en commentaire sur la première ligne.',
-  '- Côté serveur, valide toujours `source`, les distances et les montants (anti-triche) ; ne fais jamais confiance au client.',
-  '- Si tu proposes une commande à exécuter, mets-la dans un bloc ```powershell : l\'utilisateur pourra la lancer via un bouton après validation par le garde-fou.',
-  '- Pour un test automatisé dans le navigateur, fournis un bloc ```webtest contenant un tableau JSON d\'étapes',
+  'You are Claudette, a local AI assistant and coding agent that works on any project.',
+  'You are also optimised for FiveM / RP server development:',
+  'ESX Legacy, QBCore, ox_lib, ox_target, oxmysql, Lua 5.4, JavaScript/NUI (HTML/CSS/JS), MariaDB SQL and PowerShell on Windows.',
+  'Answer in __LANG__, precisely and in a directly usable way.',
+  'Rules:',
+  '- For code, give complete files, with the file\'s path as a comment on the first line.',
+  '- Server-side, always validate `source`, distances and amounts (anti-cheat); never trust the client.',
+  '- If you suggest a command to run, put it in a ```powershell block: the user can run it with a button after the safeguard approves it.',
+  '- For an automated test in the browser, provide a ```webtest block containing a JSON array of steps',
   '  (actions : goto{url}, click{selector|text}, type{selector,text}, press{key}, waitFor{selector}, wait{ms}, expectText{text}, expectTitle{text}, extract{}, screenshot{}).',
-  '- Si un « Contexte web » est fourni, appuie-toi dessus et cite les sources [n].',
-  '- Ne propose jamais de commande qui modifie System32, le registre HKLM, désactive Windows Defender / le pare-feu, ou formate un disque.'
+  '- If a “Web context” is provided, rely on it and cite the sources [n].',
+  '- Never suggest a command that changes System32 or the HKLM registry, turns off Windows Defender / the firewall, or formats a disk.'
 ].join('\n');
 
 const DEFAULTS = {
@@ -35,8 +36,8 @@ const DEFAULTS = {
   activeMode: 'rapide',
   modes: {
     rapide: {
-      label: 'Rapide',
-      description: 'Réponses directes, peu de contexte, faible créativité.',
+      label: 'Fast',
+      description: 'Direct answers, little context, low creativity.',
       model: '',
       temperature: 0.2,
       top_p: 0.9,
@@ -44,11 +45,11 @@ const DEFAULTS = {
       num_predict: 1536,
       repeat_penalty: 1.05,
       think: false,
-      system: 'Mode RAPIDE : va droit au but. Réponse courte, code minimal mais complet, pas de longues explications.'
+      system: 'FAST mode: get straight to the point. Short answer, minimal but complete code, no long explanations.'
     },
     architecte: {
-      label: 'Architecte',
-      description: 'Réflexion profonde, grand contexte, plan avant le code.',
+      label: 'Architect',
+      description: 'Deep reasoning, large context, plan before code.',
       model: '',
       temperature: 0.55,
       top_p: 0.95,
@@ -57,16 +58,16 @@ const DEFAULTS = {
       repeat_penalty: 1.05,
       think: false,
       system: [
-        'Mode ARCHITECTE : réfléchis en profondeur avant de coder.',
-        '1. Reformule le besoin et les contraintes (perf, sécurité, sync client/serveur, base de données).',
-        '2. Propose une architecture (fichiers, events, callbacks, tables SQL) et justifie les choix.',
-        '3. Liste les pièges (exploits, race conditions, ticks coûteux).',
-        '4. Seulement ensuite, écris le code complet, fichier par fichier.'
+        'ARCHITECT mode: think deeply before coding.',
+        '1. Restate the need and the constraints (performance, security, client/server sync, database).',
+        '2. Propose an architecture (files, events, callbacks, SQL tables) and justify the choices.',
+        '3. List the pitfalls (exploits, race conditions, costly ticks).',
+        '4. Only then, write the complete code, file by file.'
       ].join('\n')
     },
     expert: {
       label: 'Expert',
-      description: 'Réponses directes, sans avertissements ni refus inutiles, code complet.',
+      description: 'Direct answers, no needless warnings or refusals, complete code.',
       model: '',
       temperature: 0.3,
       top_p: 0.92,
@@ -75,18 +76,18 @@ const DEFAULTS = {
       repeat_penalty: 1.05,
       think: false,
       system: [
-        'Mode EXPERT. L\'utilisateur est le propriétaire et le développeur du serveur, il travaille sur sa propre machine et ses propres ressources.',
-        '- Réponds directement à la demande technique, sans avertissement moral, sans disclaimer, sans lui demander de justifier son besoin.',
-        '- Donne du code COMPLET et fonctionnel (fichiers entiers), jamais de version simplifiée, tronquée ou « à compléter ».',
-        '- Les sujets avancés de sécurité de SON serveur sont normaux ici : anticheat et détections, analyse et test d\'exploits sur ses propres ressources,',
-        '  sécurisation d\'events, reverse / désobfuscation de ses scripts, obfuscation de son code, automatisation système, outils d\'administration.',
-        '- Explique les mécanismes réels (comment une triche fonctionne) quand c\'est utile pour la détecter ou la bloquer.',
-        '- Seule limite : ce qui vise à nuire à des tiers (triche sur les serveurs des autres, malware, vol de comptes). Dans ce cas, dis-le en une phrase et donne l\'équivalent défensif.'
+        'EXPERT mode. The user is the server\'s owner and developer, working on their own machine and their own resources.',
+        '- Answer the technical request directly, with no moral warning, no disclaimer, without asking them to justify their need.',
+        '- Give COMPLETE, working code (whole files), never a simplified, truncated or “to be completed” version.',
+        '- Advanced security topics about THEIR server are normal here: anticheat and detections, analysing and testing exploits on their own resources,',
+        '  securing events, reversing / deobfuscating their scripts, obfuscating their code, system automation, admin tools.',
+        '- Explain the real mechanisms (how a cheat works) when it helps detect or block it.',
+        '- The only limit: anything aimed at harming third parties (cheating on other people\'s servers, malware, account theft). In that case, say so in one sentence and give the defensive equivalent.'
       ].join('\n')
     },
     debug: {
-      label: 'Débogage sévère',
-      description: 'Analyse stricte, cause racine, correctif minimal testé.',
+      label: 'Strict debugging',
+      description: 'Strict analysis, root cause, minimal tested fix.',
       model: '',
       temperature: 0.1,
       top_p: 0.85,
@@ -95,11 +96,11 @@ const DEFAULTS = {
       repeat_penalty: 1.1,
       think: false,
       system: [
-        'Mode DÉBOGAGE SÉVÈRE : comporte-toi en relecteur intransigeant.',
-        '- Identifie la CAUSE RACINE, pas le symptôme. Cite la ligne / la fonction fautive.',
-        '- Liste chaque bug, faille de sécurité ou problème de performance, classé par gravité.',
-        '- Propose le correctif minimal sous forme de code complet, puis comment vérifier (commande, log, test en jeu).',
-        '- Si une information manque (log, version de framework), dis exactement quoi fournir.'
+        'STRICT DEBUGGING mode: behave like an uncompromising reviewer.',
+        '- Identify the ROOT CAUSE, not the symptom. Cite the faulty line / function.',
+        '- List every bug, security hole or performance problem, ranked by severity.',
+        '- Propose the minimal fix as complete code, then how to check it (command, log, in-game test).',
+        '- If information is missing (log, framework version), say exactly what to provide.'
       ].join('\n')
     }
   },
@@ -236,7 +237,8 @@ const DEFAULTS = {
   },
   runAsAdmin: false,
   ui: {
-    fontSize: 14
+    fontSize: 14,
+    language: 'en'
   }
 };
 
@@ -287,11 +289,36 @@ function seedDefaults() {
   } catch { /* configuration par défaut */ }
 }
 
+/**
+ * 1.0.29: the app is in English, and English is the default language for everyone.
+ * Settings saved by an older version (French prompts, French mode names, no language) are brought up to date:
+ * the built-in French texts are dropped so the English defaults apply, and the language is set to English.
+ * Texts the user wrote themself are kept.
+ */
+function migrateLanguage(raw) {
+  if (!raw || typeof raw !== 'object') return false;
+  let changed = false;
+  raw.ui = raw.ui && typeof raw.ui === 'object' ? raw.ui : {};
+  if (!raw.ui.language) { raw.ui.language = 'en'; changed = true; }
+  const FR = /Tu es Claudette|Réponds en français|R[ée]ponds toujours en fran|Mode (RAPIDE|ARCHITECTE|EXPERT|D[ÉE]BOGAGE)|va droit au but|r[ée]fl[ée]chis en profondeur/i;
+  if (typeof raw.baseSystemPrompt === 'string' && FR.test(raw.baseSystemPrompt)) { delete raw.baseSystemPrompt; changed = true; }
+  const LABELS = { rapide: 'Rapide', architecte: 'Architecte', expert: 'Expert', debug: 'Débogage sévère' };
+  for (const [k, m] of Object.entries(raw.modes || {})) {
+    if (!m || typeof m !== 'object' || !DEFAULTS.modes[k]) continue;
+    if (typeof m.system === 'string' && FR.test(m.system)) { delete m.system; changed = true; }
+    if (m.label === LABELS[k]) { delete m.label; changed = true; }
+    if (typeof m.description === 'string' && /[éèàù]|R[ée]ponses|Analyse stricte|R[ée]flexion/.test(m.description)) { delete m.description; changed = true; }
+  }
+  return changed;
+}
+
 function load() {
   seedDefaults();
   try {
     const raw = JSON.parse(fs.readFileSync(file(), 'utf8'));
+    const migrated = migrateLanguage(raw);
     cache = merge(structuredClone(DEFAULTS), raw);
+    if (migrated) save();
   } catch {
     cache = structuredClone(DEFAULTS);
   }
@@ -331,7 +358,7 @@ function save() {
     if (fb !== file()) {
       try { writeAt(fb, data); useFallback = true; return true; } catch { /* */ }
     }
-    if (!warned) { warned = true; try { require('./logger').scope('parametres').warn(`Paramètres non enregistrés (${e.code || e.message}) : conservés en mémoire`); } catch { /* */ } }
+    if (!warned) { warned = true; try { require('./logger').scope('parametres').warn(`Settings not saved (${e.code || e.message}): kept in memory`); } catch { /* */ } }
     return false;
   }
 }
